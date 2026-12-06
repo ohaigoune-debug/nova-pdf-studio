@@ -5,6 +5,7 @@ import { FormError, SubmitButton, fieldError } from '@/components/forms/form-bit
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
 import { saveIosAppLinkAction } from '@/server/actions/ios-app.actions'
+import { saveWebkitVideoBlockAction } from '@/server/actions/web-video-policy.actions'
 
 export function IosAppLinkForm({ url }: { url: string }) {
   const [state, action] = useActionState(saveIosAppLinkAction, null)
@@ -20,6 +21,21 @@ export function IosAppLinkForm({ url }: { url: string }) {
       </Field>
       <FormError state={state} />
       {state?.ok ? <p className="text-sm text-success" role="status">حُفظ. يظهر للتلاميذ خلال دقيقة على الأكثر.</p> : null}
+      <SubmitButton>حفظ</SubmitButton>
+    </form>
+  )
+}
+
+export function WebkitVideoBlockForm({ enabled }: { enabled: boolean }) {
+  const [state, action] = useActionState(saveWebkitVideoBlockAction, null)
+  return (
+    <form action={action} className="space-y-4">
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="enabled" defaultChecked={enabled} className="size-4" />
+        <span>منع الفيديو في Safari ومتصفحات الآيفون (يبقى متاحًا في التطبيق وفي Chrome)</span>
+      </label>
+      <FormError state={state} />
+      {state?.ok ? <p className="text-sm text-success" role="status">حُفظ. يسري خلال نصف دقيقة.</p> : null}
       <SubmitButton>حفظ</SubmitButton>
     </form>
   )

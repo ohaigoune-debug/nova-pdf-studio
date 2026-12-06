@@ -3,7 +3,8 @@ import { PageHeader } from '@/components/ui/misc'
 import { requirePageActor } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
 import { loadIosAppLink } from '@/server/services/ios-app.service'
-import { IosAppLinkForm } from './form'
+import { loadWebkitVideoBlock } from '@/server/services/web-video-policy.service'
+import { IosAppLinkForm, WebkitVideoBlockForm } from './form'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'تطبيق الآيفون' }
@@ -11,6 +12,7 @@ export const metadata = { title: 'تطبيق الآيفون' }
 export default async function IosAppSettingsPage() {
   await requirePageActor('SUPER_ADMIN')
   const link = await loadIosAppLink(await getDb())
+  const block = await loadWebkitVideoBlock(await getDb())
   return (
     <div className="max-w-2xl space-y-4">
       <PageHeader
@@ -30,6 +32,13 @@ export default async function IosAppSettingsPage() {
             )}
           </p>
           <IosAppLinkForm url={link?.url ?? ''} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="space-y-3 pt-6">
+          <h2 className="font-bold">حماية الفيديو في Safari</h2>
+          <p className="text-sm text-muted-foreground">Bunny DRM (Widevine) لا يغطي Safari والآيفون فيمكن تسجيل الشاشة هناك. المنع يُطبَّق في الخادم قبل إصدار رابط الفيديو. أوقفه بعد تفعيل FairPlay.</p>
+          <WebkitVideoBlockForm enabled={block} />
         </CardContent>
       </Card>
     </div>

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { requestMeta, requireActor } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
 import { AppError } from '@/server/lib/errors'
+import { webkitVideoBlocked } from '@/server/services/web-video-policy.service'
 import { recordMediaHeartbeat } from '@/server/services/media.service'
 import { assertSameOrigin, jsonError, jsonOk } from '../../_lib'
 
@@ -27,6 +28,8 @@ export async function POST(req: Request) {
     const parsed = schema.safeParse(await req.json())
     if (!parsed.success) throw new AppError('VALIDATION')
     const meta = await requestMeta()
+    // تجديد رابط Bunny لا يُمنح لمتصفح WebKit (نفس قاعدة الصفحة)
+    if (parsed.data.refreshEmbed && (await webkitVideoBlocked(await getDb(), req.headers))) throw new AppError('VIDEO_BROWSER_UNSUPPORTED')
     const r = await recordMediaHeartbeat(await getDb(), actor, { ...parsed.data, ip: meta.ip, userAgent: meta.userAgent })
     return jsonOk(r)
   } catch (err) {
