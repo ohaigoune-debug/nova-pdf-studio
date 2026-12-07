@@ -1,6 +1,6 @@
 /**
  * إرسال الرسائل القصيرة عبر واجهة مجرّدة (على غرار mailer.ts). الاختيار من البيئة:
- *   SMS_PROVIDER=console (افتراضي: يطبع في السجل) | webhook (POST JSON إلى SMS_WEBHOOK_URL) | suivisms (بوابة جزائرية)
+ *   SMS_PROVIDER=console (افتراضي: يطبع في السجل) | webhook (POST JSON إلى SMS_WEBHOOK_URL) | suivisms | netbeopen (بوابة جزائرية، نص حرّ باسم مرسِل معتمد)
  * مفتاح SuiviSMS يأتي من SUIVISMS_API_KEY في البيئة، أو من إعداد `sms.credentials` المحفوظ مشفّراً من لوحة الإدارة
  * (يتقدّم على البيئة). لا يُسجَّل المفتاح كاملاً أبداً ولا يصل إلى المتصفح.
  */
@@ -58,10 +58,83 @@ export const SUIVISMS = {
   timeoutMs: 15_000
 } as const
 
+/**
+ * NetBeOpen (sms.netbeopen.dz) — بوابة جزائرية تقبل النص الحرّ باسم مرسِل معتمد (مثل MADRASADZ).
+ * من «API v1 · aide-mémoire» في لوحة الحساب:
+ * - Authorization: Bearer <jeton> دائماً في الترويسة، لا في الرابط.
+ * - POST /api/v1/messages { to: ["0661234567"], sender, text, client_ref } (الأرقام المحلية 0XXXXXXXXX).
+ * - 429 RATE_LIMITED مع Retry-After: ننتظر ثم نعيد الطلب نفسه بالـ client_ref نفسه؛ 503 SERVICE_BUSY مثله.
+ * - الأخطاء {error:{code,message,correlation_id}}. الحالات: PENDING/SUBMITTED/DELIVERED/FAILED/UNKNOWN/CANCELLED.
+ * عنوان الأساس قابل للضبط (NETBEOPEN_BASE_URL) لأن المضيف لم يُثبَّت بعد من التوثيق.
+ */
+export const NETBEOPEN = {
+  baseUrl: 'https://sms.netbeopen.dz',
+  messagesPath: '/api/v1/messages',
+  defaultSender: 'MADRASADZ',
+  timeoutMs: 15_000,
+  maxRetries: 2
+} as const
+
+/** 213661234567 / +213… / 661234567 → 0661234567 كما تطلبه البوابة */
+export function toLocalAlgerian(phone: string): string {
+  const d = phone.replace(/\D/g, '')
+  if (d.startsWith('213')) return `0${d.slice(3)}`
+  if (d.length === 9) return `0${d}`
+  return d
+}
+
+export interface NetbeopenOptions {
+  baseUrl?: string | null
+  sender?: string | null
+  fetchImpl?: typeof fetch
+  sleep?: (ms: number) => Promise<void>
+}
+
+export function netbeopenSender(apiKey: string, opts: NetbeopenOptions = {}): SmsSender & { readonly senderId: string } {
+  const base = (opts.baseUrl || process.env.NETBEOPEN_BASE_URL || NETBEOPEN.baseUrl).replace(/\/+$/, '')
+  const senderId = opts.sender?.trim() || process.env.NETBEOPEN_SENDER || NETBEOPEN.defaultSender
+  const fetchImpl = opts.fetchImpl ?? fetch
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  return {
+    name: 'netbeopen',
+    senderId,
+    async send(m) {
+      const body = JSON.stringify({ to: [toLocalAlgerian(m.to)], sender: senderId, text: m.text, client_ref: `msd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` })
+      for (let attempt = 0; ; attempt++) {
+        let res: Response
+        try {
+          res = await fetchImpl(`${base}${NETBEOPEN.messagesPath}`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json', authorization: `Bearer ${apiKey}` },
+            body,
+            signal: AbortSignal.timeout(NETBEOPEN.timeoutMs)
+          })
+        } catch (e) {
+          throw new SmsError(`NetBeOpen unreachable: ${(e as Error).message}`, 502)
+        }
+        if ((res.status === 429 || res.status === 503) && attempt < NETBEOPEN.maxRetries) {
+          const wait = Math.min(Math.max(Number(res.headers.get('retry-after')) || 1, 1), 10)
+          await sleep(wait * 1000)
+          continue
+        }
+        if (res.ok) return
+        const text = await res.text()
+        let err: { code?: string; message?: string; correlation_id?: string } = {}
+        try {
+          err = ((JSON.parse(text) as { error?: typeof err }).error ?? {}) as typeof err
+        } catch {
+          err = {}
+        }
+        throw new SmsError(`NetBeOpen ${res.status} ${err.code ?? ''}: ${err.message ?? text.slice(0, 200)}${err.correlation_id ? ` (ref ${err.correlation_id})` : ''}`.replace(/\s+:/, ':'), res.status, err.code ?? null)
+      }
+    }
+  }
+}
+
 export const SMS_SETTINGS_KEY = 'sms.credentials'
 const SEAL_PURPOSE = 'sms'
 
-export const SMS_PROVIDERS = ['console', 'webhook', 'suivisms'] as const
+export const SMS_PROVIDERS = ['console', 'webhook', 'suivisms', 'netbeopen'] as const
 export type SmsProviderName = (typeof SMS_PROVIDERS)[number]
 
 /** 05xxxxxxxx / 213… → +213… كما تطلبه البوابة */
@@ -225,7 +298,8 @@ export async function smsStatus(db: Db): Promise<SmsStatus> {
   const provider = envProvider()
   const s = await readStored(db)
   const unusable = Boolean(s && unseal(s.key, SEAL_PURPOSE) === null)
-  const keySource: SmsStatus['keySource'] = s && !unusable ? 'admin' : process.env.SUIVISMS_API_KEY ? 'env' : 'none'
+  const envKey = provider === 'netbeopen' ? process.env.NETBEOPEN_API_KEY : process.env.SUIVISMS_API_KEY
+  const keySource: SmsStatus['keySource'] = s && !unusable ? 'admin' : envKey ? 'env' : 'none'
   return { provider, keySource, hint: s?.hint ?? null, sender: s?.sender ?? process.env.SUIVISMS_SENDER ?? null, updatedAt: s?.updatedAt ?? null, unusable }
 }
 
@@ -250,6 +324,14 @@ export async function getSmsSender(db?: Db): Promise<SmsSender> {
     if (key) cached = suivismsSender(key, { templateId: s?.sender ?? process.env.SUIVISMS_TEMPLATE_ID ?? null })
     else {
       if (process.env.NODE_ENV !== 'test') console.warn('[sms] SMS_PROVIDER=suivisms بلا مفتاح — تُطبع الرسائل في السجل')
+      cached = consoleSender
+    }
+  } else if (p === 'netbeopen') {
+    const s = db ? await readStored(db) : null
+    const key = (s ? unseal(s.key, SEAL_PURPOSE) : null) ?? process.env.NETBEOPEN_API_KEY ?? null
+    if (key) cached = netbeopenSender(key)
+    else {
+      if (process.env.NODE_ENV !== 'test') console.warn('[sms] SMS_PROVIDER=netbeopen بلا مفتاح — تُطبع الرسائل في السجل')
       cached = consoleSender
     }
   } else cached = consoleSender

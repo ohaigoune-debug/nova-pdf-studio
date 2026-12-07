@@ -79,7 +79,7 @@ export function StoreSmsSettings({ policy, sms }: Props) {
       toast('success', `أُرسلت رسالة الاختبار عبر «${r.data.provider}»${r.data.provider === 'console' ? ' (تُطبع في سجل الخادم فقط)' : ''}`)
     })
 
-  const providerOk = sms.provider !== 'suivisms' || sms.keySource !== 'none'
+  const providerOk = (sms.provider !== 'suivisms' && sms.provider !== 'netbeopen') || sms.keySource !== 'none'
 
   return (
     <Card>
@@ -121,7 +121,7 @@ export function StoreSmsSettings({ policy, sms }: Props) {
         {sms.hint ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
             <span>
-              مفتاح SuiviSMS محفوظ:{' '}
+              مفتاح مزوّد الرسائل محفوظ:{' '}
               <span dir="ltr" className="font-mono">
                 …{sms.hint}
               </span>
@@ -141,7 +141,7 @@ export function StoreSmsSettings({ policy, sms }: Props) {
         ) : null}
 
         <form ref={form} action={action} className="space-y-3" autoComplete="off">
-          <Field label="مفتاح SuiviSMS" htmlFor="sms-key" error={fieldError(state, 'apiKey')} hint="يُخزَّن مشفّراً ولا يُعرض بعد الحفظ إلا آخر 4 أحرف. يتقدّم على SUIVISMS_API_KEY في البيئة.">
+          <Field label="مفتاح مزوّد الرسائل" htmlFor="sms-key" error={fieldError(state, 'apiKey')} hint="يُخزَّن مشفّراً ولا يُعرض بعد الحفظ إلا آخر 4 أحرف. يتقدّم على SUIVISMS_API_KEY في البيئة.">
             <Input id="sms-key" name="apiKey" type="password" dir="ltr" required spellCheck={false} autoComplete="new-password" />
           </Field>
           <Field label="معرّف القالب المعتمد (اختياري)" htmlFor="sms-sender" error={fieldError(state, 'sender')} hint="قالب SuiviSMS المعتمد بمتغيّرَي {name} و{code}. بدونه تُرسَل رموز التحقق بآلية OTP الخاصة بالبوابة (تعمل فوراً)، ولا تُرسَل رسائل نصّية حرّة.">
