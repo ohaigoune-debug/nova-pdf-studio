@@ -35,7 +35,7 @@ import { signFileUrl } from '@/server/lib/storage'
 import { bacExclusionClauses, notAttachedSolution, PRACTICE_KINDS, visibleResources } from './library.service'
 import { subjectsFor } from './taxonomy.service'
 import { streamFamily } from './stream-family'
-import { contentScopeClause, studentScope } from './student-scope.service'
+import { contentScopeClause, studentScope, studentScopeOf } from './student-scope.service'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const uuidOrNull = (v: string | null | undefined) => (v && UUID.test(v) ? v : null)
@@ -185,13 +185,18 @@ async function streamNamesOf(db: Db, ids: string[][]): Promise<Map<string, strin
 export async function listCourseCatalog(db: Db, actor: Actor | null, scope: Partial<BrowseScope> = {}): Promise<CatalogCourse[]> {
   const studentId = actor?.role === 'STUDENT' ? actor.studentId : null
   const now = new Date()
-  const family = await streamFamily(db, scope.streamId)
+  // التلميذ بلا نطاق صريح: مستواه وشعبته من ملفه، فلا يرى دورة شعبة غير شعبته (حتى لا يخطئ في اختيار دورته)
+  const mine = scope.levelId === undefined && scope.streamId === undefined ? await studentScopeOf(db, actor) : null
+  const levelId = scope.levelId ?? mine?.levelId ?? null
+  const family = mine ? mine.streamFamily : await streamFamily(db, scope.streamId)
+  // تلميذ ثانوي لم يختر شعبته بعد: لا يرى إلا الدورات المفتوحة لكل الشعب
+  const noStreamYet = Boolean(mine && mine.needsStream && !mine.streamId)
   const where: (SQL | undefined)[] = [
     isNull(courses.deletedAt),
     eq(courses.status, 'PUBLISHED'),
-    scope.levelId ? or(isNull(courses.levelId), eq(courses.levelId, scope.levelId)) : undefined,
+    levelId ? or(isNull(courses.levelId), eq(courses.levelId, levelId)) : undefined,
     // الشعبة أو أمّها، أو دورة لكل الشعب (stream_ids فارغ)
-    family.length ? sql`(cardinality(${courses.streamIds}) = 0 or ${courses.streamIds} && array[${sql.join(family.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[])` : undefined,
+    family.length ? sql`(cardinality(${courses.streamIds}) = 0 or ${courses.streamIds} && array[${sql.join(family.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[])` : noStreamYet ? sql`cardinality(${courses.streamIds}) = 0` : undefined,
     scope.subjectId ? eq(courses.subjectId, scope.subjectId) : undefined
   ]
   const rows = await db
