@@ -187,14 +187,20 @@ def worker(ami, task):
     try:
         api("POST", "/api/v1/callcenter/agent/report", {"taskId": task["id"], "outcome": outcome, "digit": digit, "durationSec": duration})
         log("نتيجة", task["phone"], "شريحة", task["simSlot"], outcome, digit or "")
-    except urllib.error.URLError as e:
+    except Exception as e:  # noqa: BLE001 — أي انقطاع شبكة (RemoteDisconnected ليس URLError)
         log("تعذّر إرسال النتيجة (ستُعاد المهمة بعد انتهاء الحجز):", e)
 
 
 def main():
     if not TOKEN:
         sys.exit("CC_TOKEN غير مضبوط: أنشئ الرمز من لوحة مركز الاتصال")
-    log("ping", api("GET", f"/api/v1/callcenter/agent/ping?v={VERSION}").get("mode"))
+    while True:
+        try:
+            log("ping", api("GET", f"/api/v1/callcenter/agent/ping?v={VERSION}").get("mode"))
+            break
+        except Exception as e:  # noqa: BLE001
+            log("المنصة غير متاحة عند البدء، إعادة المحاولة:", e)
+            time.sleep(5)
     ami = Ami()
     ami.connect()
     busy = set()
@@ -221,7 +227,7 @@ def main():
                 else:
                     api("GET", f"/api/v1/callcenter/agent/ping?v={VERSION}")
                     tasks = []
-            except urllib.error.URLError as e:
+            except Exception as e:  # noqa: BLE001 — لا يموت الوكيل عند انقطاع المنصة أو إعادة تشغيلها
                 log("المنصة غير متاحة:", e)
                 tasks = []
             for t in tasks:
