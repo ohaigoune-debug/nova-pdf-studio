@@ -19,14 +19,14 @@ export const CALL_CENTER_KEY = 'callcenter.config'
 export const CC_MODES = ['off', 'test', 'live'] as const
 export type CcMode = (typeof CC_MODES)[number]
 
-export const CC_RULES = ['SUSPENDED_CALL', 'DESK_ARRIVED_SMS', 'HOME_ARRIVED_SMS', 'HOME_STUCK_CALL', 'CONFIRM_SPECIAL_CALL', 'INBOUND_REPLY_SMS'] as const
+export const CC_RULES = ['SUSPENDED_CALL', 'DESK_ARRIVED_SMS', 'HOME_ARRIVED_SMS', 'HOME_STUCK_CALL', 'CONFIRM_SPECIAL_CALL', 'SUBSCRIPTION_CONFIRM_CALL', 'INBOUND_REPLY_SMS'] as const
 export type CcRule = (typeof CC_RULES)[number]
 
-export const CC_SCRIPTS = ['SUSPENDED', 'HOME_STUCK', 'CONFIRM_SPECIAL'] as const
+export const CC_SCRIPTS = ['SUSPENDED', 'HOME_STUCK', 'CONFIRM_SPECIAL', 'SUBSCRIPTION_CONFIRM'] as const
 export type CcScript = (typeof CC_SCRIPTS)[number]
 
 /** ما يعنيه الزر بعد سماع الرسالة المسجَّلة */
-export type CcAction = 'REDELIVER' | 'SWITCH_DESK' | 'HUMAN' | 'CONFIRM'
+export type CcAction = 'REDELIVER' | 'SWITCH_DESK' | 'HUMAN' | 'CONFIRM' | 'CANCEL'
 
 export interface ScriptDef {
   /** النص المقروء (يسجّله المالك بصوته؛ يُعرض للموظف ويُرسل للصندوق احتياطًا) */
@@ -46,7 +46,32 @@ export const SCRIPTS: Record<CcScript, ScriptDef> = {
   CONFIRM_SPECIAL: {
     text: 'السلام عليكم، معكم منصة مدرسة. وصلنا طلبكم. لتأكيده اضغطوا 1، وللتحدث مع موظف اضغطوا 2.',
     options: { '1': 'CONFIRM', '2': 'HUMAN' }
+  },
+  /** مكالمة تأكيد اشتراك (قرار المالك 7 ديسمبر 2026): الزبون يسمع اشتراكه وحده فقط. 1 تأكيد، 2 إلغاء، وبلا ضغط لا يتغيّر الطلب */
+  SUBSCRIPTION_CONFIRM: {
+    text: 'السلام عليكم، معكم منصة مدرسة. اتصلنا بكم بخصوص طلب الاشتراك الذي قدمتموه. للتأكيد اضغطوا 1، وللإلغاء اضغطوا 2، وإن وصلتكم المكالمة عن طريق الخطأ فاقطعوا الاتصال.',
+    options: { '1': 'CONFIRM', '2': 'CANCEL' }
   }
+}
+
+/** الاشتراك الذي تقرؤه المكالمة: ملف صوت لكل واحد (t1 t2 t3 annual) */
+export type SubscriptionOffer = 't1' | 't2' | 't3' | 'annual'
+export type SubscriptionBranch = 'sci' | 'lit'
+
+/** دورة ⇒ اشتراكها المسجَّل صوتًا. السنوي من plan؛ الفصلي من عنوان الدورة. null = لا تسجيل له (يعالجه الموظف) */
+export function subscriptionOffer(course: { plan: string; title: string }): SubscriptionOffer | null {
+  if (course.plan === 'ANNUAL') return 'annual'
+  const t = course.title.replace(/[\u064B-\u065F\u0640]/g, '').replace(/[أإآ]/g, 'ا')
+  if (/المقترحات|الاخير|النهائي/.test(t)) return null
+  const found = ([['t1', /الاول|الفصل\s*1\b/], ['t2', /الثاني|الفصل\s*2\b/], ['t3', /الثالث|الفصل\s*3\b/]] as const).filter(([, re]) => re.test(t)).map(([k]) => k)
+  // عنوان يجمع أكثر من فصل (الثاني والثالث) غامض: لا نقرأ اشتراكًا خاطئًا، بل يعالجه الموظف
+  if (found.length === 1) return found[0]!
+  return null
+}
+
+/** رموز الشعب (هي وأمّها) ⇒ الشعبة المقروءة: آداب وفلسفة ولغات أجنبية ⇒ lit، وغيرها ⇒ sci */
+export function subscriptionBranch(streamCodes: string[]): SubscriptionBranch {
+  return streamCodes.some((c) => c === 'LIT' || c === 'LANG' || c === 'TC_LIT') ? 'lit' : 'sci'
 }
 
 /** ما يقرؤه الموظف في لوحته لكل خيار */
@@ -54,7 +79,8 @@ export const ACTION_AR: Record<CcAction, string> = {
   REDELIVER: 'يطلب إعادة التوصيل — اطلبها من 48HR',
   SWITCH_DESK: 'يريد الاستلام من المكتب — حوّل الطرد عند 48HR وأعلمه بالعنوان',
   HUMAN: 'طلب التحدث مع موظف — اتصل به',
-  CONFIRM: 'أكّد الطلب بالمكالمة'
+  CONFIRM: 'أكّد الطلب بالمكالمة',
+  CANCEL: 'ألغى الطلب بالمكالمة'
 }
 
 export const RULE_AR: Record<CcRule, string> = {
@@ -63,6 +89,7 @@ export const RULE_AR: Record<CcRule, string> = {
   HOME_ARRIVED_SMS: 'رسالة: الطرد مع عون التوصيل',
   HOME_STUCK_CALL: 'مكالمة: توصيل المنزل متأخر',
   CONFIRM_SPECIAL_CALL: 'مكالمة: تأكيد حالة خاصة',
+  SUBSCRIPTION_CONFIRM_CALL: 'مكالمة: تأكيد الاشتراك',
   INBOUND_REPLY_SMS: 'رسالة: ردّ على مكالمة واردة'
 }
 
@@ -104,7 +131,7 @@ export const DEFAULT_CALL_CENTER: CallCenterConfig = {
   maxCallAttempts: 3,
   homeStuckHours: 48,
   smsChannel: 'provider',
-  rules: { SUSPENDED_CALL: true, DESK_ARRIVED_SMS: true, HOME_ARRIVED_SMS: true, HOME_STUCK_CALL: true, CONFIRM_SPECIAL_CALL: true, INBOUND_REPLY_SMS: true },
+  rules: { SUSPENDED_CALL: true, DESK_ARRIVED_SMS: true, HOME_ARRIVED_SMS: true, HOME_STUCK_CALL: true, CONFIRM_SPECIAL_CALL: true, SUBSCRIPTION_CONFIRM_CALL: true, INBOUND_REPLY_SMS: true },
   confirmSpecial: { amountDzd: 8000, multiItems: true, phoneMismatch: true, pastReturn: true },
   texts: {
     deskArrived: 'مدرسة: طردكم {order} وصل إلى مكتب 48HR{office}. تفضّلوا باستلامه ببطاقة الهوية.',

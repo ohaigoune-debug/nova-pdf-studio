@@ -14,7 +14,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, sql } from 'drizzle-orm'
 import type { Db } from '@/server/db/connect'
-import { appSettings, ccAttempts, ccContacts, ccInbound, ccTasks, codPhoneBlocks, deliveryEvents, jobs, orderItems, orders, profiles, students } from '@/server/db/schema'
+import { appSettings, ccAttempts, ccContacts, ccInbound, ccTasks, codPhoneBlocks, courses, deliveryEvents, jobs, orderItems, orders, profiles, streams, students } from '@/server/db/schema'
 import { CONFIRMATION_STATUSES } from '@/server/db/schema/enums'
 import type { CcOutcome, CcTarget } from '@/server/db/schema/call-center'
 import { enqueueJob } from '@/server/jobs/queue'
@@ -37,12 +37,17 @@ import {
   readCallCenterConfig,
   renderText,
   retryAt,
+  subscriptionBranch,
+  subscriptionOffer,
   withinCallingHours,
+  type SubscriptionBranch,
+  type SubscriptionOffer,
   type CallCenterConfig,
   type CcMode,
   type CcRule,
   type CcScript
 } from '@/lib/call-center'
+import { streamFamily } from './stream-family'
 import { transitionOrder } from './order-status.service'
 
 export const CALLCENTER_TICK_MS = 5 * 60 * 1000
@@ -318,7 +323,7 @@ async function planConfirm(db: Db, cfg: CallCenterConfig, now: Date): Promise<nu
     .limit(500)
   if (!pending.length) return 0
   const ids = pending.map((o) => o.id)
-  const done = new Set((await db.select({ orderId: ccTasks.orderId }).from(ccTasks).where(and(inArray(ccTasks.orderId, ids), eq(ccTasks.rule, 'CONFIRM_SPECIAL_CALL')))).map((r) => r.orderId))
+  const done = new Set((await db.select({ orderId: ccTasks.orderId }).from(ccTasks).where(and(inArray(ccTasks.orderId, ids), inArray(ccTasks.rule, ['CONFIRM_SPECIAL_CALL', 'SUBSCRIPTION_CONFIRM_CALL'])))).map((r) => r.orderId))
   const todo = pending.filter((o) => !done.has(o.id))
   if (!todo.length) return 0
   const qty = new Map((await db.select({ orderId: orderItems.orderId, n: sql<number>`coalesce(sum(${orderItems.qty}), 0)::int` }).from(orderItems).where(inArray(orderItems.orderId, todo.map((o) => o.id))).groupBy(orderItems.orderId)).map((r) => [r.orderId, r.n]))
@@ -343,12 +348,53 @@ async function planConfirm(db: Db, cfg: CallCenterConfig, now: Date): Promise<nu
   return created
 }
 
+/** ما تقرؤه مكالمة التأكيد لهذا الطلب: الشعبة والاشتراك. null = لا نقرأ شيئًا مخمَّنًا (يعالجه الموظف) */
+export async function subscriptionVarsOf(db: Db, orderId: string): Promise<{ stream: SubscriptionBranch; offer: SubscriptionOffer } | null> {
+  const [o] = await db.select({ streamId: orders.streamId }).from(orders).where(eq(orders.id, orderId)).limit(1)
+  if (!o) return null
+  const items = await db.select({ courseId: orderItems.courseId }).from(orderItems).where(eq(orderItems.orderId, orderId))
+  const courseIds = [...new Set(items.map((i) => i.courseId).filter((x): x is string => Boolean(x)))]
+  if (courseIds.length !== 1) return null // لا دورة، أو أكثر من اشتراك في طلب واحد: لا يُقرأ ما يُلبس على الزبون
+  const [c] = await db.select({ plan: courses.plan, title: courses.title }).from(courses).where(eq(courses.id, courseIds[0]!)).limit(1)
+  const offer = c ? subscriptionOffer(c) : null
+  if (!offer) return null
+  const family = await streamFamily(db, o.streamId)
+  const codes = family.length ? (await db.select({ code: streams.code }).from(streams).where(inArray(streams.id, family))).map((r) => r.code) : []
+  return { stream: subscriptionBranch(codes), offer }
+}
+
+/** مكالمة تأكيد الاشتراك: طلب دورة بالدفع عند الاستلام لم يُحسم بعد. 1 يؤكّد، 2 يلغي، وبلا ضغط لا يتغيّر شيء */
+async function planSubscriptions(db: Db, cfg: CallCenterConfig, now: Date): Promise<number> {
+  if (!cfg.rules.SUBSCRIPTION_CONFIRM_CALL) return 0
+  const since = new Date(cfg.enabledAt!)
+  const pending = await db
+    .select()
+    .from(orders)
+    .where(and(inArray(orders.status, [...CONFIRMATION_STATUSES]), eq(orders.paymentMethod, 'COD'), gte(orders.createdAt, since)))
+    .orderBy(asc(orders.createdAt))
+    .limit(500)
+  if (!pending.length) return 0
+  const ids = pending.map((o) => o.id)
+  const done = new Set((await db.select({ orderId: ccTasks.orderId }).from(ccTasks).where(and(inArray(ccTasks.orderId, ids), inArray(ccTasks.rule, ['CONFIRM_SPECIAL_CALL', 'SUBSCRIPTION_CONFIRM_CALL'])))).map((r) => r.orderId))
+  let created = 0
+  for (const o of pending) {
+    if (done.has(o.id)) continue
+    const vars = await subscriptionVarsOf(db, o.id)
+    if (!vars) continue
+    const phone = localPhone(o.phone)
+    if (!phone) continue
+    // الاتصال بهاتف الطلب نفسه (من قدّم الطلب)، لا بالولي: هو من يؤكّد أو يلغي
+    if (await createTask(db, cfg, { orderId: o.id, userId: o.userId, kind: 'CALL', rule: 'SUBSCRIPTION_CONFIRM_CALL', dedupeKey: `${o.id}:SUBSCRIPTION_CONFIRM_CALL`, target: 'ORDER', phone, script: 'SUBSCRIPTION_CONFIRM', context: `تأكيد اشتراك: ${vars.offer} · ${vars.stream === 'lit' ? 'آداب' : 'علوم'}`, runAfter: nextCallingTime(cfg, now) })) created++
+  }
+  return created
+}
+
 /** المهمّة لم تعد في محلّها (سُلِّم الطرد، أُكِّد الطلب يدويًا…) ⇒ تُلغى قبل أن يُتّصل */
 async function stillRelevant(db: Db, task: typeof ccTasks.$inferSelect): Promise<boolean> {
   if (!task.orderId) return true
   const [o] = await db.select({ status: orders.status }).from(orders).where(eq(orders.id, task.orderId)).limit(1)
   if (!o) return false
-  if (task.rule === 'CONFIRM_SPECIAL_CALL') return (CONFIRMATION_STATUSES as readonly string[]).includes(o.status)
+  if (task.rule === 'CONFIRM_SPECIAL_CALL' || task.rule === 'SUBSCRIPTION_CONFIRM_CALL') return (CONFIRMATION_STATUSES as readonly string[]).includes(o.status)
   if (task.rule === 'INBOUND_REPLY_SMS') return true
   return o.status === 'SHIPPED'
 }
@@ -434,6 +480,7 @@ export async function planCallCenter(db: Db, now: Date = new Date()): Promise<Pl
   }
   summary.expired = await expireLeases(db, cfg, now)
   summary.created += await planDelivery(db, cfg, now)
+  summary.created += await planSubscriptions(db, cfg, now)
   summary.created += await planConfirm(db, cfg, now)
   const sms = await dispatchSms(db, cfg, now)
   summary.smsSent = sms.sent
@@ -476,6 +523,9 @@ export interface AgentTask {
   /** الأزرار المقبولة */
   digits: string[]
   message: string | null
+  /** مكالمة تأكيد الاشتراك: الشعبة (sci|lit) والاشتراك (t1|t2|t3|annual) اللذان يقرؤهما Asterisk */
+  stream: SubscriptionBranch | null
+  offer: SubscriptionOffer | null
   leaseUntil: string
 }
 
@@ -545,7 +595,8 @@ export async function claimAgentTasks(db: Db, cfg: CallCenterConfig, opts: { lim
       .values({ phone: t.phone, simSlot: sim, lastContactAt: now })
       .onConflictDoUpdate({ target: ccContacts.phone, set: { simSlot: sim, lastContactAt: now, updatedAt: now } })
     const def = t.script ? (SCRIPTS as Record<string, { text: string; options: Record<string, string> }>)[t.script] : undefined
-    out.push({ id: t.id, kind: t.kind as 'SMS' | 'CALL', dial: dialOf(t.phone), phone: t.phone, simSlot: sim, script: t.script, prompt: def?.text ?? null, digits: def ? Object.keys(def.options) : [], message: t.message, leaseUntil: leaseUntil.toISOString() })
+    const sub = t.script === 'SUBSCRIPTION_CONFIRM' && t.orderId ? await subscriptionVarsOf(db, t.orderId) : null
+    out.push({ id: t.id, kind: t.kind as 'SMS' | 'CALL', dial: dialOf(t.phone), phone: t.phone, simSlot: sim, script: t.script, prompt: def?.text ?? null, digits: def ? Object.keys(def.options) : [], message: t.message, stream: sub?.stream ?? null, offer: sub?.offer ?? null, leaseUntil: leaseUntil.toISOString() })
   }
   return out
 }
@@ -597,6 +648,18 @@ async function applyResult(db: Db, cfg: CallCenterConfig, taskId: string, result
       }
       await db.update(ccTasks).set({ ...base, status: 'DONE', resultAction: 'CONFIRM', needsHuman: false, humanReason: confirmed ? null : 'ضغط «تأكيد» لكن حالة الطلب تغيّرت قبلها' }).where(eq(ccTasks.id, t.id))
       return { status: 'DONE', action: 'CONFIRM' }
+    }
+    if (action === 'CANCEL') {
+      let cancelled = false
+      if (t.orderId) {
+        const [o] = await db.select({ status: orders.status }).from(orders).where(eq(orders.id, t.orderId)).limit(1)
+        if (o && (CONFIRMATION_STATUSES as readonly string[]).includes(o.status)) {
+          await transitionOrder(db, t.orderId, 'CANCELLED', { actorUserId: null, source: 'call', reason: 'ألغاه الزبون بالضغط على 2 في مكالمة التأكيد' })
+          cancelled = true
+        }
+      }
+      await db.update(ccTasks).set({ ...base, status: 'DONE', resultAction: 'CANCEL', needsHuman: false, humanReason: cancelled ? null : 'ضغط «إلغاء» لكن حالة الطلب تغيّرت قبلها' }).where(eq(ccTasks.id, t.id))
+      return { status: 'DONE', action: 'CANCEL' }
     }
     const reason = action ? ACTION_AR[action] : digit ? `ضغط زرًا غير معروف (${digit}) — اتصل به` : 'ردّ ولم يختر شيئًا — اتصل به'
     await db.update(ccTasks).set({ ...base, status: 'DONE', resultAction: action ?? 'NO_CHOICE', needsHuman: true, humanReason: reason }).where(eq(ccTasks.id, t.id))

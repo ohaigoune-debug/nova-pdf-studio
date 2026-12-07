@@ -157,7 +157,7 @@ class Ami:
                 "Timeout": str(RING_SECONDS * 1000),
                 "Async": "true",
                 "CallerID": "Madrasa",
-                "Variable": f"CC_TASK={task['id']},CC_SCRIPT={task['script'] or 'SUSPENDED'},CC_DIGITS={''.join(task['digits'])}",
+                "Variable": f"CC_TASK={task['id']},CC_SCRIPT={task['script'] or 'SUSPENDED'},CC_DIGITS={''.join(task['digits'])},STREAM={task.get('stream') or ''},OFFER={task.get('offer') or ''}",
             })
             # الردّ: ننتظر نتيجة الـdialplan؛ عدم الردّ: OriginateResponse بـ Failure
             if not done.wait(RING_SECONDS + 120):

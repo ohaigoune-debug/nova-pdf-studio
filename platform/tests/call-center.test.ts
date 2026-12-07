@@ -12,10 +12,12 @@ import {
   readCallCenterConfig,
   renderText,
   retryAt,
+  subscriptionBranch,
+  subscriptionOffer,
   withinCallingHours
 } from '@/lib/call-center'
 import type { DatabaseHandle } from '@/server/db/connect'
-import { ccAttempts, ccInbound, ccTasks, deliveryEvents, orders, students } from '@/server/db/schema'
+import { ccAttempts, ccInbound, ccTasks, courses, deliveryEvents, groups, orderItems, orders, streams, students, teachers } from '@/server/db/schema'
 import type { Actor } from '@/server/lib/actor'
 import { setSmsSenderForTests, type SmsMessage } from '@/server/lib/sms'
 import {
@@ -37,7 +39,7 @@ import {
   simulateAgentRound
 } from '@/server/services/call-center.service'
 import { createConfirmer } from '@/server/services/confirmer.service'
-import { actorOf, makeAdmin, makeStudent, setupDb, uniq } from './helpers'
+import { actorOf, makeAdmin, makeStudent, makeTeacher, setupDb, uniq, workspaceIdOfTeacher } from './helpers'
 
 /** 10:00 بتوقيت الجزائر (UTC+1) — في المستقبل حتى تكون كل المهامّ المنشأة «الآن» مستحقة */
 const BASE = new Date('2031-03-03T09:00:00Z')
@@ -143,6 +145,22 @@ describe('القواعد النقية', () => {
     expect(actionFor('CONFIRM_SPECIAL', '3')).toBeNull()
     expect(actionFor('SUSPENDED', null)).toBeNull()
     expect(renderText('طردكم {order} في المكتب{office}.', { order: 'MD-1', office: '' })).toBe('طردكم MD-1 في المكتب.')
+  })
+
+  it('تأكيد الاشتراك: 1 تأكيد و2 إلغاء، والاشتراك المقروء من الدورة والشعبة من الشعب', () => {
+    expect(actionFor('SUBSCRIPTION_CONFIRM', '1')).toBe('CONFIRM')
+    expect(actionFor('SUBSCRIPTION_CONFIRM', '2')).toBe('CANCEL')
+    expect(actionFor('SUBSCRIPTION_CONFIRM', '3')).toBeNull()
+    expect(subscriptionOffer({ plan: 'ANNUAL', title: 'الاشتراك السنوي' })).toBe('annual')
+    expect(subscriptionOffer({ plan: 'TERM', title: 'اشتراك الفصل الأول' })).toBe('t1')
+    expect(subscriptionOffer({ plan: 'TERM', title: 'اشتراك الفصل الثاني — 2026/2027' })).toBe('t2')
+    expect(subscriptionOffer({ plan: 'TERM', title: 'الفصل الثالث' })).toBe('t3')
+    expect(subscriptionOffer({ plan: 'TERM', title: 'الفصل الثاني والثالث' })).toBeNull() // غامض: الموظف
+    expect(subscriptionOffer({ plan: 'TERM', title: 'المقترحات النهائية' })).toBeNull() // لا تسجيل له بعد
+    expect(subscriptionBranch(['SCI'])).toBe('sci')
+    expect(subscriptionBranch(['TM', 'MATH'])).toBe('sci')
+    expect(subscriptionBranch(['LIT'])).toBe('lit')
+    expect(subscriptionBranch(['LANG'])).toBe('lit')
   })
 })
 
@@ -372,4 +390,40 @@ describe('مركز الاتصال مع القاعدة', () => {
     await expect(callCenterOverview(h.db, student)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(listHumanQueue(h.db, student)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
+
+  it('تأكيد الاشتراك: طلب دورة ⇒ مكالمة بالشعبة والاشتراك فقط؛ 2 يلغي، وبلا ضغط لا يتغيّر شيء', async () => {
+    const teacher = await makeTeacher(h.db, admin, 'أستاذ الاشتراك')
+    const workspaceId = await workspaceIdOfTeacher(h.db, teacher)
+    const [t] = await h.db.select({ id: teachers.id }).from(teachers).where(eq(teachers.workspaceId, workspaceId))
+    const [g] = await h.db.insert(groups).values({ workspaceId, teacherId: t!.id, name: 'فوج الاشتراك' }).returning()
+    const [c2] = await h.db.insert(courses).values({ slug: uniq('t2'), title: 'اشتراك الفصل الثاني', plan: 'TERM', workspaceId, groupId: g!.id, season: '2026/2027', status: 'PUBLISHED', priceDzd: 2500 }).returning()
+    const [sci] = await h.db.select({ id: streams.id }).from(streams).where(eq(streams.code, 'SCI')).limit(1)
+    const mk = async () => {
+      const o = await makeOrder({ phone: OWNER, status: 'PENDING', totalDzd: 2500, createdAt: at(-H), shipped: false })
+      await h.db.update(orders).set({ streamId: sci!.id }).where(eq(orders.id, o.id))
+      await h.db.insert(orderItems).values({ orderId: o.id, title: 'اشتراك الفصل الثاني', type: 'BOOK', unitPriceDzd: 2500, qty: 1, lineTotalDzd: 2500, courseId: c2!.id })
+      return o
+    }
+    const a = await mk()
+    const b = await mk()
+    const plain = await makeOrder({ phone: OWNER, status: 'PENDING', totalDzd: 2000, createdAt: at(-H), shipped: false }) // بلا دورة: لا مكالمة
+    await planCallCenter(h.db, BASE)
+    expect(await tasksOf(plain.id)).toHaveLength(0)
+    const [ta] = await tasksOf(a.id)
+    expect(ta).toMatchObject({ rule: 'SUBSCRIPTION_CONFIRM_CALL', script: 'SUBSCRIPTION_CONFIRM', phone: OWNER })
+    const cfg = await getCallCenterConfig(h.db)
+    const claimed = await claimAgentTasks(h.db, cfg, { now: at(3 * H), limit: 10 })
+    const ca = claimed.find((x) => x.id === ta!.id)!
+    expect(ca).toMatchObject({ stream: 'sci', offer: 't2', digits: ['1', '2'] })
+    expect(await reportAgentResult(h.db, cfg, ca.id, { outcome: 'ANSWERED', digit: '2' }, at(3 * H))).toEqual({ status: 'DONE', action: 'CANCEL' })
+    expect((await h.db.select().from(orders).where(eq(orders.id, a.id)))[0]!.status).toBe('CANCELLED')
+    // الثاني: يردّ ولا يضغط شيئًا ⇒ الطلب كما هو، ويظهر للموظف
+    const [tb] = await tasksOf(b.id)
+    const cb = (await claimAgentTasks(h.db, cfg, { now: at(4 * H), limit: 10 })).find((x) => x.id === tb!.id)
+    if (cb) {
+      await reportAgentResult(h.db, cfg, cb.id, { outcome: 'ANSWERED', digit: null }, at(4 * H))
+      expect((await h.db.select().from(orders).where(eq(orders.id, b.id)))[0]!.status).toBe('PENDING')
+    }
+  })
+
 })
