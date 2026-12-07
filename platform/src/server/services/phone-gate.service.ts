@@ -33,7 +33,7 @@ export function phoneChannels(db: Db): Promise<PhoneChannels> {
 
 async function readPhoneChannels(db: Db): Promise<PhoneChannels> {
   const [sms, call] = await Promise.all([smsStatus(db), getCallConfirm(db)])
-  const smsReady = (sms.provider === 'suivisms' && sms.keySource !== 'none' && !sms.unusable) || (sms.provider === 'webhook' && Boolean(process.env.SMS_WEBHOOK_URL))
+  const smsReady = ((sms.provider === 'suivisms' || sms.provider === 'netbeopen') && sms.keySource !== 'none' && !sms.unusable) || (sms.provider === 'webhook' && Boolean(process.env.SMS_WEBHOOK_URL))
   return { sms: smsReady, callNumber: call.enabled && call.number ? call.number : null }
 }
 
