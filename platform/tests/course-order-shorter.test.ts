@@ -97,7 +97,7 @@ describe('إعفاء هاتف الحساب المؤكَّد من الرمز', ()
     smsChannel()
     const before = await storePolicy(h.db)
     const next = await setStorePolicy(h.db, admin, { skipOtpForVerifiedPhone: true })
-    expect(next).toEqual({ requireOtp: before.requireOtp, skipOtpForVerifiedPhone: true })
+    expect(next).toEqual({ requireOtp: before.requireOtp, skipOtpForVerifiedPhone: true, callAfterOtp: before.callAfterOtp })
     try {
       const s = await verifiedStudent('0771220002')
       const o = await placeCourseOrder(h.db, s, input((await course()).id, '0771220002'))
@@ -114,6 +114,25 @@ describe('إعفاء هاتف الحساب المؤكَّد من الرمز', ()
       await expect(placeCourseOrder(h.db, unverified, input((await course()).id, '0771220003'))).rejects.toMatchObject({ code: 'ORDER_OTP_REQUIRED' })
     } finally {
       await setStorePolicy(h.db, admin, { skipOtpForVerifiedPhone: true })
+    }
+  })
+
+  it('التأكيد المزدوج: بعد الرمز يبقى الطلب بانتظار التأكيد (لا يمرّ للتوصيل) حتى تؤكّده المكالمة', async () => {
+    smsChannel()
+    expect((await storePolicy(h.db)).callAfterOtp).toBe(false)
+    await setStorePolicy(h.db, admin, { callAfterOtp: true })
+    try {
+      const s = await verifiedStudent('0771220010')
+      const o = await placeCourseOrder(h.db, s, input((await course()).id, '0771220010'))
+      expect(o.status).toBe('PENDING')
+      const [row] = await h.db.select({ status: orders.status, otpVerifiedAt: orders.otpVerifiedAt }).from(orders).where(eq(orders.id, o.id))
+      expect(row?.status).toBe('PENDING')
+      expect(row?.otpVerifiedAt).toBeInstanceOf(Date)
+      // تعطيله: التأكيد بالرسالة وحده يكفي
+      await setStorePolicy(h.db, admin, { callAfterOtp: false })
+      expect((await placeCourseOrder(h.db, s, input((await course()).id, '0771220010'))).status).toBe('CONFIRMED')
+    } finally {
+      await setStorePolicy(h.db, admin, { callAfterOtp: false })
     }
   })
 

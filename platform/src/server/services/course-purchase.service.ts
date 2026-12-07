@@ -539,7 +539,8 @@ export async function placeCourseOrder(db: Db, actor: Actor, input: PlaceCourseO
       throw err
     }
   }
-  if (otpVerifiedAt) {
+  // التأكيد المزدوج: بعد الرسالة يبقى الطلب «بانتظار التأكيد» (لا يمرّ إلى التوصيل) حتى تؤكّده المكالمة
+  if (otpVerifiedAt && !policy.callAfterOtp) {
     const r = await transitionOrder(db, order.id, 'CONFIRMED', viaAccountPhone ? { actorUserId: actor.userId, source: 'system', reason: 'هاتف الحساب مؤكَّد سلفًا' } : { actorUserId: actor.userId, source: 'sms' })
     return { id: order.id, number: order.number, status: r.order.status, bookTitle, priceDzd: price, shippingDzd: shipping, totalDzd: due, creditDzd: credit }
   }

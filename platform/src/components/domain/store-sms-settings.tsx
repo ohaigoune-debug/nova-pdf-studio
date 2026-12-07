@@ -14,7 +14,7 @@ import { formatDateTime } from '@/lib/utils'
 import { clearSmsKeyAction, saveSmsKeyAction, setStorePolicyAction, testSmsAction } from '@/server/actions/otp.actions'
 
 interface Props {
-  policy: { requireOtp: boolean; skipOtpForVerifiedPhone: boolean }
+  policy: { requireOtp: boolean; skipOtpForVerifiedPhone: boolean; callAfterOtp: boolean }
   sms: { provider: string; keySource: 'admin' | 'env' | 'none'; hint: string | null; sender: string | null; updatedAt: string | null; unusable: boolean }
 }
 
@@ -25,6 +25,7 @@ export function StoreSmsSettings({ policy, sms }: Props) {
   const router = useRouter()
   const [requireOtp, setRequireOtp] = useState(policy.requireOtp)
   const [skipVerified, setSkipVerified] = useState(policy.skipOtpForVerifiedPhone)
+  const [callAfter, setCallAfter] = useState(policy.callAfterOtp)
   const [testPhone, setTestPhone] = useState('')
   const [pending, start] = useTransition()
   const [state, action] = useActionState(saveSmsKeyAction, null)
@@ -59,6 +60,18 @@ export function StoreSmsSettings({ policy, sms }: Props) {
         return toast('error', r.error.message)
       }
       toast('success', v ? 'طلب الدورة إلى هاتف الحساب المؤكَّد لم يعد يحتاج رمزًا' : 'صار كل طلب دورة يحتاج رمز تأكيد جديدًا')
+    })
+  }
+
+  const toggleCallAfter = (v: boolean) => {
+    setCallAfter(v)
+    start(async () => {
+      const r = await setStorePolicyAction({ callAfterOtp: v })
+      if (!r.ok) {
+        setCallAfter(!v)
+        return toast('error', r.error.message)
+      }
+      toast('success', v ? 'بعد التأكيد بالرسالة ينتظر الطلب مكالمة التأكيد' : 'التأكيد بالرسالة وحده يكفي ويُؤكَّد الطلب مباشرة')
     })
   }
 
@@ -106,6 +119,16 @@ export function StoreSmsSettings({ policy, sms }: Props) {
               <ShieldCheck className="size-4" /> طلب الدورة إلى هاتف الحساب المؤكَّد دون رمز جديد
             </span>
             <span className="block text-xs text-muted-foreground">يختصر الطلب خطوة للتلميذ الذي أكّد هاتفه عند التسجيل، ويُؤكَّد الطلب مباشرة. الطلب إلى هاتف الولي أو رقم آخر يبقى برمز. مفعَّل افتراضيًا: رسالة واحدة عند التسجيل تكفي.</span>
+          </span>
+        </label>
+
+        <label className="flex items-start gap-3 rounded-lg border p-3">
+          <input type="checkbox" className="mt-1 size-4" checked={callAfter} onChange={(e) => toggleCallAfter(e.target.checked)} disabled={pending} />
+          <span>
+            <span className="flex items-center gap-1 font-semibold">
+              <ShieldCheck className="size-4" /> التأكيد المزدوج: بعد الرسالة تأكيد بالمكالمة
+            </span>
+            <span className="block text-xs text-muted-foreground">مفعَّل: بعد التأكيد بالرسالة يبقى طلب الدورة «بانتظار التأكيد» ولا يمرّ إلى شركة التوصيل حتى تؤكّده المكالمة (1). معطَّل: التأكيد بالرسالة وحده يكفي ويُؤكَّد الطلب مباشرة. تحتاج المكالمة أن يكون مركز الاتصال في وضع «تجربة» أو «حيّ» وقاعدة «تأكيد الاشتراك» مفعّلة، وإلا انتظر الطلب الموظف.</span>
           </span>
         </label>
 
