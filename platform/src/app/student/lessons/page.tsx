@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation'
 import { HubTabs } from '@/components/student/hub-tabs'
 import { FREE_LISTS_HIDDEN } from '@/lib/student-hubs'
-import { ArrowLeft, BookOpen, FileText, PlayCircle } from 'lucide-react'
+import { ArrowLeft, BookOpen } from 'lucide-react'
+import { ContentTypeIcon } from '@/components/student/content-type-icon'
 import Link from 'next/link'
 import { ScopePicker } from '@/components/academy/scope-picker'
 import { TeacherBanner } from '@/components/domain/teacher-banner'
@@ -75,7 +76,7 @@ export default async function StudentLessonsPage({ searchParams }: { searchParam
               {sec.lessons.map((c) => (
                 <li key={c.id}>
                   <Link href={c.href} className="flex items-center gap-3 p-3 text-sm transition-colors hover:bg-muted/60">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">{c.type === 'VIDEO' ? <PlayCircle className="size-4" /> : <FileText className="size-4" />}</span>
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><ContentTypeIcon type={c.type} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{c.title}</span>
                       <span className="block text-xs text-muted-foreground">

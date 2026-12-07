@@ -1,4 +1,5 @@
-import { ArrowLeft, ArrowRight, BookOpen, TrendingUp, ClipboardList, Clock, FileText, FolderOpen, Gamepad2, ListChecks, MessagesSquare, PlayCircle, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, TrendingUp, ClipboardList, Clock, FolderOpen, Gamepad2, ListChecks, MessagesSquare, PlayCircle, type LucideIcon } from 'lucide-react'
+import { ContentTypeIcon } from '@/components/student/content-type-icon'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { CourseLandingView } from '@/components/academy/course-landing'
@@ -47,7 +48,7 @@ function SectionList({ items }: { items: SectionItem<CourseContentItem>[] }) {
                 <span className="text-sm font-bold leading-none tabular-nums">{c.session}</span>
               </span>
             ) : (
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">{c.type === 'VIDEO' ? <PlayCircle className="size-4" /> : <FileText className="size-4" />}</span>
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><ContentTypeIcon type={c.type} /></span>
             )}
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{c.displayTitle}</span>
