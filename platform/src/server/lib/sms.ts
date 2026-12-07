@@ -70,6 +70,9 @@ export const SUIVISMS = {
 export const NETBEOPEN = {
   baseUrl: 'https://sms.netbeopen.dz',
   messagesPath: '/api/v1/messages',
+  /** إرسال جماعي: حتى 10000 مستلم بالنص نفسه في طلب واحد (من توثيق الحساب) */
+  batchPath: '/api/v1/messages/batch',
+  batchChunk: 1000,
   defaultSender: 'MADRASADZ',
   timeoutMs: 15_000,
   maxRetries: 2
@@ -90,45 +93,113 @@ export interface NetbeopenOptions {
   sleep?: (ms: number) => Promise<void>
 }
 
-export function netbeopenSender(apiKey: string, opts: NetbeopenOptions = {}): SmsSender & { readonly senderId: string } {
+export interface NetbeopenSender extends SmsSender {
+  readonly senderId: string
+  /** النص نفسه إلى عدة مستلمين (مسار Bulk): يُقسَّم تلقائياً إلى دفعات */
+  sendBatch(phones: string[], text: string): Promise<{ chunks: number; recipients: number }>
+}
+
+export function netbeopenSender(apiKey: string, opts: NetbeopenOptions = {}): NetbeopenSender {
   const base = (opts.baseUrl || process.env.NETBEOPEN_BASE_URL || NETBEOPEN.baseUrl).replace(/\/+$/, '')
   const senderId = opts.sender?.trim() || process.env.NETBEOPEN_SENDER || NETBEOPEN.defaultSender
   const fetchImpl = opts.fetchImpl ?? fetch
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  const ref = () => `msd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  /** POST مع إعادة المحاولة عند 429/503 بالـ client_ref نفسه (كما يطلب التوثيق) */
+  async function post(path: string, payload: Record<string, unknown>): Promise<void> {
+    const body = JSON.stringify({ ...payload, sender: senderId, client_ref: ref() })
+    for (let attempt = 0; ; attempt++) {
+      let res: Response
+      try {
+        res = await fetchImpl(`${base}${path}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json', authorization: `Bearer ${apiKey}` },
+          body,
+          signal: AbortSignal.timeout(NETBEOPEN.timeoutMs)
+        })
+      } catch (e) {
+        throw new SmsError(`NetBeOpen unreachable: ${(e as Error).message}`, 502)
+      }
+      if ((res.status === 429 || res.status === 503) && attempt < NETBEOPEN.maxRetries) {
+        const wait = Math.min(Math.max(Number(res.headers.get('retry-after')) || 1, 1), 10)
+        await sleep(wait * 1000)
+        continue
+      }
+      if (res.ok) return
+      const text = await res.text()
+      let err: { code?: string; message?: string; correlation_id?: string } = {}
+      try {
+        err = ((JSON.parse(text) as { error?: typeof err }).error ?? {}) as typeof err
+      } catch {
+        err = {}
+      }
+      throw new SmsError(`NetBeOpen ${res.status} ${err.code ?? ''}: ${err.message ?? text.slice(0, 200)}${err.correlation_id ? ` (ref ${err.correlation_id})` : ''}`.replace(/\s+:/, ':'), res.status, err.code ?? null)
+    }
+  }
   return {
     name: 'netbeopen',
     senderId,
     async send(m) {
-      const body = JSON.stringify({ to: [toLocalAlgerian(m.to)], sender: senderId, text: m.text, client_ref: `msd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` })
-      for (let attempt = 0; ; attempt++) {
-        let res: Response
-        try {
-          res = await fetchImpl(`${base}${NETBEOPEN.messagesPath}`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', accept: 'application/json', authorization: `Bearer ${apiKey}` },
-            body,
-            signal: AbortSignal.timeout(NETBEOPEN.timeoutMs)
-          })
-        } catch (e) {
-          throw new SmsError(`NetBeOpen unreachable: ${(e as Error).message}`, 502)
-        }
-        if ((res.status === 429 || res.status === 503) && attempt < NETBEOPEN.maxRetries) {
-          const wait = Math.min(Math.max(Number(res.headers.get('retry-after')) || 1, 1), 10)
-          await sleep(wait * 1000)
-          continue
-        }
-        if (res.ok) return
-        const text = await res.text()
-        let err: { code?: string; message?: string; correlation_id?: string } = {}
-        try {
-          err = ((JSON.parse(text) as { error?: typeof err }).error ?? {}) as typeof err
-        } catch {
-          err = {}
-        }
-        throw new SmsError(`NetBeOpen ${res.status} ${err.code ?? ''}: ${err.message ?? text.slice(0, 200)}${err.correlation_id ? ` (ref ${err.correlation_id})` : ''}`.replace(/\s+:/, ':'), res.status, err.code ?? null)
+      await post(NETBEOPEN.messagesPath, { to: [toLocalAlgerian(m.to)], text: m.text })
+    },
+    async sendBatch(phones, text) {
+      const list = Array.from(new Set(phones.map(toLocalAlgerian)))
+      let chunks = 0
+      for (let i = 0; i < list.length; i += NETBEOPEN.batchChunk) {
+        await post(NETBEOPEN.batchPath, { to: list.slice(i, i + NETBEOPEN.batchChunk), text })
+        chunks++
       }
+      return { chunks, recipients: list.length }
     }
   }
+}
+
+/* ------------- مفتاح الرسائل الترويجية (مسار Bulk): منفصل عن مفتاح OTP/الإشعارات ------------- */
+
+export const SMS_BULK_SETTINGS_KEY = 'sms.bulk.credentials'
+
+/** يحفظ توكن مسار Bulk مشفّراً. الترويج لا يمرّ أبداً بتوكن Transactionnel/OTP (قد يحظره المشغّلون ويضرّ باسم المرسل). */
+export async function saveBulkSmsKey(db: Db, apiKey: string): Promise<{ hint: string }> {
+  const key = apiKey.replace(/\s+/g, '')
+  if (key.length < 8 || key.length > 400) throw new Error('sms key shape')
+  const stored = { key: seal(key, SEAL_PURPOSE), hint: key.slice(-4), updatedAt: new Date().toISOString() }
+  await db
+    .insert(appSettings)
+    .values({ key: SMS_BULK_SETTINGS_KEY, value: stored })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value: stored, updatedAt: new Date() } })
+  return { hint: stored.hint }
+}
+
+export async function clearBulkSmsKey(db: Db): Promise<void> {
+  await db.delete(appSettings).where(eq(appSettings.key, SMS_BULK_SETTINGS_KEY))
+}
+
+async function readBulkStored(db: Db): Promise<{ key: string; hint: string; updatedAt: string } | null> {
+  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, SMS_BULK_SETTINGS_KEY)).limit(1)
+  const v = row?.value as { key?: string; hint?: string; updatedAt?: string } | undefined
+  return v?.key ? { key: v.key, hint: v.hint ?? '', updatedAt: v.updatedAt ?? '' } : null
+}
+
+export async function bulkSmsStatus(db: Db): Promise<{ configured: boolean; hint: string | null; updatedAt: string | null; unusable: boolean }> {
+  const s = await readBulkStored(db)
+  if (!s) return { configured: false, hint: null, updatedAt: null, unusable: false }
+  const usable = unseal(s.key, SEAL_PURPOSE) !== null
+  return { configured: usable, hint: s.hint, updatedAt: s.updatedAt, unusable: !usable }
+}
+
+let bulkOverride: NetbeopenSender | null = null
+/** مرسِل الترويج: توكن Bulk فقط، ولا رجوع إلى مفتاح OTP. يرمي إن لم يُضبط. */
+export async function getBulkSender(db: Db): Promise<NetbeopenSender> {
+  if (bulkOverride) return bulkOverride
+  const s = await readBulkStored(db)
+  const key = s ? unseal(s.key, SEAL_PURPOSE) : null
+  if (!key) throw new SmsError('الرسائل الترويجية تحتاج توكن مسار Bulk: ألصقه في صفحة الرسائل الترويجية', 400, 'bulk_key_missing')
+  return netbeopenSender(key)
+}
+
+/** للاختبارات فقط */
+export function setBulkSenderForTests(s: NetbeopenSender | null) {
+  bulkOverride = s
 }
 
 export const SMS_SETTINGS_KEY = 'sms.credentials'
