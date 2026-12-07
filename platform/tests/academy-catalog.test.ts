@@ -115,6 +115,20 @@ describe('1. الكتالوج: نشر دورة يجعلها مرئية لغير 
     const bySubject = await listCourseCatalog(h.db, noGroup, { subjectId: other.subjectId })
     expect(bySubject.map((c) => c.slug)).not.toContain(published.slug)
   })
+
+  it('التلميذ بلا نطاق صريح لا يرى إلا دورات شعبته: دورة العلميين تُخفى عن تلميذ الآداب ومن لم يختر شعبته', async () => {
+    const lit = await resolveCodes(h.db, { level: '3AS', stream: 'LIT', subject: 'ARABIC' })
+    const sci = await makeStudent(h.db, 'تلميذ علمي')
+    const adab = await makeStudent(h.db, 'تلميذ آداب', { scope: false })
+    await h.db.update(students).set({ levelId: lit.levelId, streamId: lit.streamId }).where(eq(students.id, adab.studentId!))
+    const noStream = await makeStudent(h.db, 'تلميذ بلا شعبة', { scope: false })
+    await h.db.update(students).set({ levelId: lit.levelId, streamId: null }).where(eq(students.id, noStream.studentId!))
+    expect((await listCourseCatalog(h.db, sci)).map((c) => c.slug)).toContain(published.slug)
+    expect((await listCourseCatalog(h.db, adab)).map((c) => c.slug)).not.toContain(published.slug)
+    expect((await listCourseCatalog(h.db, noStream)).map((c) => c.slug)).not.toContain(published.slug)
+    // صفحة تعريف الدورة تتبع القاعدة نفسها
+    await expectCode(() => courseLanding(h.db, adab, published.slug), 'COURSE_NOT_FOUND')
+  })
 })
 
 describe('2. «دوراتي» وحقّ الوصول', () => {
