@@ -1,6 +1,7 @@
 import { Headphones, MessageSquare, PhoneCall, PhoneIncoming, Settings, UserRoundCheck } from 'lucide-react'
 import Link from 'next/link'
 import { HumanTaskActions, InboundActions } from '@/components/call-center/call-center-forms'
+import { CallConfirmToggle } from '@/components/domain/call-confirm-toggle'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,6 +10,7 @@ import { RULE_AR, type CcRule } from '@/lib/call-center'
 import { formatDateTime } from '@/lib/utils'
 import { requirePageActor } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
+import { storePolicy } from '@/server/services/store.service'
 import { callCenterOverview, getCallCenterConfig, listHumanQueue, listInbound, listRecentTasks } from '@/server/services/call-center.service'
 
 export const dynamic = 'force-dynamic'
@@ -23,6 +25,7 @@ export default async function CallCenterPage() {
   const actor = await requirePageActor('SUPER_ADMIN', 'CONFIRMER')
   const db = await getDb()
   const [overview, human, inbound, recent, cfg] = await Promise.all([callCenterOverview(db, actor), listHumanQueue(db, actor), listInbound(db, actor, 'NEW'), listRecentTasks(db, actor, 40), getCallCenterConfig(db)])
+  const policy = actor.role === 'SUPER_ADMIN' ? await storePolicy(db) : null
   return (
     <div className="space-y-6">
       <PageHeader
@@ -38,6 +41,8 @@ export default async function CallCenterPage() {
           ) : null
         }
       />
+
+      {policy ? <CallConfirmToggle initial={policy.callAfterOtp} /> : null}
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Badge variant={overview.mode === 'live' ? 'success' : overview.mode === 'test' ? 'warning' : 'muted'}>الوضع: {MODE_AR[overview.mode]}</Badge>

@@ -58,6 +58,14 @@ export default async function AdminSettingsPage() {
         <StoreSmsSettings policy={policy} sms={sms} />
         <Card>
           <CardHeader>
+            <CardTitle>الرسائل الترويجية</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <a className="text-primary underline" href="/admin/promo-sms">فتح صفحة الرسائل الترويجية (التوكن والإرسال)</a>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
             <CardTitle>إشعارات تيليغرام</CardTitle>
           </CardHeader>
           <CardContent>
