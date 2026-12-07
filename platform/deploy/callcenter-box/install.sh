@@ -30,7 +30,7 @@ LAPTOP_IP=192.168.5.10
 GW_IP=192.168.5.150
 NET=192.168.5.0/24
 CON=madrasa-tg400l
-FILES=(agent.py inbound.py extensions_madrasa.conf madrasa-box)
+FILES=(agent.py inbound.py extensions_madrasa.conf madrasa-ivr.conf madrasa-box)
 
 say() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 ok() { printf '   \033[32m✔\033[0m %s\n' "$*"; }
@@ -62,6 +62,7 @@ done
 python3 -m py_compile "$TMP/agent.py" "$TMP/inbound.py" || die "ملفات بايثون تالفة"
 install -m 755 "$TMP/agent.py" "$TMP/inbound.py" "$BOX/"
 install -m 644 "$TMP/extensions_madrasa.conf" /etc/asterisk/extensions_madrasa.conf
+install -m 644 "$TMP/madrasa-ivr.conf" /etc/asterisk/madrasa-ivr.conf
 install -m 755 "$TMP/madrasa-box" /usr/local/bin/madrasa-box
 rm -rf "$BOX/__pycache__"
 ok "في $BOX والأمر: madrasa-box"
@@ -164,6 +165,7 @@ clearglobalvars=no
 [globals]
 
 #include extensions_madrasa.conf
+#include madrasa-ivr.conf
 EOF
 
 cat >/etc/asterisk/rtp.conf <<EOF
