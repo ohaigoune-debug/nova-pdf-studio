@@ -1,6 +1,6 @@
 import { MyOrdersTracking } from '@/components/domain/order-tracking'
 import { myTrackedOrders } from '@/server/services/order-tracking.service'
-import { BookMarked, Clock, KeyRound, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, BookMarked, Clock, KeyRound, ShoppingBag } from 'lucide-react'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -76,6 +76,12 @@ export default async function StudentCoursesPage() {
                     <p className="text-xs text-muted-foreground">انتهت مدة الوصول إلى محتوى هذه الدورة. للتجديد تواصل مع الإدارة.</p>
                   ) : !c.termsAccepted ? (
                     <p className="text-xs font-semibold text-primary">اقرأ شروط الدورة ووافق عليها لتبدأ ←</p>
+                  ) : null}
+                  {!expired ? (
+                    // زرّ مرئي أسفل البطاقة (البطاقة كلها رابط، فهذا شكل زرّ لا رابط متداخل)
+                    <span className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-[15px] font-bold text-primary-foreground" aria-hidden>
+                      {c.termsAccepted ? 'ادخل الدورة' : 'ابدأ الدورة'} <ArrowLeft className="size-4" />
+                    </span>
                   ) : null}
                 </div>
               </>
