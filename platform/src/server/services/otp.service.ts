@@ -14,8 +14,8 @@ import { writeAudit } from '@/server/lib/audit'
 import { sha256 } from '@/server/lib/codes'
 import { AppError, assertUuid } from '@/server/lib/errors'
 import { checkRateLimit } from '@/server/lib/rate-limit'
-import { getSmsSender, sendSms } from '@/server/lib/sms'
-import { alertSmsBudget, isSmsBudgetExhausted, reserveSmsBudget, type SmsBudgetAlert } from '@/server/lib/sms-budget'
+import { describeSmsFailure, getSmsSender, sendSms } from '@/server/lib/sms'
+import { alertSmsBudget, alertSmsFailure, isSmsBudgetExhausted, reserveSmsBudget, type SmsBudgetAlert } from '@/server/lib/sms-budget'
 import { claimVerifiedPhone, isPhoneVerifiedElsewhere } from './phone-ownership.service'
 
 export const OTP_TTL_MS = 5 * 60 * 1000
@@ -110,6 +110,7 @@ export async function requestOtp(db: Db, input: RequestOtpInput, now: Date = new
     // الرمز الذي لم يصل لا يبقى صالحاً
     await db.update(otpCodes).set({ consumedAt: new Date() }).where(eq(otpCodes.id, row!.id))
     if (process.env.NODE_ENV !== 'test') console.error('[otp] sms failed:', e instanceof Error ? e.message : e)
+    await alertSmsFailure(db, describeSmsFailure(e), `رمز ${input.purpose}`)
     throw new AppError('SMS_SEND_FAILED')
   }
   await writeAudit(db, { actorUserId: input.userId ?? null, workspaceId: null, action: 'otp.request', entityType: 'otp', entityId: row!.id, newValue: { purpose: input.purpose, phoneTail: phone.slice(-4) }, ip: input.ip ?? null })

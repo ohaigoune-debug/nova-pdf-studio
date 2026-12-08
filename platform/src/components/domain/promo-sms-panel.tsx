@@ -117,13 +117,13 @@ export function PromoSmsPanel({ bulk, courses, streams, optOutCount }: Props) {
             </Field>
             <Button type="button" variant="outline" disabled={pending || !bulk.configured} onClick={() => run(async () => {
               const r = await testPromoAction({ phone, text })
-              toast(r.ok ? 'success' : 'error', r.ok ? 'أُرسلت التجربة' : 'تعذّر الإرسال')
+              toast(r.ok ? 'success' : 'error', r.ok ? 'أُرسلت التجربة' : r.error.message)
             })}>إرسال تجربة إلى رقمي</Button>
             <Button type="button" disabled={pending || !bulk.configured || !preview || preview.recipients === 0 || preview.overLimit} onClick={() => run(async () => {
               if (!preview) return
               if (!window.confirm(`سيُرسَل النص إلى ${preview.recipients} مستلم. تأكيد؟`)) return
               const r = await sendPromoAction({ audience: audience() as never, text, expectedRecipients: preview.recipients })
-              if (r.ok) { toast('success', `أُرسل إلى ${r.data.recipients} مستلم`); setPreview(null) } else toast('error', 'لم يُرسل: أعد المعاينة وتأكد من التوكن')
+              if (r.ok) { toast('success', `أُرسل إلى ${r.data.recipients} مستلم`); setPreview(null) } else toast('error', r.error.code === 'SMS_SEND_FAILED' ? `لم يُرسل: ${r.error.message}` : 'لم يُرسل: أعد المعاينة وتأكد من التوكن')
             })}>
               <Send className="size-4" /> إرسال للجميع
             </Button>

@@ -33,7 +33,13 @@ export async function runAction<T>(fn: () => Promise<T>): Promise<ActionResult<T
     return ok(data)
   } catch (err) {
     const locale = await getLocale()
-    if (isAppError(err)) return fail(err.code, undefined, locale)
+    if (isAppError(err)) {
+      const r = fail(err.code, undefined, locale)
+      // سبب مفصّل للأدمين فقط (تضعه الخدمات التي لا يصلها غير المشرف)
+      const detail = err.details?.adminMessage
+      if (!r.ok && typeof detail === 'string' && detail) r.error.message = `${r.error.message} — ${detail}`
+      return r
+    }
     const e = toAppError(err)
     return fail(e.code, undefined, locale)
   }

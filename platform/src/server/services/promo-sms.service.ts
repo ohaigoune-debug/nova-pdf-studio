@@ -8,7 +8,7 @@ import type { Db } from '@/server/db/connect'
 import { appSettings, courseEnrollments, profiles, students, users } from '@/server/db/schema'
 import { AppError } from '@/server/lib/errors'
 import { checkRateLimit } from '@/server/lib/rate-limit'
-import { getBulkSender, SmsError } from '@/server/lib/sms'
+import { describeSmsFailure, getBulkSender, SmsError } from '@/server/lib/sms'
 
 export const PROMO_OPTOUT_KEY = 'promo.sms.optout'
 export const PROMO_MAX_RECIPIENTS = 5000
@@ -116,7 +116,7 @@ export async function sendPromoTest(db: Db, phone: string, text: string): Promis
   try {
     await sender.sendBatch([p], cleanText(text))
   } catch (e) {
-    if (e instanceof SmsError) throw new AppError('SMS_SEND_FAILED')
+    if (e instanceof SmsError) throw new AppError('SMS_SEND_FAILED', { adminMessage: describeSmsFailure(e) })
     throw e
   }
 }
@@ -134,7 +134,7 @@ export async function sendPromo(db: Db, input: { audience: PromoAudience; text: 
     const r = await sender.sendBatch(a.phones, text)
     return { recipients: r.recipients, chunks: r.chunks }
   } catch (e) {
-    if (e instanceof SmsError) throw new AppError('SMS_SEND_FAILED')
+    if (e instanceof SmsError) throw new AppError('SMS_SEND_FAILED', { adminMessage: describeSmsFailure(e) })
     throw e
   }
 }
