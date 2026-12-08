@@ -199,6 +199,22 @@ describe('الوسائط الخاصة: روابط موقّعة بهوية الم
     await recordMediaHeartbeat(h.db, student, { contentId: pdfContentId, viewerKey: 'device-a-000001', position: 0, delta: 0, ip: '10.0.0.1' })
     expect((await listContentViews(h.db, teacher, pdfContentId)).rows).toHaveLength(1)
   })
+
+  it('«أغلق الجلسات الأخرى»: يمرّ الجهاز الجديد فورًا ويُحجب القديم عند نبضته التالية', async () => {
+    const t0 = new Date(Date.now() + 3 * 3600_000) // بعد كل نبضات الاختبارات السابقة
+    const at = (ms: number) => new Date(t0.getTime() + ms)
+    await recordMediaHeartbeat(h.db, student, { contentId, viewerKey: 'device-e-000005', position: 0, delta: 0, ip: '10.0.1.1', now: t0 })
+    // جهاز ثانٍ بلا طلب الإغلاق: مرفوض
+    await expectCode(() => recordMediaHeartbeat(h.db, student, { contentId, viewerKey: 'device-f-000006', position: 0, delta: 0, ip: '10.0.1.2', now: at(10_000) }), 'MEDIA_TOO_MANY_DEVICES')
+    // مع الإغلاق: يمرّ في الحال
+    const r = await recordMediaHeartbeat(h.db, student, { contentId, viewerKey: 'device-f-000006', position: 0, delta: 0, ip: '10.0.1.2', takeOver: true, now: at(12_000) })
+    expect(r.viewId).toBeTruthy()
+    // الجهاز القديم صار هو المحجوب
+    await expectCode(() => recordMediaHeartbeat(h.db, student, { contentId, viewerKey: 'device-e-000005', position: 5, delta: 5, ip: '10.0.1.1', now: at(20_000) }), 'MEDIA_TOO_MANY_DEVICES')
+    // الإغلاق لا يمسّ حسابًا آخر
+    await expect(recordMediaHeartbeat(h.db, outsider, { contentId, viewerKey: 'device-g-000007', position: 0, delta: 0, takeOver: true, now: at(25_000) })).rejects.toSatisfy((e) => e instanceof AppError && e.code === 'CONTENT_NOT_FOUND')
+    await recordMediaHeartbeat(h.db, student, { contentId, viewerKey: 'device-f-000006', position: 9, delta: 5, ip: '10.0.1.2', now: at(30_000) })
+  })
 })
 
 describe('رفع مباشر: تذكرة → تيار → إكمال', () => {

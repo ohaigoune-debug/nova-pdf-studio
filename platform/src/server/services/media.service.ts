@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { and, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib'
 import type { Db } from '@/server/db/connect'
 import { content, contentTargets, files, mediaViews, profiles, users, userEmailText } from '@/server/db/schema'
@@ -10,7 +10,7 @@ import { getBunnyCredentials, isBunnyVideoId, signedEmbedUrl } from '@/server/li
 import { BUNNY_EMBED_TTL_SECONDS } from '@/lib/media-embed'
 import { LEAK_REF_TAG, PUBLIC_FOOTNOTE_OWNER, formatLeakRef, leakFootnotesOf, leakMarkOf, type LeakMark } from '@/server/lib/leak-ref'
 import { clearFootnoteSlots, drawFootnotes, readFootnoteSlots } from '@/server/lib/pdf-footnotes'
-import { autoFootnoteLayout, drawAutoNotes } from '@/server/lib/pdf-auto-footnotes'
+import { autoFootnoteLayout } from '@/server/lib/pdf-auto-footnotes'
 import { addTimeline } from './timeline.service'
 import { contentInScope, studentScope } from './student-scope.service'
 
@@ -162,18 +162,19 @@ export async function stampPdf(bytes: Buffer, lines: string[], mark?: LeakMark |
   const text = lines.join('   ')
   const pages = doc.getPages()
   // أرقام تهميش خاصة بصاحب النسخة: في أماكنها إن كان الدرس مجهّزًا (pdf-footnotes.ts)،
-  // وإلا يختار الخادم أماكنها تلقائيًا بعد آخر كلمة في بعض الأسطر مع سطر تهميش أسفل الصفحة (pdf-auto-footnotes.ts)
+  // وإلا يختار الخادم أماكنها تلقائيًا بعد آخر كلمة في بعض الأسطر (pdf-auto-footnotes.ts)؛ لا تُجمع الأرقام في سطر أسفل الصفحة
   const slots = readFootnoteSlots(doc)
   const marked = new Set<number>()
   if (slots) {
-    await drawFootnotes(doc, slots, mark?.footnotes ?? leakFootnotesOf(PUBLIC_FOOTNOTE_OWNER))
+    // الأرقام تبقى داخل النص فقط: نكتفي بأعلى موضع لكل رقم في كل صفحة (موضع النص) ونُسقط موضع «قائمة التهميشات» أسفلها
+    const inText = [...slots].sort((a, b) => b.y - a.y).filter((s, i, all) => all.findIndex((o) => o.p === s.p && o.k === s.k) === i)
+    await drawFootnotes(doc, inText, mark?.footnotes ?? leakFootnotesOf(PUBLIC_FOOTNOTE_OWNER))
     clearFootnoteSlots(doc)
     slots.forEach((s) => marked.add(s.p))
   } else if (mark) {
     const auto = await autoFootnoteLayout(bytes).catch(() => null)
     if (auto) {
       await drawFootnotes(doc, auto.markers, mark.footnotes)
-      await drawAutoNotes(doc, auto.notes, mark.footnotes)
       auto.markers.forEach((m) => marked.add(m.p))
     }
   }
@@ -256,6 +257,8 @@ export interface HeartbeatInput {
   now?: Date
   /** المشغّل يطلب رابط Bunny جديدًا (رابطه يقترب من الانتهاء، أو سيُعاد تركيب الإطار) */
   refreshEmbed?: boolean
+  /** المشاهد يطلب إغلاق جلسات المشاهدة الأخرى لحسابه ومتابعة المشاهدة في هذا الجهاز */
+  takeOver?: boolean
 }
 
 /** رابط Bunny جديد قصير العمر لمحتوى أُقرّت أحقيته مسبقًا؛ null إن لم يكن المحتوى من Bunny أو لم تُضبط الاعتمادات */
@@ -276,6 +279,14 @@ export async function recordMediaHeartbeat(db: Db, actor: Actor, input: Heartbea
   const now = input.now ?? new Date()
   const viewerKey = input.viewerKey.slice(0, 64)
   const ip = input.ip ?? null
+
+  // «أغلق الجلسات الأخرى»: تُعدّ نبضات الأجهزة الأخرى منتهية فيمرّ هذا الجهاز، والجهاز الآخر يُحجب عند نبضته التالية
+  if (input.takeOver) {
+    await db
+      .update(mediaViews)
+      .set({ lastSeenAt: new Date(now.getTime() - DEVICE_WINDOW_MS - 1000) })
+      .where(and(eq(mediaViews.userId, actor.userId), ne(mediaViews.viewerKey, viewerKey), gt(mediaViews.lastSeenAt, new Date(now.getTime() - DEVICE_WINDOW_MS))))
+  }
 
   const recent = await db
     .select({ ip: mediaViews.ip, viewerKey: mediaViews.viewerKey })

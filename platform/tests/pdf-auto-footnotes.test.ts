@@ -62,7 +62,7 @@ describe('اختيار الأماكن', () => {
 })
 
 describe('الختم', () => {
-  it('أرقام صاحب النسخة في أماكنها وفي سطر التهميش، و«Ref.» يغيب عن الصفحات التي فيها أرقام؛ والختم حتمي', async () => {
+  it('أرقام صاحب النسخة في أماكنها داخل النص فقط (بلا سطر تهميش أسفل الصفحة)، و«Ref.» يغيب عن الصفحات التي فيها أرقام؛ والختم حتمي', async () => {
     const original = fs.readFileSync(LESSON)
     const layout = (await autoFootnoteLayout(new Uint8Array(original)))!
     const nums = leakFootnotesOf(USER)
@@ -77,6 +77,8 @@ describe('الختم', () => {
       }
       expect(strs.some((t) => t.startsWith('Ref.'))).toBe(false)
       expect(strs.join(' ')).toContain('mdz-ref:')
+      // لا سطر تهميش مجمّع أسفل الصفحة: لكل رقم موضع واحد فقط (داخل النص)
+      for (const m of layout.markers.filter((x) => x.p === p)) expect(items.filter((t) => t.str === `(${nums[m.k]})`)).toHaveLength(1)
     }
     // تلميذ آخر: الأماكن نفسها بأرقام أخرى
     const other = '738d5be9-c8c5-452b-a067-4b65efb9480e'
