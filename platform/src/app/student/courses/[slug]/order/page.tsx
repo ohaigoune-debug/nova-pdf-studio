@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { ArrowRight, BookOpen, CheckCircle2, FileText, Gamepad2, PackageCheck, PlayCircle, Radio, Truck } from 'lucide-react'
 import Link from 'next/link'
+import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { CourseOrderForm } from '@/components/academy/course-order-form'
 import { ChooseScopeCard } from '@/components/student/student-scope-ui'
@@ -11,6 +12,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert } from '@/components/ui/misc'
 import { SHIPPING_INCLUDED_BADGES } from '@/lib/course-shipping'
 import { formatDate } from '@/lib/utils'
+import { DeviceCompatGate } from '@/components/academy/device-compat-gate'
+import { compatPassed, compatTestVideoId } from '@/server/services/device-compat.service'
 import { getCurrentActor, homeFor } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
 import { products } from '@/server/db/schema'
@@ -67,6 +70,10 @@ export default async function CourseOrderPage({ params }: { params: Promise<{ sl
   // بلا شعبة لا طلب كتاب: يختارها هنا أولًا ثم يظهر النموذج (قرار المالك 22 نوفمبر 2026)
   const scope = await studentScope(db, actor.studentId!)
   const scopeOptions = scope.complete ? null : await levelStreamOptions(db)
+  // فحص توافق الجهاز: إجباري قبل الطلب إن ضُبط «فيديو تجريبي»؛ يُحتسب لنفس الجهاز (User-Agent)
+  const ua = (await headers()).get('user-agent') ?? 'unknown'
+  const compatRequired = Boolean(await compatTestVideoId(db))
+  const compatOk = compatRequired ? await compatPassed(db, actor, ua) : true
   const price = upgrade ? upgrade.priceDzd : (purchase.book?.priceDzd ?? 0)
   // لقياس إتمام الطلب في لوحة الإدارة (البند ب4)
   if (purchase.purchasable && purchase.book) await recordCourseOrderView(db, actor.userId, course.id)
@@ -171,7 +178,9 @@ export default async function CourseOrderPage({ params }: { params: Promise<{ sl
                 {scopeOptions ? (
                   <ChooseScopeCard options={scopeOptions} levelId={scope.levelId} streamId={scope.streamId} />
                 ) : (
-                  <CourseOrderForm courseId={course.id} book={{ title: purchase.book.title, priceDzd: price }} data={checkout} shippingIncluded={course.shippingIncluded} />
+                  <DeviceCompatGate required={compatRequired} initiallyPassed={compatOk}>
+                    <CourseOrderForm courseId={course.id} book={{ title: purchase.book.title, priceDzd: price }} data={checkout} shippingIncluded={course.shippingIncluded} />
+                  </DeviceCompatGate>
                 )}
               </div>
             ) : (

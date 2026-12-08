@@ -49,7 +49,7 @@ export const courses = pgTable(
     subjectId: uuid('subject_id').references(() => subjects.id),
     /** «2026/2027» */
     season: text('season').notNull(),
-    /** ANNUAL (اشتراك سنوي) أو TERM (فصلي) */
+    /** ANNUAL TERM1 TERM2 TERM3 FINAL_REVIEW EXAM_REVIEW (وTERM قديم) — انظر lib/course-plans */
     plan: text('plan').notNull().default('ANNUAL'),
     startsOn: date('starts_on'),
     endsOn: date('ends_on'),
@@ -79,7 +79,7 @@ export const courses = pgTable(
   },
   (t) => [
     check('courses_status_check', inList(t.status, COURSE_STATUSES)),
-    check('courses_plan_check', sql`${t.plan} IN ('ANNUAL', 'TERM')`),
+    check('courses_plan_check', sql`${t.plan} IN ('ANNUAL', 'TERM', 'TERM1', 'TERM2', 'TERM3', 'FINAL_REVIEW', 'EXAM_REVIEW')`),
     check('courses_price_check', sql`${t.priceDzd} >= 0`),
     check('courses_shipping_included_check', inList(t.shippingIncluded, COURSE_SHIPPING_INCLUDED)),
     check('courses_digital_price_check', sql`${t.digitalPriceDzd} IS NULL OR ${t.digitalPriceDzd} >= 50`),

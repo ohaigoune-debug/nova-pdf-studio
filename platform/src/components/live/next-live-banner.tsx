@@ -1,11 +1,9 @@
 'use client'
 
 import { Radio, Video } from 'lucide-react'
-import { useEffect, useState, useTransition } from 'react'
-import { Button } from '@/components/ui/button'
-import { toast } from '@/components/ui/toast'
+import { useEffect, useState } from 'react'
 import { formatDateTime } from '@/lib/utils'
-import { joinLiveAction } from '@/server/actions/live.actions'
+import { LiveJoinButtons } from './live-join-buttons'
 
 export interface NextLiveBannerSession {
   id: string
@@ -42,7 +40,6 @@ function countdown(ms: number): string {
  */
 export function NextLiveBanner({ session }: { session: NextLiveBannerSession | null }) {
   const [now, setNow] = useState(() => Date.now())
-  const [pending, start] = useTransition()
   useEffect(() => {
     const iv = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(iv)
@@ -53,22 +50,6 @@ export function NextLiveBanner({ session }: { session: NextLiveBannerSession | n
   const closesAt = startsAt + session.durationMinutes * 60_000 + 30 * 60_000
   const open = now >= opensAt && now <= closesAt
   const live = session.status === 'LIVE' || (now >= startsAt && now <= closesAt)
-
-  const join = () =>
-    start(async () => {
-      const r = await joinLiveAction({ sessionId: session.id })
-      if (!r.ok) {
-        toast('error', r.error.message)
-        return
-      }
-      // الحصة داخل المنصة (Zoom Meeting SDK) إن كانت مهيّأة، وإلا الرابط في تطبيق Zoom كما كان
-      if (r.data.embedPath) {
-        window.location.assign(r.data.embedPath)
-        return
-      }
-      const w = window.open(r.data.url, '_blank', 'noopener,noreferrer')
-      if (!w) window.location.href = r.data.url
-    })
 
   return (
     <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${live ? 'border-destructive/40 bg-destructive/5' : 'border-primary/30 bg-primary/5'}`}>
@@ -91,9 +72,7 @@ export function NextLiveBanner({ session }: { session: NextLiveBannerSession | n
             {countdown(startsAt - now)}
           </span>
         ) : null}
-        <Button size="sm" variant={live ? 'destructive' : 'default'} onClick={join} loading={pending} disabled={!open}>
-          <Radio className="size-4" /> انضم
-        </Button>
+        <LiveJoinButtons sessionId={session.id} provider={session.provider} live={live} open={open && session.termsAccepted} tone="light" label="انضم" className="w-56 max-w-full" />
         <span className="text-[11px] text-muted-foreground">البث يفتح قبل الموعد بـ15 دقيقة</span>
       </div>
     </div>

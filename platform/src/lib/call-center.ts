@@ -61,6 +61,10 @@ export type SubscriptionBranch = 'sci' | 'lit'
 /** دورة ⇒ اشتراكها المسجَّل صوتًا. السنوي من plan؛ الفصلي من عنوان الدورة. null = لا تسجيل له (يعالجه الموظف) */
 export function subscriptionOffer(course: { plan: string; title: string }): SubscriptionOffer | null {
   if (course.plan === 'ANNUAL') return 'annual'
+  if (course.plan === 'TERM1') return 't1'
+  if (course.plan === 'TERM2') return 't2'
+  if (course.plan === 'TERM3') return 't3'
+  if (course.plan === 'FINAL_REVIEW' || course.plan === 'EXAM_REVIEW') return null // لا تسجيل له بعد: الموظف
   const t = course.title.replace(/[\u064B-\u065F\u0640]/g, '').replace(/[أإآ]/g, 'ا')
   if (/المقترحات|الاخير|النهائي/.test(t)) return null
   const found = ([['t1', /الاول|الفصل\s*1\b/], ['t2', /الثاني|الفصل\s*2\b/], ['t3', /الثالث|الفصل\s*3\b/]] as const).filter(([, re]) => re.test(t)).map(([k]) => k)

@@ -1,6 +1,7 @@
 import { Gauge, Package, PhoneCall, Plus, ShoppingBag, Truck, Undo2, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { ShippingForm } from '@/components/delivery/delivery-forms'
+import { compatForOrders } from '@/server/services/device-compat.service'
 import { ConfirmerOrders } from '@/components/domain/confirmer-orders'
 import { OrderEditPanel, OrderRowActions, ProductRowActions } from '@/components/domain/store-admin'
 import { Badge } from '@/components/ui/badge'
@@ -37,6 +38,7 @@ export default async function AdminStorePage({ searchParams }: { searchParams: P
   const streamOptions = streamRows.map((r) => ({ id: r.id, name: r.nameAr }))
   const shipping = await shippingInfoFor(db, actor, orders.map((o) => o.id))
   const fallbackFee = await shippingFeeDzd(db)
+  const compat = await compatForOrders(db, orders.map((o) => o.id))
   return (
     <div className="space-y-6">
       <PageHeader
@@ -114,6 +116,7 @@ export default async function AdminStorePage({ searchParams }: { searchParams: P
                         {o.phone}
                       </span>
                       {o.wilayaName || o.commune ? <span className="block text-xs text-muted-foreground">{[o.wilayaName, o.commune].filter(Boolean).join(' — ')}</span> : null}
+                      {compat[o.id]?.device ? <span className="block text-[11px] text-success" title="نجح فحص الفيديو المحمي على هذا الجهاز قبل الطلب">✓ جهاز: {compat[o.id]?.device}</span> : null}
                     </TableCell>
                     <TableCell className="text-xs">{PAYMENT_AR[o.paymentMethod as keyof typeof PAYMENT_AR]}</TableCell>
                     <TableCell className="tabular">
