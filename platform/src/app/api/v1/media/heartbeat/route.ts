@@ -13,7 +13,8 @@ const schema = z.object({
   position: z.number().min(0).max(24 * 3600),
   delta: z.number().min(0).max(120),
   completed: z.boolean().optional(),
-  refreshEmbed: z.boolean().optional()
+  refreshEmbed: z.boolean().optional(),
+  takeOver: z.boolean().optional()
 })
 
 /**

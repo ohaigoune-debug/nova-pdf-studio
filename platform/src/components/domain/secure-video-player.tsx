@@ -103,7 +103,7 @@ export function SecureVideoPlayer({ src, contentId, watermark, poster }: { src: 
   const lastTick = useRef<number>(0)
 
   const heartbeat = useCallback(
-    async (completed = false): Promise<HeartbeatResult> => {
+    async (completed = false, takeOver = false): Promise<HeartbeatResult> => {
       const v = videoRef.current
       if (!v) return 'error'
       const now = Date.now()
@@ -113,7 +113,7 @@ export function SecureVideoPlayer({ src, contentId, watermark, poster }: { src: 
         const r = await fetch('/api/v1/media/heartbeat', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ contentId, viewerKey, position: Math.floor(v.currentTime), delta, completed })
+          body: JSON.stringify({ contentId, viewerKey, position: Math.floor(v.currentTime), delta, completed, ...(takeOver ? { takeOver: true } : {}) })
         })
         const j = await r.json()
         if (!j.ok && j.error?.code === 'MEDIA_TOO_MANY_DEVICES') {
@@ -134,6 +134,14 @@ export function SecureVideoPlayer({ src, contentId, watermark, poster }: { src: 
   const retry = useCallback(async () => {
     setChecking(true)
     const result = await heartbeat()
+    setChecking(false)
+    if (result === 'ok') setBlocked(null)
+  }, [heartbeat])
+
+  // إغلاق جلسات المشاهدة الأخرى لهذا الحساب ثم المتابعة هنا
+  const takeOver = useCallback(async () => {
+    setChecking(true)
+    const result = await heartbeat(false, true)
     setChecking(false)
     if (result === 'ok') setBlocked(null)
   }, [heartbeat])
@@ -226,6 +234,9 @@ export function SecureVideoPlayer({ src, contentId, watermark, poster }: { src: 
             <Button variant="secondary" disabled={checking} onClick={() => void retry()}>
               {checking ? t('media.retryChecking') : t('media.retry')}
             </Button>
+            <Button variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/10" disabled={checking} onClick={() => void takeOver()}>
+              {t('media.takeOver')}
+            </Button>
           </div>
         ) : paused ? (
           <button type="button" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-black/60 text-white" onClick={() => void videoRef.current?.play()}>
@@ -270,7 +281,7 @@ export function SecureEmbedPlayer({ src, expires, contentId, watermark, title, a
   const elapsed = useRef(0)
   const lastTick = useRef<number>(0)
 
-  const heartbeat = useCallback(async (forceRefresh = false): Promise<HeartbeatResult> => {
+  const heartbeat = useCallback(async (forceRefresh = false, takeOver = false): Promise<HeartbeatResult> => {
     const now = Date.now()
     const delta = lastTick.current ? Math.min(120, Math.round((now - lastTick.current) / 1000)) : 0
     lastTick.current = now
@@ -281,7 +292,7 @@ export function SecureEmbedPlayer({ src, expires, contentId, watermark, title, a
       const r = await fetch('/api/v1/media/heartbeat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ contentId, viewerKey, position: Math.min(24 * 3600, elapsed.current), delta, completed: false, ...(refreshEmbed ? { refreshEmbed: true } : {}) })
+        body: JSON.stringify({ contentId, viewerKey, position: Math.min(24 * 3600, elapsed.current), delta, completed: false, ...(refreshEmbed ? { refreshEmbed: true } : {}), ...(takeOver ? { takeOver: true } : {}) })
       })
       const j = await r.json()
       if (!j.ok && j.error?.code === 'MEDIA_TOO_MANY_DEVICES') {
@@ -333,6 +344,15 @@ export function SecureEmbedPlayer({ src, expires, contentId, watermark, title, a
     setChecking(true)
     lastTick.current = 0
     const result = await heartbeat(true)
+    setChecking(false)
+    if (result === 'ok') setBlocked(null)
+  }, [heartbeat])
+
+  // إغلاق جلسات المشاهدة الأخرى لهذا الحساب ثم المتابعة هنا
+  const takeOver = useCallback(async () => {
+    setChecking(true)
+    lastTick.current = 0
+    const result = await heartbeat(true, true)
     setChecking(false)
     if (result === 'ok') setBlocked(null)
   }, [heartbeat])
@@ -411,6 +431,9 @@ export function SecureEmbedPlayer({ src, expires, contentId, watermark, title, a
             <p className="text-sm text-white/80">{blocked}</p>
             <Button variant="secondary" disabled={checking} onClick={() => void retry()}>
               {checking ? t('media.retryChecking') : t('media.retry')}
+            </Button>
+            <Button variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/10" disabled={checking} onClick={() => void takeOver()}>
+              {t('media.takeOver')}
             </Button>
           </div>
         ) : expired ? (
