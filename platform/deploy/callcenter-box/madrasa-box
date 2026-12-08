@@ -151,7 +151,7 @@ cmd_test_call() {
   [ -n "$pat" ] || pat='PJSIP/{sim}{local}@tg400l'  # القيمة الافتراضية خارج ${..:-} لأن } فيها تُغلق التوسعة وتُلصق بقايا في الاسم
   chan="${pat//\{sim\}/$sim}"; chan="${chan//\{local\}/$phone}"; chan="${chan//\{dial\}/$phone}"
   ast "channel originate $chan application Playback $f"
-  echo "إن رنّ هاتفك وسمعت الرسالة: الجهاز جاهز ✔  (وإلا:  madrasa-box status)"
+  echo "إن رنّ هاتفك وسمعت الرسالة: مركز الاتصال جاهز ✔  (وإلا:  madrasa-box status)"
 }
 
 cmd_token() {
