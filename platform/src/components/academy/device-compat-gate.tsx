@@ -2,6 +2,7 @@
 
 import { CheckCircle2, MonitorSmartphone, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { InAppBrowserNotice } from '@/components/in-app-browser-notice'
 import { Button } from '@/components/ui/button'
 import { compatEmbedAction, recordCompatAction } from '@/server/actions/device-compat.actions'
 import type { CompatFailReason } from '@/server/services/device-compat.service'
@@ -143,6 +144,8 @@ export function DeviceCompatGate({ required, initiallyPassed, children }: { requ
           <p className="text-sm text-muted-foreground">دروسنا محمية، وبعض الأجهزة القديمة لا تشغّلها. شغّل الفيديو القصير التالي للتأكد أن جهازك يعرضه بالصورة والصوت. لا يمكن إتمام الطلب قبل نجاح هذا الفحص.</p>
         </div>
       </div>
+
+      <InAppBrowserNotice variant="gate" />
 
       {phase === 'idle' || phase === 'loading' ? (
         <Button className="w-full" size="lg" onClick={start} loading={phase === 'loading'}>
