@@ -45,6 +45,7 @@ export function DeviceCompatGate({ required, initiallyPassed, children }: { requ
   const [err, setErr] = useState<string | null>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const maxSec = useRef(0)
+  const gotEvent = useRef(false)
   const phaseRef = useRef<Phase>(phase)
   phaseRef.current = phase
 
@@ -59,6 +60,7 @@ export function DeviceCompatGate({ required, initiallyPassed, children }: { requ
     setErr(null)
     setReason(null)
     maxSec.current = 0
+    gotEvent.current = false
     setPhase('loading')
     const r = await compatEmbedAction()
     if (!r.ok) {
@@ -75,6 +77,12 @@ export function DeviceCompatGate({ required, initiallyPassed, children }: { requ
     setPhase('playing')
   }
 
+  const subscribe = useCallback(() => {
+    const w = frame.current?.contentWindow
+    if (!w) return
+    for (const ev of ['ready', 'play', 'timeupdate', 'ended', 'error']) w.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'addEventListener', value: ev, listener: ev }), '*')
+  }, [])
+
   // رسائل مشغّل Bunny (player.js): تقدّم الزمن والأخطاء
   useEffect(() => {
     if (phase !== 'playing') return
@@ -82,6 +90,10 @@ export function DeviceCompatGate({ required, initiallyPassed, children }: { requ
       if (!e.origin.includes('mediadelivery.net')) return
       const m = parseMsg(e.data)
       if (!m) return
+      gotEvent.current = true
+      // المشغّل يعلن جاهزيته: نشترك الآن (الاشتراك قبل جاهزيته يُتجاهل)
+      if (m.event === 'ready') subscribe()
+      if (m.event === 'ended' && maxSec.current > 0) setPhase('confirm')
       if (m.event === 'error') fail('PLAYER_ERROR')
       if (m.event === 'timeupdate' && typeof m.seconds === 'number') {
         maxSec.current = Math.max(maxSec.current, m.seconds)
@@ -89,20 +101,25 @@ export function DeviceCompatGate({ required, initiallyPassed, children }: { requ
       }
     }
     window.addEventListener('message', onMsg)
+    // نعيد الاشتراك كل ثانية حتى تصل أول رسالة (بعض المتصفحات تهمل الاشتراك المبكر)
+    const retry = setInterval(() => {
+      if (!gotEvent.current) subscribe()
+    }, 1000)
+    // إن لم تصلنا أي رسالة من المشغّل إطلاقًا لا نحبس التلميذ: يسأله الفحص عمّا رآه وسمعه فعلًا
+    const noEvents = setTimeout(() => {
+      if (!gotEvent.current) setPhase('confirm')
+    }, 15_000)
     const timer = setTimeout(() => {
-      if (maxSec.current < MIN_PLAY) fail(maxSec.current > 0 ? 'TIMEOUT' : 'NO_PLAY')
+      if (maxSec.current < MIN_PLAY && gotEvent.current) fail(maxSec.current > 0 ? 'TIMEOUT' : 'NO_PLAY')
     }, TIMEOUT_MS)
     return () => {
       window.removeEventListener('message', onMsg)
+      clearInterval(retry)
+      clearTimeout(noEvents)
       clearTimeout(timer)
     }
-  }, [phase, fail])
+  }, [phase, fail, subscribe])
 
-  const subscribe = () => {
-    const w = frame.current?.contentWindow
-    if (!w) return
-    for (const ev of ['ready', 'play', 'timeupdate', 'error']) w.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'addEventListener', value: ev, listener: ev }), '*')
-  }
 
   const confirmYes = async () => {
     const r = await recordCompatAction({ passed: true, playSeconds: maxSec.current })
