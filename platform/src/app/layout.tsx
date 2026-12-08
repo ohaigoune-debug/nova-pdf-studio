@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
 import type { ReactNode } from 'react'
+import { InAppBrowserNotice } from '@/components/in-app-browser-notice'
 import { PwaRegister } from '@/components/pwa-register'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/toast'
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="min-h-dvh font-sans">
         <LocaleProvider locale={locale}>
           <ThemeProvider nonce={nonce}>
+            <InAppBrowserNotice />
             {children}
             <Toaster />
           </ThemeProvider>
