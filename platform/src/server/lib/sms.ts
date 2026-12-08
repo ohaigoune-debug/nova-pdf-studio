@@ -154,6 +154,22 @@ export function netbeopenSender(apiKey: string, opts: NetbeopenOptions = {}): Ne
   }
 }
 
+/**
+ * سبب فشل الإرسال بعبارة يفهمها المشرف (بلا أي توكن). يُعرض في لوحة الإدارة وفي تنبيه المالك فقط، لا للتلاميذ.
+ */
+export function describeSmsFailure(e: unknown): string {
+  if (!(e instanceof SmsError)) return 'خطأ غير متوقع أثناء الإرسال (راجع سجل الخادم)'
+  const m = e.message || ''
+  if (e.status === 401) return 'المزوّد رفض التوكن (401): التوكن غير صحيح أو ملغى أو من نوع آخر. ولّد توكنًا جديدًا والصقه بالنسخ لا بالكتابة'
+  if (e.status === 403) return 'المزوّد رفض الطلب (403): غالبًا عنوان IP الخادم غير مسموح لهذا التوكن'
+  if (e.status === 402 || /balance|solde|insufficient|cr[eé]dit/i.test(m)) return 'رصيد الرسائل لدى المزوّد غير كافٍ: اشحن الحساب'
+  if (e.status === 429) return 'المزوّد يحدّ سرعة الإرسال (429): أعد المحاولة بعد قليل'
+  if (e.status === 422 || e.status === 400) return `المزوّد رفض الرسالة أو الرقم (${e.status}${e.code ? ` ${e.code}` : ''}): تحقق من اسم المرسِل والنص والرقم`
+  if (e.status === 502 || /unreachable/i.test(m)) return 'تعذّر الوصول إلى المزوّد (شبكة أو انقطاع من جهته)'
+  if (e.status >= 500) return `عطل عند المزوّد (${e.status}): أعد المحاولة لاحقًا`
+  return `فشل الإرسال (${e.status}${e.code ? ` ${e.code}` : ''})`
+}
+
 /* ------------- مفتاح الرسائل الترويجية (مسار Bulk): منفصل عن مفتاح OTP/الإشعارات ------------- */
 
 export const SMS_BULK_SETTINGS_KEY = 'sms.bulk.credentials'

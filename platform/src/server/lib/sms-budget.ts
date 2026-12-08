@@ -53,3 +53,21 @@ export async function alertSmsBudget(db: Db, kind: 'warn' | 'exhausted', now: Da
     if (process.env.NODE_ENV !== 'test') console.error('[sms-budget] alert failed:', e instanceof Error ? e.message : e)
   }
 }
+
+/**
+ * تنبيه المالك فور فشل إرسال رمز/رسالة: جرس + دفع + تيليغرام (notifyAdmins)، مرة كل 30 دقيقة كحدّ أقصى
+ * حتى لا تغرقه التنبيهات إن تعطّل المزوّد. لا يُفشل الطلب أبداً.
+ */
+export async function alertSmsFailure(db: Db, reason: string, context: string, now: Date = new Date()): Promise<void> {
+  try {
+    await checkRateLimit(db, { scope: 'sms-fail-alert', subject: 'all', limit: 1, windowSeconds: 30 * 60 }, now)
+  } catch {
+    return // نُبّه منذ قليل
+  }
+  try {
+    const { notifyAdmins } = await import('@/server/services/order-status.service')
+    await notifyAdmins(db, { title: `⛔ فشل إرسال الرسائل (${context})`, body: `${reason}\nقد لا يصل التلاميذ رمز التحقق حتى يُصلَح. افتح الإدارة ← الإعدادات ← الرسائل القصيرة واضغط «اختبار».` })
+  } catch (e) {
+    if (process.env.NODE_ENV !== 'test') console.error('[sms-budget] failure alert failed:', e instanceof Error ? e.message : e)
+  }
+}

@@ -8,7 +8,7 @@ import { failValidation, runAction, type ActionResult } from '@/server/lib/actio
 import { writeAudit } from '@/server/lib/audit'
 import { AppError } from '@/server/lib/errors'
 import { RATE_LIMITS, checkRateLimit } from '@/server/lib/rate-limit'
-import { clearSmsKey, saveSmsKey, testSmsSend } from '@/server/lib/sms'
+import { clearSmsKey, describeSmsFailure, saveSmsKey, testSmsSend } from '@/server/lib/sms'
 import { isPhoneVerified, OTP_RESEND_COOLDOWN_S, requestOtp, verifyOtp } from '@/server/services/otp.service'
 import { setStorePolicy } from '@/server/services/store.service'
 
@@ -106,7 +106,7 @@ export async function testSmsAction(input: { phone: string }): Promise<ActionRes
       r = await testSmsSend(db, phone)
     } catch (e) {
       if (process.env.NODE_ENV !== 'test') console.error('[sms] test send failed:', e instanceof Error ? e.message : e)
-      throw new AppError('SMS_SEND_FAILED')
+      throw new AppError('SMS_SEND_FAILED', { adminMessage: describeSmsFailure(e) })
     }
     await writeAudit(db, { actorUserId: actor.userId, workspaceId: null, action: 'settings.sms_test', entityType: 'settings', entityId: null, newValue: { provider: r.provider, phoneTail: phone.slice(-4) } })
     return r
