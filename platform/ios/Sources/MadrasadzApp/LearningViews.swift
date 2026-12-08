@@ -221,7 +221,8 @@ struct ItemRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon(for: item.type)).foregroundStyle(Brand.blue).frame(width: 26)
+            // درس له فيديو مرفوع = أيقونة فيديو؛ درس نصي/ملف بلا فيديو = أيقونة الكتاب أو الملف
+            Image(systemName: icon(for: item.hasVideo ? "VIDEO" : item.type)).foregroundStyle(Brand.blue).frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
                 if let session = item.session {
                     Text(String(format: L10n.text("sessionNumber"), session)).font(.caption.bold()).foregroundStyle(Brand.blue)
