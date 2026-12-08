@@ -173,6 +173,8 @@ public struct NativeCourse: Decodable, Equatable, Sendable {
         /// Build 18: QCM exercises from the Madrasa bank under this lesson (counted in «تمارين QCM»).
         public let practiceCount: Int
         public var id: String { slug }
+        /// الفيديو أصله من نوع المحتوى أو من مزوّد فيديو مرتبط بالدرس
+        public var hasVideo: Bool { type.uppercased() == "VIDEO" || !(videoProvider ?? "").isEmpty }
 
         private enum CodingKeys: String, CodingKey { case slug, title, displayTitle, session, type, videoProvider, publishedAt, practiceCount }
         public init(from decoder: Decoder) throws {
