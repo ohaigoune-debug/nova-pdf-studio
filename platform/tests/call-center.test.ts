@@ -157,6 +157,11 @@ describe('القواعد النقية', () => {
     expect(subscriptionOffer({ plan: 'TERM', title: 'الفصل الثالث' })).toBe('t3')
     expect(subscriptionOffer({ plan: 'TERM', title: 'الفصل الثاني والثالث' })).toBeNull() // غامض: الموظف
     expect(subscriptionOffer({ plan: 'TERM', title: 'المقترحات النهائية' })).toBeNull() // لا تسجيل له بعد
+    expect(subscriptionOffer({ plan: 'TERM1', title: 'أي عنوان' })).toBe('t1')
+    expect(subscriptionOffer({ plan: 'TERM2', title: 'أي عنوان' })).toBe('t2')
+    expect(subscriptionOffer({ plan: 'TERM3', title: 'أي عنوان' })).toBe('t3')
+    expect(subscriptionOffer({ plan: 'FINAL_REVIEW', title: 'المراجعة النهائية' })).toBeNull()
+    expect(subscriptionOffer({ plan: 'EXAM_REVIEW', title: 'مراجعة اختبار' })).toBeNull()
     expect(subscriptionBranch(['SCI'])).toBe('sci')
     expect(subscriptionBranch(['TM', 'MATH'])).toBe('sci')
     expect(subscriptionBranch(['LIT'])).toBe('lit')

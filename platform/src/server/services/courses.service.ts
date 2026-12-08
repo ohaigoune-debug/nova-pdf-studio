@@ -3,6 +3,7 @@
  * في الفوج بمدة. كل ما يعمل على الأفواج (الدروس الموجّهة، الفيديو المحمي، القسم الافتراضي)
  * يعمل تلقائياً على الدورة؛ هنا فقط الإدارة، التفعيل، الانتهاء، والشروط.
  */
+import { COURSE_PLAN_LABEL_AR, isCoursePlan, type CoursePlan } from '@/lib/course-plans'
 import { buildCourseSections, type CourseSection } from '@/server/lib/course-sections'
 import { and, asc, desc, eq, gt, inArray, isNull, isNotNull, lt, ne, or, sql } from 'drizzle-orm'
 import type { Db } from '@/server/db/connect'
@@ -47,7 +48,7 @@ import { notify } from './notifications.service'
 import { addTimeline } from './timeline.service'
 
 export const COURSE_STATUS_AR: Record<CourseStatus, string> = { DRAFT: 'مسودة', PUBLISHED: 'منشورة', ARCHIVED: 'مؤرشفة' }
-export const COURSE_PLAN_AR: Record<string, string> = { ANNUAL: 'اشتراك سنوي', TERM: 'اشتراك فصلي' }
+export const COURSE_PLAN_AR: Record<string, string> = COURSE_PLAN_LABEL_AR
 export const ENROLLMENT_SOURCE_AR: Record<EnrollmentSource, string> = { BOOK_ORDER: 'شراء الكتاب', MANUAL: 'تفعيل يدوي', GIFT: 'هدية', CLAIM: 'رمز مطالبة', CODE: 'كود الكتاب', ONLINE_PAYMENT: 'دفع إلكتروني', POS: 'نقطة بيع' }
 export const ENROLLMENT_STATUS_AR: Record<string, string> = { ACTIVE: 'نشط', EXPIRED: 'منتهٍ', REVOKED: 'ملغى' }
 
@@ -84,7 +85,7 @@ export interface CourseInput {
   streamIds?: string[]
   subjectId?: string | null
   season: string
-  plan?: 'ANNUAL' | 'TERM'
+  plan?: CoursePlan | 'TERM'
   startsOn?: string | null
   endsOn?: string | null
   accessEndsOn?: string | null
@@ -114,7 +115,7 @@ async function uniqueSlug(db: Db, base: string, excludeId?: string): Promise<str
 function validate(input: CourseInput) {
   if (!input.title?.trim()) throw new AppError('VALIDATION', { field: 'title' })
   if (!input.season?.trim()) throw new AppError('VALIDATION', { field: 'season' })
-  if (input.plan && input.plan !== 'ANNUAL' && input.plan !== 'TERM') throw new AppError('VALIDATION', { field: 'plan' })
+  if (input.plan && input.plan !== 'TERM' && !isCoursePlan(input.plan)) throw new AppError('VALIDATION', { field: 'plan' })
   if (input.priceDzd != null && !(Number.isInteger(input.priceDzd) && input.priceDzd >= 0 && input.priceDzd <= 1_000_000)) throw new AppError('VALIDATION', { field: 'priceDzd' })
   for (const k of ['startsOn', 'endsOn', 'accessEndsOn'] as const) {
     const v = input[k]
@@ -207,7 +208,7 @@ export async function updateCourse(db: Db, actor: Actor, id: string, input: Part
     title: input.title ?? current.title,
     workspaceId: current.workspaceId,
     season: input.season ?? current.season,
-    plan: (input.plan ?? current.plan) as 'ANNUAL' | 'TERM',
+    plan: (input.plan ?? current.plan) as CoursePlan | 'TERM',
     streamIds: input.streamIds ?? current.streamIds,
     status: (input.status ?? current.status) as CourseStatus
   }

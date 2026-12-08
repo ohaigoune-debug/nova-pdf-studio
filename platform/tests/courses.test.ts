@@ -218,7 +218,7 @@ describe('الاشتراكات', () => {
   })
 
   it('expireDueEnrollments ينهي المتأخّر فقط ويُشعر التلميذ', async () => {
-    const c2 = await createCourse(h.db, admin, { title: 'دورة قصيرة', workspaceId, season: '2026/2027', plan: 'TERM', status: 'PUBLISHED' })
+    const c2 = await createCourse(h.db, admin, { title: 'دورة قصيرة', workspaceId, season: '2026/2027', plan: 'TERM2', status: 'PUBLISHED' })
     const past = await enrollStudent(h.db, admin, { courseId: c2.id, studentId: other.studentId!, source: 'MANUAL', expiresAt: new Date(Date.now() - 60_000) })
     const future = await enrollStudent(h.db, admin, { courseId: c2.id, studentId: student.studentId!, source: 'MANUAL', expiresAt: new Date(Date.now() + 86_400_000) })
     expect(await expireDueEnrollments(h.db)).toBe(1)

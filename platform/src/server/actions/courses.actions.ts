@@ -1,5 +1,6 @@
 'use server'
 
+import { COURSE_PLANS } from '@/lib/course-plans'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireRole } from '@/server/auth/current-user'
@@ -39,7 +40,7 @@ const courseSchema = z.object({
   streamIds: z.array(uuid).max(20).optional(),
   subjectId: optUuid,
   season: z.string().min(4).max(20),
-  plan: z.enum(['ANNUAL', 'TERM']).optional(),
+  plan: z.enum([...COURSE_PLANS, 'TERM']).optional(),
   startsOn: optDate,
   endsOn: optDate,
   accessEndsOn: optDate,

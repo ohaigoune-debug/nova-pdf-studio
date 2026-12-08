@@ -1,5 +1,6 @@
 'use client'
 
+import { COURSE_PLANS, COURSE_PLAN_LABEL_AR } from '@/lib/course-plans'
 import { useRouter } from 'next/navigation'
 import { useActionState, useEffect, useState } from 'react'
 import { FormError, SubmitButton, fieldError } from '@/components/forms/form-bits'
@@ -72,8 +73,10 @@ export function CourseForm({
         </Field>
         <Field label="الصيغة" htmlFor="c-plan">
           <Select id="c-plan" name="plan" defaultValue={course?.plan ?? 'ANNUAL'}>
-            <option value="ANNUAL">اشتراك سنوي</option>
-            <option value="TERM">اشتراك فصلي</option>
+            {COURSE_PLANS.map((k) => (
+              <option key={k} value={k}>{COURSE_PLAN_LABEL_AR[k]}</option>
+            ))}
+            {course?.plan === 'TERM' ? <option value="TERM">{COURSE_PLAN_LABEL_AR.TERM}</option> : null}
           </Select>
         </Field>
         <Field label="الحالة" htmlFor="c-status">
