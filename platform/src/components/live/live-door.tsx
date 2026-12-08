@@ -1,10 +1,9 @@
 'use client'
 
-import { Radio, Video } from 'lucide-react'
-import { useEffect, useState, useTransition } from 'react'
-import { toast } from '@/components/ui/toast'
+import { Video } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { cn, formatDateTime } from '@/lib/utils'
-import { joinLiveAction } from '@/server/actions/live.actions'
+import { LiveJoinButtons } from './live-join-buttons'
 import type { NextLiveBannerSession } from './next-live-banner'
 
 const JOIN_OPENS_BEFORE_MS = 15 * 60_000
@@ -43,7 +42,6 @@ function parts(ms: number): { value: number; label: string }[] {
  */
 export function LiveDoor({ session, later, serverNow }: { session: NextLiveBannerSession | null; later: LiveDoorLater[]; serverNow: number }) {
   const [now, setNow] = useState(serverNow)
-  const [pending, start] = useTransition()
   useEffect(() => {
     setNow(Date.now())
     const iv = setInterval(() => setNow(Date.now()), 1000)
@@ -53,23 +51,6 @@ export function LiveDoor({ session, later, serverNow }: { session: NextLiveBanne
   const startsAt = session ? new Date(session.startsAt).getTime() : 0
   const open = session ? now >= startsAt - JOIN_OPENS_BEFORE_MS && now <= startsAt + session.durationMinutes * 60_000 + JOIN_CLOSES_AFTER_MS : false
   const live = session ? session.status === 'LIVE' || (now >= startsAt && open) : false
-
-  const join = () =>
-    session &&
-    start(async () => {
-      const r = await joinLiveAction({ sessionId: session.id })
-      if (!r.ok) {
-        toast('error', r.error.message)
-        return
-      }
-      // الحصة داخل المنصة (Zoom Meeting SDK) إن كانت مهيّأة، وإلا الرابط في تطبيق Zoom كما كان
-      if (r.data.embedPath) {
-        window.location.assign(r.data.embedPath)
-        return
-      }
-      const w = window.open(r.data.url, '_blank', 'noopener,noreferrer')
-      if (!w) window.location.href = r.data.url
-    })
 
   return (
     <section id="live" aria-label="الحصص المباشرة" className="scroll-mt-24 rounded-[20px] border-b-[3px] border-[#C29B45] bg-gradient-to-br from-[#1C3A63] to-[#0F2544] p-4 text-[#FFFDF7] shadow-soft sm:p-5">
@@ -97,17 +78,7 @@ export function LiveDoor({ session, later, serverNow }: { session: NextLiveBanne
           {!session.termsAccepted ? (
             <p className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-xs">اقبل شروط الدورة أولًا لتتمكّن من الانضمام.</p>
           ) : open ? (
-            <button
-              type="button"
-              onClick={join}
-              disabled={pending}
-              className={cn(
-                'mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-70',
-                live ? 'bg-destructive text-white hover:bg-destructive/90' : 'bg-[#C29B45] text-[#0F2544] hover:bg-[#E6CF95]'
-              )}
-            >
-              {live ? <Radio className="size-5 animate-pulse" /> : <Video className="size-5" />} {pending ? 'جارٍ فتح الحصة…' : 'انضمّ الآن'}
-            </button>
+            <LiveJoinButtons sessionId={session.id} provider={session.provider} live={live} open={open} className="mt-3" />
           ) : (
             <div className="mt-3 flex h-11 items-center justify-center gap-2 rounded-xl bg-white/[0.14] text-sm font-bold text-white/75" aria-disabled>
               <Video className="size-5" /> انضمّ <span className="text-xs font-normal">· يُفتح قبل الموعد بربع ساعة</span>
