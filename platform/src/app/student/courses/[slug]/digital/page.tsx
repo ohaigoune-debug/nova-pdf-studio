@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2, CreditCard, FileText, Gamepad2, MonitorPlay, PackageX, PlayCircle, Radio } from 'lucide-react'
 import Link from 'next/link'
+import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { DigitalCheckout } from '@/components/academy/digital-checkout'
 import { ReferralCodeBox } from '@/components/partners/partners-client'
@@ -8,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert } from '@/components/ui/misc'
 import { formatDate } from '@/lib/utils'
+import { DeviceCompatGate } from '@/components/academy/device-compat-gate'
+import { compatPassed, compatTestVideoId } from '@/server/services/device-compat.service'
 import { getCurrentActor, homeFor } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
 import { isAppError } from '@/server/lib/errors'
@@ -60,6 +63,10 @@ export default async function CourseDigitalPage({ params }: { params: Promise<{ 
   const [digital, book] = await Promise.all([courseDigitalStateById(db, course.id), courseBookStateById(db, course.id)])
   if (!digital.priceDzd) notFound()
   const [credit, refEl, refPolicy] = await Promise.all([creditPreview(db, actor.userId, { priceDzd: digital.priceDzd, totalDzd: digital.priceDzd, online: true }), referralEligibility(db, actor.userId), referralPolicy(db)])
+
+  const ua = (await headers()).get('user-agent') ?? 'unknown'
+  const compatRequired = Boolean(await compatTestVideoId(db))
+  const compatOk = compatRequired ? await compatPassed(db, actor, ua) : true
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -157,7 +164,9 @@ export default async function CourseDigitalPage({ params }: { params: Promise<{ 
             {digital.purchasable ? (
               <div className="space-y-4">
                 {refEl.eligible ? <ReferralCodeBox source="CHECKOUT" welcomeCreditDzd={effectiveWelcomeDzd(refPolicy)} /> : null}
-                <DigitalCheckout courseId={course.id} priceDzd={digital.priceDzd} credit={credit} />
+                <DeviceCompatGate required={compatRequired} initiallyPassed={compatOk}>
+                  <DigitalCheckout courseId={course.id} priceDzd={digital.priceDzd} credit={credit} />
+                </DeviceCompatGate>
               </div>
             ) : (
               <Alert tone="warning" title="الشراء غير متاح حالياً">

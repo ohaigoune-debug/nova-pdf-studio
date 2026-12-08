@@ -1,13 +1,14 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { z } from 'zod'
 import { requireRole } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
 import { failValidation, runAction, type ActionResult } from '@/server/lib/action-result'
 import { checkRateLimit } from '@/server/lib/rate-limit'
 import { courseQuote, placeCourseOrder, placeDigitalCourseOrder, type CourseQuote, type PlacedCourseOrder, type PlacedDigitalOrder } from '@/server/services/course-purchase.service'
+import { assertCompat, linkCompatToOrder } from '@/server/services/device-compat.service'
 import { courseCommunesForWilaya, type CourseCommuneLookup } from '@/server/services/delivery-communes.service'
 import { LANDING_COOKIE, attributionFromCookie } from '@/server/services/landing.service'
 
@@ -38,7 +39,12 @@ export async function placeCourseOrderAction(input: { courseId: string; phone: s
     await checkRateLimit(db, { scope: 'course-order', subject: actor.userId, limit: 10, windowSeconds: 3600 })
     // صفحة الهبوط التي جاء منها (كعكة 30 يومًا، يُتحقّق من وجود الصفحة)
     const attribution = await attributionFromCookie(db, (await cookies()).get(LANDING_COOKIE)?.value)
-    return placeCourseOrder(db, actor, { ...parsed.data, attribution })
+    // فحص توافق الجهاز إجباري قبل أي طلب (الفيديو التجريبي المحمي)
+    const userAgent = (await headers()).get('user-agent') ?? 'unknown'
+    await assertCompat(db, actor, userAgent)
+    const placed = await placeCourseOrder(db, actor, { ...parsed.data, attribution })
+    await linkCompatToOrder(db, actor, userAgent, placed.id).catch(() => {})
+    return placed
   })
   if (result.ok) {
     revalidatePath('/student/courses/orders')
@@ -59,7 +65,11 @@ export async function placeDigitalCourseOrderAction(input: { courseId: string; a
     const db = await getDb()
     await checkRateLimit(db, { scope: 'course-order', subject: actor.userId, limit: 10, windowSeconds: 3600 })
     const attribution = await attributionFromCookie(db, (await cookies()).get(LANDING_COOKIE)?.value)
-    return placeDigitalCourseOrder(db, actor, { ...parsed.data, attribution })
+    const userAgent = (await headers()).get('user-agent') ?? 'unknown'
+    await assertCompat(db, actor, userAgent)
+    const placed = await placeDigitalCourseOrder(db, actor, { ...parsed.data, attribution })
+    await linkCompatToOrder(db, actor, userAgent, placed.id).catch(() => {})
+    return placed
   })
   if (result.ok) {
     revalidatePath('/student/courses/orders')
