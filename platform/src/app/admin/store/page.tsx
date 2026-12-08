@@ -116,7 +116,7 @@ export default async function AdminStorePage({ searchParams }: { searchParams: P
                         {o.phone}
                       </span>
                       {o.wilayaName || o.commune ? <span className="block text-xs text-muted-foreground">{[o.wilayaName, o.commune].filter(Boolean).join(' — ')}</span> : null}
-                      {compat[o.id] ? <span className="block text-[11px] text-success" title="نجح فحص الفيديو المحمي على هذا الجهاز قبل الطلب">✓ جهاز: {compat[o.id].device}</span> : null}
+                      {compat[o.id]?.device ? <span className="block text-[11px] text-success" title="نجح فحص الفيديو المحمي على هذا الجهاز قبل الطلب">✓ جهاز: {compat[o.id]?.device}</span> : null}
                     </TableCell>
                     <TableCell className="text-xs">{PAYMENT_AR[o.paymentMethod as keyof typeof PAYMENT_AR]}</TableCell>
                     <TableCell className="tabular">
