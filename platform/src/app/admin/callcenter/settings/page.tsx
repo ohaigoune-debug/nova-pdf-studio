@@ -19,7 +19,7 @@ export default async function CallCenterSettingsPage() {
   const base = process.env.APP_URL?.replace(/\/$/, '') ?? 'https://madrasadz.com'
   return (
     <div className="space-y-6">
-      <PageHeader title="إعدادات مركز الاتصال" description="ابدأ بوضع «تجربة» مع أرقامك أنت: يُخطَّط كل شيء ويظهر في اللوحة، ولا يُتّصل بأي زبون. «تشغيل حقيقي» بعد موافقة Ooredoo المكتوبة واختبار الجهاز." />
+      <PageHeader title="إعدادات مركز الاتصال" description="ابدأ بوضع «تجربة» مع أرقامك أنت: يُخطَّط كل شيء ويظهر في اللوحة، ولا يُتّصل بأي زبون. «تشغيل حقيقي» بعد موافقة Ooredoo المكتوبة واختبار مركز الاتصال." />
 
       <Card>
         <CardHeader>
@@ -40,7 +40,7 @@ export default async function CallCenterSettingsPage() {
         <CardContent className="space-y-4">
           {cfg.smsChannel === 'provider' && !sms.ok ? (
             <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-              مزوّد الرسائل المربوط الآن ({sms.provider}) لا يقبل إلا قوالب رمز التحقق المعتمدة، فرسائل التوصيل لن تخرج منه وتبقى في الطابور. اختر «شرائح الجهاز» حين يصل الجهاز، أو اربط مزوّدًا يقبل النص الحرّ.
+              مزوّد الرسائل المربوط الآن ({sms.provider}) لا يقبل إلا قوالب رمز التحقق المعتمدة، فرسائل التوصيل لن تخرج منه وتبقى في الطابور. اختر «شرائح مركز الاتصال» حين يصل مركز الاتصال، أو اربط مزوّدًا يقبل النص الحرّ.
             </p>
           ) : null}
           <CallCenterSettingsForm config={cfg} />
@@ -49,7 +49,7 @@ export default async function CallCenterSettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>الجهاز في بوسعادة</CardTitle>
+          <CardTitle>مركز الاتصال في بوسعادة</CardTitle>
           <CardDescription>الصندوق المحلي (Asterisk مع Yeastar TG400L) هو من يتصل بالمنصة عبر HTTPS برمز سرّي؛ لا يُفتح أي منفذ عندك.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
@@ -72,7 +72,7 @@ export default async function CallCenterSettingsPage() {
             </pre>
           </div>
           <details className="rounded-lg border p-3">
-            <summary className="cursor-pointer font-semibold">عناوين الجهاز (للمبرمج)</summary>
+            <summary className="cursor-pointer font-semibold">عناوين مركز الاتصال (للمبرمج)</summary>
             <ul className="mt-2 space-y-1 font-mono text-xs" dir="ltr">
               <li>GET {base}/api/v1/callcenter/agent/ping</li>
               <li>POST {base}/api/v1/callcenter/agent/pull</li>

@@ -44,7 +44,7 @@ export function CallCenterSettingsForm({ config }: { config: PublicCallCenterCon
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="شرائح الصادر" htmlFor="cc-out" error={fieldError(state, 'outboundSims')} hint="أرقام المنافذ في الجهاز، مثل 1, 2, 3">
+        <Field label="شرائح الصادر" htmlFor="cc-out" error={fieldError(state, 'outboundSims')} hint="أرقام المنافذ في مركز الاتصال، مثل 1, 2, 3">
           <Input id="cc-out" name="outboundSims" dir="ltr" defaultValue={c.outboundSims.join(', ')} />
         </Field>
         <Field label="شريحة الوارد (الرقم الرسمي)" htmlFor="cc-in" error={fieldError(state, 'inboundSim')}>
@@ -71,10 +71,10 @@ export function CallCenterSettingsForm({ config }: { config: PublicCallCenterCon
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="الرسائل القصيرة تخرج من" htmlFor="cc-sms" hint="المزوّد المربوط اليوم، أو شرائح الجهاز">
+        <Field label="الرسائل القصيرة تخرج من" htmlFor="cc-sms" hint="المزوّد المربوط اليوم، أو شرائح مركز الاتصال">
           <Select id="cc-sms" name="smsChannel" defaultValue={c.smsChannel}>
             <option value="provider">مزوّد الرسائل المربوط بالمنصة</option>
-            <option value="gateway">شرائح الجهاز (Yeastar)</option>
+            <option value="gateway">شرائح مركز الاتصال (Yeastar)</option>
           </Select>
         </Field>
         <Field label="مكالمة التأكيد عند مبلغ يبلغ (دج)" htmlFor="cc-amt" hint="0 = لا شرط على المبلغ">
@@ -170,7 +170,7 @@ export function CallCenterRunButtons({ mode }: { mode: 'off' | 'test' | 'live' }
         <RefreshCcw className="size-4" /> شغّل الدورة الآن
       </Button>
       <Button type="button" variant="secondary" loading={pending} disabled={mode !== 'test'} onClick={simulate}>
-        <Play className="size-4" /> محاكاة الجهاز (بلا مكالمات)
+        <Play className="size-4" /> محاكاة مركز الاتصال (بلا مكالمات)
       </Button>
     </div>
   )
