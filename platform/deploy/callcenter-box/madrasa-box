@@ -24,7 +24,7 @@ load_texts() {
   while IFS=$'\t' read -r k v; do [ -n "$k" ] && TEXTS[$k]="$v"; done < <(sudo python3 - "$ENVF" <<'PY' 2>/dev/null
 import json, sys, urllib.request
 env = dict(l.strip().split("=", 1) for l in open(sys.argv[1], encoding="utf-8") if "=" in l and not l.startswith("#"))
-req = urllib.request.Request(env.get("MADRASA_URL", "https://madrasadz.com").rstrip("/") + "/api/v1/callcenter/agent/ping?v=record", headers={"Authorization": "Bearer " + env.get("CC_TOKEN", "")})
+req = urllib.request.Request(env.get("MADRASA_URL", "https://madrasadz.com").rstrip("/") + "/api/v1/callcenter/agent/ping?v=record", headers={"Authorization": "Bearer " + env.get("CC_TOKEN", ""), "User-Agent": "madrasa-box/cli"})
 d = json.loads(urllib.request.urlopen(req, timeout=15).read())
 for k, v in (d.get("scripts") or {}).items():
     print(f"{k}\t{v['text']}")
@@ -62,7 +62,8 @@ cmd_status() {
   esac
   if ping -c1 -W2 "$GW_IP" >/dev/null 2>&1; then echo " $G TG400L يردّ على $GW_IP  (صفحته: http://$GW_IP)"; else echo " $R TG400L لا يردّ على $GW_IP"; bad=1; fi
   local c
-  c=$(ast "pjsip show contacts" | awk '/tg400l/ && /Contact:/ {print $4; exit}')
+  local gw; gw=$(sed -n 's/^CC_GATEWAY_ENDPOINT=//p' "$ENVF" 2>/dev/null | head -1); gw="${gw:-tg400l}"
+  c=$(ast "pjsip show contacts" | awk -v g="$gw" '$0 ~ g && /Contact:/ {print $4; exit}')
   case "$c" in
     Avail|Reachable) echo " $G جذع SIP مع TG400L جاهز" ;;
     "") echo " $Y جذع SIP: لا معلومات (Asterisk لا يجيب؟)" ;;
@@ -78,7 +79,7 @@ try:
             k, v = l.strip().split("=", 1); env[k] = v
 except OSError as e:
     print("ERR لا أستطيع قراءة الإعداد (استعمل sudo)"); sys.exit()
-req = urllib.request.Request(env.get("MADRASA_URL", "https://madrasadz.com").rstrip("/") + "/api/v1/callcenter/agent/ping?v=status", headers={"Authorization": "Bearer " + env.get("CC_TOKEN", "")})
+req = urllib.request.Request(env.get("MADRASA_URL", "https://madrasadz.com").rstrip("/") + "/api/v1/callcenter/agent/ping?v=status", headers={"Authorization": "Bearer " + env.get("CC_TOKEN", ""), "User-Agent": "madrasa-box/cli"})
 try:
     d = json.loads(urllib.request.urlopen(req, timeout=15).read())
     print("OK", {"off": "متوقف", "test": "تجربة", "live": "تشغيل حقيقي"}.get(d.get("mode"), d.get("mode")))
@@ -144,7 +145,11 @@ cmd_test_call() {
   local f="$SOUNDS/SUSPENDED"
   [ -s "$f.wav" ] || { f="beep"; echo "$Y لا تسجيل بعد: ستسمع صفارة فقط"; }
   echo "أتصل بـ $phone عبر الشريحة $sim…"
-  ast "channel originate PJSIP/${sim}${phone}@tg400l application Playback $f"
+  # نفس صيغة الاتصال التي يستعملها الوكيل (من /etc/madrasa-box.env)، فلا يختلف الاختبار عن الواقع
+  local pat gw chan
+  pat=$(sed -n 's/^CC_TRUNK_PATTERN=//p' "$ENVF" | head -1); pat="${pat:-PJSIP/{sim}{local}@tg400l}"
+  chan="${pat//\{sim\}/$sim}"; chan="${chan//\{local\}/$phone}"; chan="${chan//\{dial\}/$phone}"
+  ast "channel originate $chan application Playback $f"
   echo "إن رنّ هاتفك وسمعت الرسالة: الجهاز جاهز ✔  (وإلا:  madrasa-box status)"
 }
 
