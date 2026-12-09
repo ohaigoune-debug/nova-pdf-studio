@@ -26,10 +26,16 @@ export interface LessonMediaItem {
  * الرابط الموقّع يُولَّد في الخادم لهوية المشاهد الحالية فقط.
  */
 export function LessonMedia({ item, actor }: { item: LessonMediaItem; actor: Actor | null }) {
-  // درس الدورة (1 نوفمبر 2026): PDF وفيديو معًا — PDF يمينًا والفيديو يسارًا، وعلى الهاتف أحدهما فوق الآخر
+  // درس الدورة: فيديو وPDF معًا — الفيديو أولًا (يمينًا على الحاسوب، وفي الأعلى على الهاتف) ثم الملف
   const video = item.videoProvider === 'YOUTUBE' || item.videoProvider === 'BUNNY' ? VideoPart({ item, actor }) : null
   const file = item.videoProvider === 'YOUTUBE' || item.videoProvider === 'BUNNY' ? (item.fileMime === 'application/pdf' ? FilePart({ item, actor }) : null) : FilePart({ item, actor })
-  if (video && file) return <div className="grid gap-4 lg:grid-cols-2">{file}<div>{video}</div></div>
+  if (video && file)
+    return (
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div data-lesson-part="video">{video}</div>
+        <div data-lesson-part="file">{file}</div>
+      </div>
+    )
   return video ?? file
 }
 
