@@ -361,12 +361,14 @@ export async function saveSmsKey(db: Db, apiKey: string, sender?: string | null)
     .values({ key: SMS_SETTINGS_KEY, value: stored })
     .onConflictDoUpdate({ target: appSettings.key, set: { value: stored, updatedAt: new Date() } })
   cached = null
+  cachedSig = null
   return { hint: stored.hint }
 }
 
 export async function clearSmsKey(db: Db): Promise<void> {
   await db.delete(appSettings).where(eq(appSettings.key, SMS_SETTINGS_KEY))
   cached = null
+  cachedSig = null
 }
 
 export interface SmsStatus {
@@ -397,15 +399,28 @@ function envProvider(): SmsProviderName {
 
 let override: SmsSender | null = null
 let cached: SmsSender | null = null
+/** بصمة الإعداد الذي بُني منه `cached`: مزوّد + تاريخ حفظ المفتاح + آخر أحرفه (لا المفتاح نفسه) */
+let cachedSig: string | null = null
 
-/** المرسِل الفعّال: يقرأ المفتاح المحفوظ عند الحاجة (suivisms) ثم يُخزَّن حتى تغيير الإعداد */
+function storedSig(p: SmsProviderName, s: StoredSms | null): string {
+  return `${p}|${s?.updatedAt ?? ''}|${s?.hint ?? ''}|${s?.sender ?? ''}`
+}
+
+/**
+ * المرسِل الفعّال: يُبنى من المفتاح المحفوظ (أو البيئة) ويُخزَّن ما دام الإعداد لم يتغيّر.
+ * التطبيق عدة عمليات (WEB_CONCURRENCY): حفظ مفتاح جديد يمرّ بعملية واحدة فقط، فكانت البقية تحتفظ
+ * بالمفتاح القديم حتى إعادة التشغيل (رسالة تنجح ثم 401 بعد إلغاء التوكن القديم). لذلك نقارن في كل
+ * استدعاء بصمة الإعداد المحفوظ في القاعدة (قراءة صفّ واحد) ونعيد البناء عند تغيّرها.
+ */
 export async function getSmsSender(db?: Db): Promise<SmsSender> {
   if (override) return override
-  if (cached) return cached
   const p = envProvider()
+  const usesStoredKey = p === 'suivisms' || p === 'netbeopen'
+  const s = usesStoredKey && db ? await readStored(db) : null
+  const sig = storedSig(p, s)
+  if (cached && (!usesStoredKey || !db || sig === cachedSig)) return cached
   if (p === 'webhook' && process.env.SMS_WEBHOOK_URL) cached = webhookSender(process.env.SMS_WEBHOOK_URL, process.env.SMS_WEBHOOK_SECRET)
   else if (p === 'suivisms') {
-    const s = db ? await readStored(db) : null
     const adminKey = s ? unseal(s.key, SEAL_PURPOSE) : null
     const key = adminKey ?? process.env.SUIVISMS_API_KEY ?? null
     if (key) cached = suivismsSender(key, { templateId: s?.sender ?? process.env.SUIVISMS_TEMPLATE_ID ?? null })
@@ -414,7 +429,6 @@ export async function getSmsSender(db?: Db): Promise<SmsSender> {
       cached = consoleSender
     }
   } else if (p === 'netbeopen') {
-    const s = db ? await readStored(db) : null
     const key = (s ? unseal(s.key, SEAL_PURPOSE) : null) ?? process.env.NETBEOPEN_API_KEY ?? null
     if (key) cached = netbeopenSender(key)
     else {
@@ -422,6 +436,7 @@ export async function getSmsSender(db?: Db): Promise<SmsSender> {
       cached = consoleSender
     }
   } else cached = consoleSender
+  cachedSig = db ? sig : null
   return cached
 }
 
@@ -446,4 +461,5 @@ export async function testSmsSend(db: Db, to: string): Promise<{ provider: strin
 export function setSmsSenderForTests(s: SmsSender | null) {
   override = s
   cached = null
+  cachedSig = null
 }
