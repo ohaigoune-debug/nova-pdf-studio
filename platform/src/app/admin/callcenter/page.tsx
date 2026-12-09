@@ -48,7 +48,7 @@ export default async function CallCenterPage() {
         <Badge variant={overview.mode === 'live' ? 'success' : overview.mode === 'test' ? 'warning' : 'muted'}>الوضع: {MODE_AR[overview.mode]}</Badge>
         <Badge variant={overview.agentOnline ? 'success' : 'muted'}>
           <Headphones className="me-1 size-3.5" />
-          {overview.agentOnline ? 'الجهاز متصل' : overview.agentLastSeenAt ? `الجهاز غير متصل منذ ${formatDateTime(overview.agentLastSeenAt)}` : 'الجهاز لم يتصل بعد'}
+          {overview.agentOnline ? 'مركز الاتصال متصل' : overview.agentLastSeenAt ? `مركز الاتصال غير متصل منذ ${formatDateTime(overview.agentLastSeenAt)}` : 'مركز الاتصال لم يتصل بعد'}
         </Badge>
         {overview.today.perSim.map((s) => (
           <Badge key={s.slot} variant={s.calls >= s.cap ? 'destructive' : 'secondary'}>
