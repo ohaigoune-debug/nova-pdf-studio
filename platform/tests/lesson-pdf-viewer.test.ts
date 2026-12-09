@@ -36,4 +36,12 @@ describe('lesson pdf viewer', () => {
     expect(src).toContain('<SecurePdfViewer')
     expect(src).not.toMatch(/<iframe[^>]*pdf/i)
   })
+
+  it('shows the video before the pdf when a lesson has both', () => {
+    const src = readFileSync(join(process.cwd(), 'src', 'components', 'domain', 'lesson-media.tsx'), 'utf8')
+    const v = src.indexOf('data-lesson-part="video"')
+    const f = src.indexOf('data-lesson-part="file"')
+    expect(v).toBeGreaterThan(-1)
+    expect(f).toBeGreaterThan(v)
+  })
 })
