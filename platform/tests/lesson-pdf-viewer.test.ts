@@ -37,6 +37,12 @@ describe('lesson pdf viewer', () => {
     expect(src).not.toMatch(/<iframe[^>]*pdf/i)
   })
 
+  it('stamps every pdf on the server, even when the teacher allows download', () => {
+    const src = readFileSync(join(process.cwd(), 'src', 'app', 'api', 'v1', 'media', '[fileId]', 'route.ts'), 'utf8')
+    expect(src).toContain("if (file.mimeType === 'application/pdf') {")
+    expect(src).not.toMatch(/application\/pdf'\s*&&\s*!access\.content\.allowDownload/)
+  })
+
   it('shows the video before the pdf when a lesson has both', () => {
     const src = readFileSync(join(process.cwd(), 'src', 'components', 'domain', 'lesson-media.tsx'), 'utf8')
     const v = src.indexOf('data-lesson-part="video"')

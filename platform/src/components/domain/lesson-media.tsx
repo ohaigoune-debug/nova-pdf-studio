@@ -75,7 +75,7 @@ function FilePart({ item, actor }: { item: LessonMediaItem; actor: Actor | null 
   if (item.fileMime === 'application/pdf') {
     return (
       <div>
-        {!item.allowDownload ? protectedBadge : null}
+        {protectedBadge}
         <SecurePdfViewer src={src} contentId={item.id} allowDownload={item.allowDownload} watermark={watermark} track={track} />
       </div>
     )
