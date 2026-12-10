@@ -115,12 +115,14 @@ struct PostCard: View {
             MediaThumb(media: post.media)
                 .frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
+                HStack(spacing: 6) {
                     StatusPill(status: post.status)
+                    if post.isStory { FormatTag(text: "ستوري", icon: PostFormat.story.icon) }
+                    if post.fromClaude { FormatTag(text: "Claude", icon: "sparkles") }
                     Spacer()
                     if post.status == .publishing { ProgressView().controlSize(.small) }
                 }
-                Text(post.caption.isEmpty ? "بدون وصف" : post.caption)
+                Text(post.caption.isEmpty ? (post.isStory ? "ستوري" : "بدون وصف") : post.caption)
                     .font(Theme.font(14))
                     .foregroundStyle(post.caption.isEmpty ? Theme.secondaryText : Theme.text)
                     .lineLimit(2)
@@ -137,6 +139,19 @@ struct PostCard: View {
         }
         .padding(12)
         .card()
+    }
+}
+
+struct FormatTag: View {
+    let text: String
+    let icon: String
+
+    var body: some View {
+        Label(text, systemImage: icon)
+            .font(Theme.font(11, .bold))
+            .foregroundStyle(Theme.tint)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Capsule().fill(Theme.tint.opacity(0.12)))
     }
 }
 

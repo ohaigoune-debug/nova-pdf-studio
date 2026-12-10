@@ -6,6 +6,13 @@ enum Platform: String, Codable, CaseIterable, Hashable {
     var title: String { self == .facebook ? "فيسبوك" : "إنستغرام" }
 }
 
+enum PostFormat: String, Codable, CaseIterable, Hashable {
+    case feed, story
+
+    var title: String { self == .feed ? "منشور / ريل" : "ستوري" }
+    var icon: String { self == .feed ? "square.grid.2x2" : "circle.dashed.inset.filled" }
+}
+
 struct Account: Codable, Identifiable, Hashable {
     let id: String
     let platform: Platform
@@ -82,6 +89,29 @@ struct Post: Codable, Identifiable, Hashable {
     let finishedAt: Date?
     let media: MediaItem?
     let targets: [PostTarget]
+    var format: PostFormat = .feed
+    var source: String? = nil
+
+    var isStory: Bool { format == .story }
+    var fromClaude: Bool { source == "claude" }
+
+    enum CodingKeys: String, CodingKey {
+        case id, caption, status, publishAt, createdAt, finishedAt, media, targets, format, source
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        caption = try c.decode(String.self, forKey: .caption)
+        status = try c.decode(PostStatus.self, forKey: .status)
+        publishAt = try c.decode(Date.self, forKey: .publishAt)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        finishedAt = try c.decodeIfPresent(Date.self, forKey: .finishedAt)
+        media = try c.decodeIfPresent(MediaItem.self, forKey: .media)
+        targets = try c.decode([PostTarget].self, forKey: .targets)
+        format = (try? c.decodeIfPresent(PostFormat.self, forKey: .format)) ?? .feed
+        source = try c.decodeIfPresent(String.self, forKey: .source)
+    }
 
     var platforms: [Platform] {
         Array(Set(targets.map(\.platform))).sorted { $0.rawValue < $1.rawValue }
@@ -107,4 +137,5 @@ struct PostInput: Encodable {
     var accountIds: [String]
     var publishAt: Date
     var publishNow: Bool
+    var format: PostFormat = .feed
 }

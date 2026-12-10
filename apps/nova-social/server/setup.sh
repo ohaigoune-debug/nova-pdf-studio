@@ -21,6 +21,11 @@ setv META_APP_ID "${META_APP_ID:-}"
 setv META_APP_SECRET "${META_APP_SECRET:-}"
 setv CLOUDFLARE_TUNNEL_TOKEN "${CLOUDFLARE_TUNNEL_TOKEN:-}"
 setv META_CONFIG_ID "${META_CONFIG_ID:-}"
+# كلمة سر موصل Claude — تُولَّد مرة واحدة فقط
+if ! grep -q "^MCP_PASSWORD=." .env; then
+  setv MCP_PASSWORD "$(openssl rand -hex 16)"
+  echo "• وُلّدت كلمة سر موصل Claude"
+fi
 
 # إعادة استعمال مفتاح إشعارات آبل الموجود في منصة مدرسة (نفس الفريق VN2768K4UH) — قراءة فقط
 MENV=${MADRASA_ENV:-/opt/madrasa/platform/.env}
@@ -59,4 +64,11 @@ echo
 echo "================ انسخ هذا المفتاح إلى التطبيق ================"
 cat ADMIN_TOKEN.txt
 echo "=============================================================="
+grep '^MCP_PASSWORD=' .env | cut -d= -f2- > MCP_PASSWORD.txt; chmod 600 MCP_PASSWORD.txt
+if curl -fsS "$PUB/.well-known/oauth-authorization-server" >/dev/null 2>&1; then echo "• موصل Claude يعمل: $PUB/mcp ✓"; else echo "!! موصل Claude لا يستجيب على $PUB/mcp"; fi
+echo
+echo "================ موصل Claude ================"
+echo "الرابط:      $PUB/mcp"
+echo "كلمة السر:   $(cat MCP_PASSWORD.txt)"
+echo "============================================="
 echo "=== انتهى $(date) ==="

@@ -71,6 +71,25 @@ CREATE TABLE IF NOT EXISTS oauth_states (
 );
 `);
 
+// ترقيات المخطط (آمنة للتشغيل عدة مرات)
+const postCols = db.prepare('PRAGMA table_info(posts)').all().map(c => c.name);
+if (!postCols.includes('format')) db.exec(`ALTER TABLE posts ADD COLUMN format TEXT NOT NULL DEFAULT 'feed'`); // feed | story
+if (!postCols.includes('source')) db.exec(`ALTER TABLE posts ADD COLUMN source TEXT NOT NULL DEFAULT 'app'`); // app | claude
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS mcp_clients (
+  client_id TEXT PRIMARY KEY, name TEXT, redirect_uris TEXT NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mcp_codes (
+  code_hash TEXT PRIMARY KEY, client_id TEXT NOT NULL, redirect_uri TEXT NOT NULL,
+  challenge TEXT NOT NULL, expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mcp_tokens (
+  token_hash TEXT PRIMARY KEY, kind TEXT NOT NULL, client_id TEXT NOT NULL,
+  expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL
+);
+`);
+
 export const now = () => Date.now();
 
 export function tx(fn) {

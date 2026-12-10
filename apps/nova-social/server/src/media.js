@@ -109,10 +109,12 @@ async function removeMediaFiles(m) {
 // حذف ملفات المنشورات المنتهية بعد مدة الاحتفاظ، والملفات اليتيمة بعد يوم
 export async function cleanupOldMedia() {
   const cutoff = now() - config.mediaRetentionDays * 86400_000;
-  const done = db.prepare(`SELECT m.* FROM media m JOIN posts p ON p.media_id = m.id
-    WHERE p.status IN ('published','failed','partial') AND p.finished_at < ? AND m.file != ''`).all(cutoff);
+  // نفس الملف قد يُستعمل في أكثر من منشور (ريل + ستوري): لا يُحذف ما دام منشور آخر ينتظره
+  const done = db.prepare(`SELECT DISTINCT m.* FROM media m JOIN posts p ON p.media_id = m.id
+    WHERE p.status IN ('published','failed','partial') AND p.finished_at < ? AND m.file != ''
+    AND NOT EXISTS (SELECT 1 FROM posts q WHERE q.media_id = m.id AND q.status IN ('scheduled','publishing'))`).all(cutoff);
   const orphans = db.prepare(`SELECT m.* FROM media m LEFT JOIN posts p ON p.media_id = m.id
-    WHERE p.id IS NULL AND m.created_at < ?`).all(now() - 86400_000);
+    WHERE p.id IS NULL AND m.created_at < ?`).all(now() - 3 * 86400_000);
   for (const m of done) {
     // نُبقي الصورة المصغّرة لعرضها في السجل
     await unlink(path.join(mediaDir(), m.file)).catch(() => {});

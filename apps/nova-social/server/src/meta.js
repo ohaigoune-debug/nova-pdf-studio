@@ -121,6 +121,34 @@ export async function fbPublishVideo({ pageId, token, videoUrl, caption }) {
   return { remoteId: r.id };
 }
 
+// ستوري صفحة فيسبوك (صورة): رفع الصورة غير منشورة ثم نشرها كستوري
+export async function fbPublishPhotoStory({ pageId, token, imageUrl }) {
+  const photo = await graph('POST', `${pageId}/photos`, { url: imageUrl, published: false }, token);
+  const r = await graph('POST', `${pageId}/photo_stories`, { photo_id: photo.id }, token);
+  return { remoteId: r.post_id || r.id || photo.id };
+}
+
+// ستوري صفحة فيسبوك (فيديو): بدء الجلسة ← رفع من رابط ← إنهاء
+export async function fbPublishVideoStory({ pageId, token, videoUrl }) {
+  const start = await graph('POST', `${pageId}/video_stories`, { upload_phase: 'start' }, token);
+  const uploadUrl = start.upload_url || `${config.meta.ruploadBase}/video-upload/${config.meta.graphVersion}/${start.video_id}`;
+  let res;
+  try {
+    res = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: { Authorization: `OAuth ${token}`, file_url: videoUrl },
+      signal: AbortSignal.timeout(300_000),
+    });
+  } catch (err) {
+    throw new MetaError(`تعذّر رفع فيديو الستوري: ${err.message}`, { transient: true });
+  }
+  let json = null;
+  try { json = await res.json(); } catch { /* فارغ */ }
+  if (!res.ok || json?.error || json?.success === false) throw toMetaError(res.status, json || { error: { message: 'فشل رفع فيديو الستوري' } });
+  const fin = await graph('POST', `${pageId}/video_stories`, { upload_phase: 'finish', video_id: start.video_id }, token);
+  return { remoteId: fin.post_id || start.video_id };
+}
+
 export async function fbPermalink({ remoteId, token, isVideo }) {
   if (isVideo) return `https://www.facebook.com/${remoteId}`;
   try {
@@ -131,10 +159,18 @@ export async function fbPermalink({ remoteId, token, isVideo }) {
 
 // ———————————— النشر على إنستغرام (حاوية ← معالجة ← نشر) ————————————
 
-export async function igCreateContainer({ igId, token, kind, mediaUrl, caption }) {
-  const params = kind === 'video'
-    ? { media_type: 'REELS', video_url: mediaUrl, caption, share_to_feed: true }
-    : { image_url: mediaUrl, caption };
+export async function igCreateContainer({ igId, token, kind, mediaUrl, caption, format = 'feed' }) {
+  let params;
+  if (format === 'story') {
+    // الستوري في إنستغرام لا تقبل وصفًا
+    params = kind === 'video'
+      ? { media_type: 'STORIES', video_url: mediaUrl }
+      : { media_type: 'STORIES', image_url: mediaUrl };
+  } else {
+    params = kind === 'video'
+      ? { media_type: 'REELS', video_url: mediaUrl, caption, share_to_feed: true }
+      : { image_url: mediaUrl, caption };
+  }
   const r = await graph('POST', `${igId}/media`, params, token);
   return r.id;
 }

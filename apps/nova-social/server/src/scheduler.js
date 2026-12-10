@@ -43,7 +43,7 @@ export async function tick() {
 
     // 2) تنفيذ الأهداف الجاهزة
     const targets = db.prepare(`
-      SELECT t.*, p.caption, p.media_id FROM post_targets t JOIN posts p ON p.id = t.post_id
+      SELECT t.*, p.caption, p.media_id, p.format FROM post_targets t JOIN posts p ON p.id = t.post_id
       WHERE p.status='publishing' AND t.status IN ('pending','processing') AND t.next_check_at <= ?
       ORDER BY p.publish_at LIMIT 20`).all(now());
     await Promise.all(targets.map(t => step(t).catch(e => log('step error', t.id, e))));
@@ -73,15 +73,23 @@ async function step(t) {
   const token = decrypt(account.token_enc);
   const mediaUrl = mediaPublicUrl(media.file);
   const caption = t.caption || '';
+  const format = t.format || 'feed';
 
   try {
     if (account.platform === 'facebook') {
       setTarget(t.id, { status: 'sending', started_at: now(), attempts: t.attempts + 1 });
       const isVideo = media.kind === 'video';
-      const { remoteId } = isVideo
-        ? await meta.fbPublishVideo({ pageId: account.remote_id, token, videoUrl: mediaUrl, caption })
-        : await meta.fbPublishPhoto({ pageId: account.remote_id, token, imageUrl: mediaUrl, caption });
-      const permalink = await meta.fbPermalink({ remoteId, token, isVideo });
+      let remoteId;
+      if (format === 'story') {
+        ({ remoteId } = isVideo
+          ? await meta.fbPublishVideoStory({ pageId: account.remote_id, token, videoUrl: mediaUrl })
+          : await meta.fbPublishPhotoStory({ pageId: account.remote_id, token, imageUrl: mediaUrl }));
+      } else {
+        ({ remoteId } = isVideo
+          ? await meta.fbPublishVideo({ pageId: account.remote_id, token, videoUrl: mediaUrl, caption })
+          : await meta.fbPublishPhoto({ pageId: account.remote_id, token, imageUrl: mediaUrl, caption }));
+      }
+      const permalink = format === 'story' ? null : await meta.fbPermalink({ remoteId, token, isVideo });
       setTarget(t.id, { status: 'published', remote_id: remoteId, permalink, error: null });
       log('fb published', t.id, remoteId);
       return;
@@ -90,7 +98,7 @@ async function step(t) {
     // إنستغرام
     if (t.status === 'pending') {
       setTarget(t.id, { status: 'sending', started_at: now(), attempts: t.attempts + 1 });
-      const containerId = await meta.igCreateContainer({ igId: account.remote_id, token, kind: media.kind, mediaUrl, caption });
+      const containerId = await meta.igCreateContainer({ igId: account.remote_id, token, kind: media.kind, mediaUrl, caption, format });
       setTarget(t.id, {
         status: 'processing', container_id: containerId,
         started_at: now(), next_check_at: now() + (media.kind === 'video' ? config.igPollMs : Math.min(3000, config.igPollMs)),

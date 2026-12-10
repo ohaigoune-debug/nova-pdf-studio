@@ -12,7 +12,7 @@ name: Nova Social
 
 on:
   push:
-    branches: [nova-social]
+    branches: [nova-social, nova-social-mcp]
     paths: ['apps/nova-social/**', '.github/workflows/nova-social.yml']
   workflow_dispatch:
     inputs:

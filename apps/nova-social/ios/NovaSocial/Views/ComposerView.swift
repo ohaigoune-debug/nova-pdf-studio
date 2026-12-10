@@ -11,6 +11,7 @@ struct ComposerView: View {
     let initialDate: Date?
 
     @State private var caption = ""
+    @State private var format: PostFormat = .feed
     @State private var selectedAccounts: Set<String> = []
     @State private var publishAt = Date().addingTimeInterval(3600)
     @State private var publishNow = false
@@ -36,8 +37,14 @@ struct ComposerView: View {
 
     private var hasInstagram: Bool { selectedAccounts.contains { $0.hasPrefix("ig:") } }
     private var isUploading: Bool { uploadProgress != nil && uploadedMedia == nil }
+    private let storyMaxSeconds = 60.0
+    private var storyTooLong: Bool {
+        guard format == .story else { return false }
+        let d = uploadedMedia?.isVideo == true ? (uploadedMedia?.duration ?? videoDuration ?? 0) : (isVideo ? videoDuration ?? 0 : 0)
+        return d > storyMaxSeconds + 0.5
+    }
     private var canSubmit: Bool {
-        uploadedMedia != nil && !selectedAccounts.isEmpty && !isSaving && caption.count <= captionLimit
+        !storyTooLong && uploadedMedia != nil && !selectedAccounts.isEmpty && !isSaving && caption.count <= captionLimit
             && (publishNow || publishAt > Date().addingTimeInterval(30))
     }
 
@@ -45,8 +52,20 @@ struct ComposerView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
+                    formatSection
                     mediaSection
-                    captionSection
+                    if format == .feed {
+                        captionSection
+                    } else {
+                        Label("الستوري تُنشر بلا وصف. الفيديو حتى 60 ثانية، ويُفضَّل عموديًا 9:16.", systemImage: "info.circle")
+                            .font(Theme.font(13, .semibold)).foregroundStyle(Theme.secondaryText)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if storyTooLong {
+                            Label("هذا الفيديو أطول من 60 ثانية — لا يصلح ستوري", systemImage: "exclamationmark.triangle.fill")
+                                .font(Theme.font(13, .semibold)).foregroundStyle(Theme.danger)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                     platformsSection
                     timeSection
                     if let formError {
@@ -90,7 +109,19 @@ struct ComposerView: View {
     private var submitTitle: String {
         if isUploading { return "جارٍ رفع الملف…" }
         if editing != nil { return publishNow ? "حفظ ونشر الآن" : "حفظ التعديلات" }
+        if format == .story { return publishNow ? "انشر الستوري الآن" : "جدولة الستوري" }
         return publishNow ? "انشر الآن" : "جدولة المنشور"
+    }
+
+    // MARK: - النوع
+
+    private var formatSection: some View {
+        Picker("نوع المنشور", selection: $format.animation(.snappy)) {
+            ForEach(PostFormat.allCases, id: \.self) { f in
+                Label(f.title, systemImage: f.icon).tag(f)
+            }
+        }
+        .pickerStyle(.segmented)
     }
 
     // MARK: - الوسائط
@@ -331,6 +362,7 @@ struct ComposerView: View {
     private func load() {
         if let p = editing {
             caption = p.caption
+            format = p.format
             selectedAccounts = Set(p.targets.map(\.accountId))
             publishAt = max(p.publishAt, Date().addingTimeInterval(300))
             uploadedMedia = p.media?.url != nil ? p.media : nil
@@ -350,14 +382,14 @@ struct ComposerView: View {
 
     private func submit() {
         guard let client = state.client, let media = uploadedMedia else { return }
-        if hasInstagram && caption.split(whereSeparator: { $0.isWhitespace }).filter({ $0.hasPrefix("#") }).count > 30 {
+        if format == .feed && hasInstagram && caption.split(whereSeparator: { $0.isWhitespace }).filter({ $0.hasPrefix("#") }).count > 30 {
             formError = "إنستغرام يسمح بـ 30 وسمًا على الأكثر"
             return
         }
         isSaving = true
         formError = nil
-        let input = PostInput(caption: caption, mediaId: media.id, accountIds: Array(selectedAccounts),
-                              publishAt: publishAt, publishNow: publishNow)
+        let input = PostInput(caption: format == .story ? "" : caption, mediaId: media.id, accountIds: Array(selectedAccounts),
+                              publishAt: publishAt, publishNow: publishNow, format: format)
         Task {
             do {
                 let saved = editing == nil ? try await client.createPost(input) : try await client.updatePost(editing!.id, input)

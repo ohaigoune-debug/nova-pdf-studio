@@ -10,12 +10,14 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ADMIN = 'test-admin-token-0123456789abcdef';
+const MCP_PASS = 'mcp-pass-0123456789-abcdef';
 const SERVER_PORT = 18787;
 const MOCK_PORT = 18788;
 const BASE = `http://127.0.0.1:${SERVER_PORT}`;
 const calls = [];
 let containerChecks = {};
 let transientOnce = true;
+let ruploaded = false;
 let mock; let server; let dataDir;
 
 function startMock() {
@@ -24,7 +26,7 @@ function startMock() {
     let body = '';
     for await (const c of req) body += c;
     const params = Object.fromEntries(new URLSearchParams(req.method === 'GET' ? url.search : body));
-    const p = url.pathname.replace(/^\/v\d+\.\d+\//, '');
+    const p = url.pathname.replace(/^\/(v\d+\.\d+\/)?/, '');
     calls.push({ method: req.method, path: p, params });
     const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
     // يتحقق المحاكي من أن رابط الوسائط عام ويمكن تحميله — كما يفعل خادم Meta
@@ -58,10 +60,37 @@ function startMock() {
       return send(200, { id: 'V1' });
     }
     if (p === 'P1_POST1') return send(200, { permalink_url: 'https://facebook.com/P1/posts/1' });
+    if (p === 'P1/photo_stories') return params.photo_id ? send(200, { success: true, post_id: 'P1_STORY_PH' }) : send(400, { error: { code: 100, message: 'photo_id' } });
+    if (p === 'P1/video_stories') {
+      if (params.upload_phase === 'start') return send(200, { video_id: 'VS1', upload_url: `http://127.0.0.1:${MOCK_PORT}/rupload/VS1` });
+      if (params.upload_phase === 'finish' && params.video_id === 'VS1' && ruploaded) return send(200, { success: true, post_id: 'P1_STORY_V' });
+      return send(400, { error: { code: 100, message: 'bad video story phase' } });
+    }
+    if (p === 'rupload/VS1') {
+      if (req.headers.authorization !== 'OAuth PAGE1') return send(401, { error: { code: 190, message: 'no oauth' } });
+      const ct = await fetchable(req.headers.file_url);
+      if (ct !== 'video/mp4') return send(400, { error: { code: 100, message: 'bad story video' } });
+      ruploaded = true;
+      return send(200, { success: true });
+    }
+    // محاكاة تنزيل Google Drive
+    if (p === 'download') {
+      const id = url.searchParams.get('id');
+      if (id === 'PRIVATE_FILE_ID_1234567890') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<html>sign in</html>'); }
+      if (id === 'REDIRECT_FILE_ID_123456789') { res.writeHead(302, { location: `http://127.0.0.1:${MOCK_PORT}/download?id=REEL_FILE_ID_12345678901&export=download` }); return res.end(); }
+      const file = id === 'REEL_FILE_ID_12345678901' ? 'reel.mp4' : id === 'PHOTO_FILE_ID_1234567890' ? 'photo.png' : null;
+      if (!file) return send(404, {});
+      const buf = readFileSync(path.join(here, 'fixtures', file));
+      res.writeHead(200, { 'content-type': file.endsWith('mp4') ? 'video/mp4' : 'image/png', 'content-length': buf.length,
+        'content-disposition': `attachment; filename="${file}"` });
+      return res.end(buf);
+    }
+    if (p === 'EVIL') return send(200, { secret: true });
     if (p === 'IG1/media') {
       const u = params.video_url || params.image_url;
       const ct = await fetchable(u);
-      if (params.video_url && (params.media_type !== 'REELS' || ct !== 'video/mp4')) return send(400, { error: { code: 100, message: 'bad reel' } });
+      if (params.media_type === 'STORIES' && params.caption) return send(400, { error: { code: 100, message: 'stories have no caption' } });
+      if (params.video_url && (!['REELS', 'STORIES'].includes(params.media_type) || ct !== 'video/mp4')) return send(400, { error: { code: 100, message: 'bad reel' } });
       if (params.image_url && ct !== 'image/jpeg') return send(400, { error: { code: 9004, message: 'Only JPEG' } });
       const id = `C${Object.keys(containerChecks).length + 1}`;
       containerChecks[id] = 0;
@@ -115,7 +144,8 @@ before(async () => {
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(here, '..', 'src', 'index.js')], {
     env: { ...process.env, PORT: String(SERVER_PORT), DATA_DIR: dataDir, PUBLIC_URL: BASE, ADMIN_TOKEN: ADMIN,
       ENCRYPTION_KEY: 'a'.repeat(64), META_APP_ID: '123', META_APP_SECRET: 'sec', META_CONFIG_ID: '1459805982451805',
-      GRAPH_BASE: `http://127.0.0.1:${MOCK_PORT}`, SCHEDULER_INTERVAL_MS: '300', RETRY_BASE_MS: '500', IG_POLL_MS: '300' },
+      GRAPH_BASE: `http://127.0.0.1:${MOCK_PORT}`, SCHEDULER_INTERVAL_MS: '300', RETRY_BASE_MS: '500', IG_POLL_MS: '300',
+      MCP_PASSWORD: MCP_PASS, MEDIA_FETCH_HOSTS: '127.0.0.1', DRIVE_DOWNLOAD_BASE: `http://127.0.0.1:${MOCK_PORT}` },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   server.stderr.on('data', d => process.stderr.write(d));
@@ -236,4 +266,158 @@ test('تسجيل جهاز للإشعارات', async () => {
   const r = await api('POST', '/api/devices', { token: 'ab'.repeat(32), env: 'sandbox' });
   assert.equal(r.status, 200);
   assert.equal(r.body.pushEnabled, false);
+});
+
+test('ستوري: صورة وفيديو على صفحة فيسبوك وإنستغرام (بلا وصف)', async () => {
+  const img = await upload('photo.png', 'image/png');
+  const r1 = await api('POST', '/api/posts', { caption: 'لا يظهر', mediaId: img.id, accountIds: ['fb:P1', 'ig:IG1'], format: 'story', publishNow: true });
+  assert.equal(r1.status, 201);
+  assert.equal(r1.body.format, 'story');
+  const vid = await upload('reel.mp4', 'video/mp4');
+  const r2 = await api('POST', '/api/posts', { mediaId: vid.id, accountIds: ['fb:P1', 'ig:IG1'], format: 'story', publishNow: true });
+  for (const id of [r1.body.id, r2.body.id]) {
+    const done = await waitFor(async () => { const p = (await api('GET', `/api/posts/${id}`)).body; return ['published', 'failed', 'partial'].includes(p.status) && p; }, 20000);
+    assert.equal(done.status, 'published', JSON.stringify(done.targets));
+  }
+  assert.ok(calls.some(c => c.path === 'P1/photos' && c.params.published === 'false'));
+  assert.ok(calls.some(c => c.path === 'P1/photo_stories'));
+  assert.ok(calls.some(c => c.path === 'P1/video_stories' && c.params.upload_phase === 'finish'));
+  assert.equal(calls.filter(c => c.path === 'IG1/media' && c.params.media_type === 'STORIES').length, 2);
+  const bad = await api('POST', '/api/posts', { mediaId: img.id, accountIds: ['fb:P1'], format: 'carousel', publishNow: true });
+  assert.equal(bad.status, 400);
+});
+
+// ———————— موصل Claude (MCP + OAuth) ————————
+const CB = 'https://claude.ai/api/mcp/auth_callback';
+let mcpToken = null; let refreshToken = null;
+const b64url = (b) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function rpc(method, params, token = mcpToken) {
+  const res = await fetch(BASE + '/mcp', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  return { status: res.status, headers: res.headers, body: await res.json().catch(() => null) };
+}
+const call = async (name, args = {}) => {
+  const r = await rpc('tools/call', { name, arguments: args });
+  assert.equal(r.status, 200);
+  return { isError: !!r.body.result.isError, data: r.body.result.structuredContent, text: r.body.result.content[0].text };
+};
+
+test('MCP: بدون رمز → 401 مع رابط اكتشاف OAuth', async () => {
+  const r = await rpc('initialize', {}, null);
+  assert.equal(r.status, 401);
+  assert.match(r.headers.get('www-authenticate'), /resource_metadata="http:\/\/127\.0\.0\.1:\d+\/\.well-known\/oauth-protected-resource"/);
+  const prm = await (await fetch(BASE + '/.well-known/oauth-protected-resource')).json();
+  assert.equal(prm.resource, BASE + '/mcp');
+  const as = await (await fetch(BASE + '/.well-known/oauth-authorization-server')).json();
+  assert.deepEqual(as.code_challenge_methods_supported, ['S256']);
+  const fake = await rpc('initialize', {}, 'nsa_fake');
+  assert.equal(fake.status, 401);
+});
+
+test('OAuth: تسجيل العميل وكلمة السر وPKCE وتبادل الرمز وتجديده', async () => {
+  const evil = await fetch(BASE + '/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: ['https://evil.example/cb'] }) });
+  assert.equal(evil.status, 400);
+  const reg = await (await fetch(BASE + '/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: [CB], client_name: 'Claude' }) })).json();
+  assert.match(reg.client_id, /^nsc_/);
+  const verifier = b64url(Buffer.from('v'.repeat(48)));
+  const { createHash } = await import('node:crypto');
+  const challenge = b64url(createHash('sha256').update(verifier).digest());
+  const q = { response_type: 'code', client_id: reg.client_id, redirect_uri: CB, code_challenge: challenge, code_challenge_method: 'S256', state: 'st8' };
+  const page = await fetch(`${BASE}/oauth/authorize?${new URLSearchParams(q)}`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /كلمة سر الموصل/);
+  const badUri = await fetch(`${BASE}/oauth/authorize?${new URLSearchParams({ ...q, redirect_uri: 'https://evil.example/cb' })}`);
+  assert.equal(badUri.status, 400);
+  const wrong = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...q, password: 'wrong-password-xx' }) });
+  assert.equal(wrong.status, 401);
+  const ok = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...q, password: MCP_PASS }) });
+  assert.equal(ok.status, 302);
+  const loc = new URL(ok.headers.get('location'));
+  assert.equal(loc.origin + loc.pathname, CB);
+  assert.equal(loc.searchParams.get('state'), 'st8');
+  const code = loc.searchParams.get('code');
+  const badPkce = await fetch(`${BASE}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: b64url(Buffer.from('x'.repeat(48))), client_id: reg.client_id, redirect_uri: CB }) });
+  assert.equal(badPkce.status, 400);
+  // الرمز استُهلك بالمحاولة الفاشلة — نحصل على رمز جديد
+  const ok2 = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...q, password: MCP_PASS }) });
+  const code2 = new URL(ok2.headers.get('location')).searchParams.get('code');
+  const tok = await (await fetch(`${BASE}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: code2, code_verifier: verifier, client_id: reg.client_id, redirect_uri: CB }) })).json();
+  assert.match(tok.access_token, /^nsa_/);
+  assert.equal(tok.token_type, 'Bearer');
+  const reuse = await fetch(`${BASE}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: code2, code_verifier: verifier }) });
+  assert.equal(reuse.status, 400);
+  const ref = await (await fetch(`${BASE}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tok.refresh_token }) })).json();
+  assert.match(ref.access_token, /^nsa_/);
+  const oldRefresh = await fetch(`${BASE}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tok.refresh_token }) });
+  assert.equal(oldRefresh.status, 400); // تدوير
+  mcpToken = ref.access_token; refreshToken = ref.refresh_token;
+  // رمز الـ API الخاص بالتطبيق لا يفتح MCP، ورمز MCP لا يفتح API
+  assert.equal((await rpc('ping', {}, ADMIN)).status, 401);
+  assert.equal((await fetch(BASE + '/api/status', { headers: { authorization: `Bearer ${mcpToken}` } })).status, 401);
+});
+
+test('MCP: initialize و tools/list', async () => {
+  const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
+  assert.equal(init.body.result.protocolVersion, '2025-06-18');
+  assert.ok(init.body.result.capabilities.tools);
+  const n = await fetch(BASE + '/mcp', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${mcpToken}` }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) });
+  assert.equal(n.status, 202);
+  const list = await rpc('tools/list', {});
+  const names = list.body.result.tools.map(t => t.name);
+  for (const t of ['get_status', 'list_accounts', 'add_media_from_drive', 'schedule_posts', 'list_posts', 'update_post', 'cancel_post']) assert.ok(names.includes(t), t);
+  assert.equal((await rpc('nope', {})).body.error.code, -32601);
+});
+
+test('MCP: من Drive إلى منشورات مجدولة (ريل + ستوري) ثم تعديل وإلغاء', async () => {
+  const accts = await call('list_accounts');
+  assert.ok(accts.data.accounts.some(a => a.account_id === 'ig:IG1'));
+  const priv = await call('add_media_from_drive', { url: 'https://drive.google.com/file/d/PRIVATE_FILE_ID_1234567890/view?usp=sharing' });
+  assert.ok(priv.isError);
+  assert.match(priv.text, /أي شخص لديه الرابط/);
+  const folder = await call('add_media_from_drive', { url: 'https://drive.google.com/drive/folders/ABCDEFGHIJKLMNOPQRSTUV' });
+  assert.ok(folder.isError);
+  const ssrf = await call('add_media_from_drive', { url: `http://127.0.0.2:${MOCK_PORT}/EVIL` });
+  assert.ok(ssrf.isError);
+  const vid = await call('add_media_from_drive', { url: 'https://drive.google.com/file/d/REDIRECT_FILE_ID_123456789/view' });
+  assert.equal(vid.isError, false, vid.text);
+  assert.equal(vid.data.status, 'ready');
+  assert.equal(vid.data.media.kind, 'video');
+  const img = await call('add_media_from_drive', { url: 'https://drive.google.com/open?id=PHOTO_FILE_ID_1234567890' });
+  assert.equal(img.data.media.kind, 'image');
+
+  const t1 = new Date(Date.now() + 2 * 86400_000).toISOString();
+  const res = await call('schedule_posts', { posts: [
+    { media_id: vid.data.media.media_id, account_ids: ['ig:IG1', 'fb:P1'], caption: 'ريل الدرس #بكالوريا', publish_at: t1 },
+    { media_id: vid.data.media.media_id, account_ids: ['ig:IG1'], format: 'story', publish_at: t1 },
+    { media_id: img.data.media.media_id, account_ids: ['ig:NOPE'], publish_at: t1 },
+    { media_id: img.data.media.media_id, account_ids: ['fb:P1'], publish_at: '2020-01-01T10:00:00+01:00' },
+  ] });
+  assert.equal(res.data.scheduled, 2);
+  assert.equal(res.data.failed, 2);
+  assert.match(res.data.results[0].publish_at, /\+01:00$/);
+  const reelId = res.data.results[0].post_id; const storyId = res.data.results[1].post_id;
+
+  const listed = await call('list_posts', { status: 'scheduled', format: 'story' });
+  assert.ok(listed.data.posts.some(p => p.post_id === storyId && p.format === 'story'));
+  // التطبيق يرى منشورات Claude أيضًا
+  const appView = await api('GET', `/api/posts/${reelId}`);
+  assert.equal(appView.body.source, 'claude');
+
+  const t2 = new Date(Date.now() + 3 * 86400_000).toISOString();
+  const upd = await call('update_post', { post_id: reelId, caption: 'نص معدّل', publish_at: t2 });
+  assert.equal(upd.isError, false, upd.text);
+  assert.equal(upd.data.post.caption, 'نص معدّل');
+  const c = await call('cancel_post', { post_id: storyId });
+  assert.equal(c.data.ok, true);
+  assert.equal((await api('GET', `/api/posts/${storyId}`)).status, 404);
+  // الوسيط ما زال مستعملًا في الريل فلا يُحذف
+  assert.equal((await api('GET', `/api/media/${vid.data.media.media_id}`)).status, 200);
+
+  const st = await call('get_status');
+  assert.match(st.data.server_time_algiers, /\+01:00$/);
+  assert.ok(st.data.posts_by_status.scheduled >= 1);
 });

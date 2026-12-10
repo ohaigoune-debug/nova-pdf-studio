@@ -33,6 +33,7 @@ export const config = {
     graphVersion: process.env.GRAPH_VERSION || 'v24.0',
     graphBase: process.env.GRAPH_BASE || 'https://graph.facebook.com',
     dialogBase: process.env.META_DIALOG_BASE || 'https://www.facebook.com',
+    ruploadBase: process.env.META_RUPLOAD_BASE || 'https://rupload.facebook.com',
     scopes: (process.env.META_SCOPES ||
       'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish')
       .split(',').map(s => s.trim()).filter(Boolean),
@@ -50,7 +51,17 @@ export const config = {
   // مدة الاحتفاظ بملفات الوسائط بعد النشر (أيام)
   mediaRetentionDays: Number(process.env.MEDIA_RETENTION_DAYS || 7),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB || 1024),
+  // كلمة سر موصل Claude (MCP) — إن كانت فارغة يبقى الموصل معطّلًا
+  mcpPassword: process.env.MCP_PASSWORD || '',
+  // عناوين العودة المسموح بها لتسجيل دخول الموصل (Claude فقط)
+  mcpRedirectPrefixes: (process.env.MCP_REDIRECT_PREFIXES ||
+    'https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback')
+    .split(',').map(s => s.trim()).filter(Boolean),
 };
+
+if (config.mcpPassword && config.mcpPassword.length < 16) {
+  throw new Error('MCP_PASSWORD قصيرة جدًا — استعمل 16 حرفًا على الأقل');
+}
 
 if (!/^[0-9a-fA-F]{64}$/.test(config.encryptionKey)) {
   throw new Error('ENCRYPTION_KEY يجب أن يكون 64 حرفًا hex — أنشئه بـ: openssl rand -hex 32');

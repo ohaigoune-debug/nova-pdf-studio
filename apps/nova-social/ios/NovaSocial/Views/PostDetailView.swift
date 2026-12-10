@@ -38,6 +38,7 @@ struct PostDetailView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         StatusPill(status: post.status)
+                        if post.isStory { FormatTag(text: "ستوري", icon: PostFormat.story.icon) }
                         Spacer()
                         Label(Formatters.weekdayDay.string(from: post.publishAt) + " · " + Formatters.time.string(from: post.publishAt),
                               systemImage: "calendar")

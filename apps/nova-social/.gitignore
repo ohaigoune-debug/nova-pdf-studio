@@ -3,3 +3,5 @@ server/data/
 server/.env
 ios/NovaSocial.xcodeproj/
 ios/build/
+server/ADMIN_TOKEN.txt
+server/MCP_PASSWORD.txt
