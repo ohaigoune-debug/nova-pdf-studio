@@ -97,3 +97,36 @@ describe('promo course list', () => {
     }
   })
 })
+
+describe('promo audience: wilaya', () => {
+  it('targets active students of one wilaya, optionally only a course’s subscribers', async () => {
+    const { setupDb, makeAdmin, makeTeacher, makeStudent, workspaceIdOfTeacher } = await import('./helpers')
+    const { createCourse, enrollStudent } = await import('@/server/services/courses.service')
+    const { listPromoWilayas, resolveAudience } = await import('@/server/services/promo-sms.service')
+    const { profiles, students, wilayas } = await import('@/server/db/schema')
+    const { eq } = await import('drizzle-orm')
+    const h = await setupDb()
+    try {
+      const admin = await makeAdmin(h.db)
+      const teacher = await makeTeacher(h.db, admin, 'أستاذ')
+      const course = await createCourse(h.db, admin, { title: 'مراجعة فصلية', workspaceId: await workspaceIdOfTeacher(h.db, teacher), season: '2026/2027', status: 'PUBLISHED' })
+      const [w1, w2] = await h.db.select({ id: wilayas.id }).from(wilayas).limit(2)
+      const mk = async (name: string, phone: string, wilayaId: string) => {
+        const s = await makeStudent(h.db, name)
+        await h.db.update(students).set({ wilayaId }).where(eq(students.id, s.studentId!))
+        await h.db.update(profiles).set({ phone, phoneVerifiedAt: new Date() }).where(eq(profiles.userId, s.userId))
+        return s
+      }
+      const a = await mk('أ', '0550000001', w1!.id)
+      await mk('ب', '0550000002', w1!.id)
+      await mk('ج', '0550000003', w2!.id)
+      await enrollStudent(h.db, admin, { courseId: course.id, studentId: a.studentId!, source: 'MANUAL' })
+      expect((await resolveAudience(h.db, { kind: 'WILAYA', wilayaId: w1!.id })).phones.sort()).toEqual(['0550000001', '0550000002'])
+      expect((await resolveAudience(h.db, { kind: 'WILAYA', wilayaId: w1!.id, courseId: course.id })).phones).toEqual(['0550000001'])
+      const list = await listPromoWilayas(h.db)
+      expect(list.find((w) => w.id === w1!.id)?.students).toBe(2)
+    } finally {
+      await h.close()
+    }
+  })
+})

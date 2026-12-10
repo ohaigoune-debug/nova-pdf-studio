@@ -7,7 +7,7 @@ import { getDb } from '@/server/db/client'
 import { failValidation, runAction, type ActionResult } from '@/server/lib/action-result'
 import { writeAudit } from '@/server/lib/audit'
 import { eq } from 'drizzle-orm'
-import { courses, streams } from '@/server/db/schema'
+import { courses, streams, wilayas } from '@/server/db/schema'
 import { clearBulkSmsKey, saveBulkSmsKey, smsAccountBalance, type SmsBalance } from '@/server/lib/sms'
 import { addOptOut, previewPromo, sendPromo, sendPromoTest, smsSegments, type PromoAudience, type PromoPreview } from '@/server/services/promo-sms.service'
 
@@ -15,6 +15,7 @@ const audienceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ALL') }),
   z.object({ kind: z.literal('COURSE'), courseId: z.string().uuid() }),
   z.object({ kind: z.literal('STREAM'), streamId: z.string().uuid() }),
+  z.object({ kind: z.literal('WILAYA'), wilayaId: z.string().uuid(), courseId: z.string().uuid().nullable().optional() }),
   z.object({ kind: z.literal('PHONES'), phones: z.array(z.string().trim().min(9).max(20)).min(1).max(200) })
 ])
 
@@ -22,6 +23,11 @@ const audienceSchema = z.discriminatedUnion('kind', [
 async function audienceLabel(db: Awaited<ReturnType<typeof getDb>>, a: PromoAudience): Promise<string> {
   if (a.kind === 'COURSE') return `دورة: ${(await db.select({ t: courses.title }).from(courses).where(eq(courses.id, a.courseId)).limit(1))[0]?.t ?? '—'}`
   if (a.kind === 'STREAM') return `شعبة: ${(await db.select({ t: streams.nameAr }).from(streams).where(eq(streams.id, a.streamId)).limit(1))[0]?.t ?? '—'}`
+  if (a.kind === 'WILAYA') {
+    const w = (await db.select({ t: wilayas.nameAr }).from(wilayas).where(eq(wilayas.id, a.wilayaId)).limit(1))[0]?.t ?? '—'
+    const c = a.courseId ? (await db.select({ t: courses.title }).from(courses).where(eq(courses.id, a.courseId)).limit(1))[0]?.t : null
+    return c ? `ولاية ${w} · ${c}` : `ولاية ${w}`
+  }
   if (a.kind === 'PHONES') return a.phones.length === 1 ? 'رقم واحد' : `أرقام محددة (${a.phones.length})`
   return 'كل التلاميذ'
 }
