@@ -21,6 +21,7 @@ const MAIN_TILES: Omit<RoleTile, 'badge'>[] = [
   { href: '/admin/store/confirm', label: 'طابور التأكيد', hint: 'اتصل بالزبائن وأكّد الطلبات', iconKey: 'PhoneCall' },
   { href: '/admin/store', label: 'طلبات الدورات', hint: 'كل الطلبات وحالاتها', iconKey: 'ShoppingBag' },
   { href: '/admin/delivery', label: 'التوصيل', hint: 'الطرود وشركات التوصيل', iconKey: 'Truck' },
+  { href: '/admin/promo-sms', label: 'رسالة ترويجية', hint: 'SMS لدورة أو شعبة أو رقم، مع عدّاد الرصيد', iconKey: 'Megaphone' },
   { href: '/admin/students', label: 'التلاميذ', hint: 'الحسابات والاشتراكات', iconKey: 'Users' },
   { href: '/admin/employees', label: 'الموظفون ورافعو المحتوى', hint: 'حسابات التأكيد ورفع الدروس', iconKey: 'UsersRound' },
   { href: '/admin/publish', label: 'النشر في المكتبة العامة', hint: 'دروس وفروض عامة خارج الدورات', iconKey: 'Upload' },

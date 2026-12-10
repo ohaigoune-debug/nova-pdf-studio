@@ -3,9 +3,9 @@
  * الجمهور: كل التلاميذ بهاتف مؤكَّد | مشتركو دورة نشطون | تلاميذ شعبة. يُستبعد من ألغى الاشتراك (opt-out) ومن حسابه غير ACTIVE.
  * الإرسال محمي: سوبر أدمن + تأكيد العدد + سقف + سجلّ تدقيق + مرة واحدة كل دقيقة.
  */
-import { and, eq, isNull, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, isNull, isNotNull, sql } from 'drizzle-orm'
 import type { Db } from '@/server/db/connect'
-import { appSettings, courseEnrollments, profiles, students, users } from '@/server/db/schema'
+import { appSettings, auditLogs, courseEnrollments, profiles, students, users } from '@/server/db/schema'
 import { AppError } from '@/server/lib/errors'
 import { checkRateLimit } from '@/server/lib/rate-limit'
 import { describeSmsFailure, getBulkSender, SmsError } from '@/server/lib/sms'
@@ -14,7 +14,9 @@ export const PROMO_OPTOUT_KEY = 'promo.sms.optout'
 export const PROMO_MAX_RECIPIENTS = 5000
 export const PROMO_STOP_HINT = 'للإلغاء أرسل STOP'
 
-export type PromoAudience = { kind: 'ALL' } | { kind: 'COURSE'; courseId: string } | { kind: 'STREAM'; streamId: string }
+/** أرقام محددة (فرد أو أكثر): حتى 200 رقم مكتوبة يدويًا */
+export const PROMO_MAX_MANUAL = 200
+export type PromoAudience = { kind: 'ALL' } | { kind: 'COURSE'; courseId: string } | { kind: 'STREAM'; streamId: string } | { kind: 'PHONES'; phones: string[] }
 
 /** 05/06/07 + 8 أرقام؛ يقبل +213 و00213 والفراغات. غير ذلك → null */
 export function normalizeDzMobile(raw: string | null | undefined): string | null {
@@ -50,6 +52,7 @@ export async function addOptOut(db: Db, phone: string): Promise<void> {
 
 /** أرقام الجمهور بعد التنظيف والتفريد واستبعاد opt-out */
 export async function resolveAudience(db: Db, audience: PromoAudience): Promise<{ phones: string[]; skippedInvalid: number; skippedOptOut: number }> {
+  if (audience.kind === 'PHONES') return cleanPhones(db, audience.phones.slice(0, PROMO_MAX_MANUAL).map((phone) => ({ phone })))
   const base = db
     .select({ phone: profiles.phone })
     .from(profiles)
@@ -66,6 +69,10 @@ export async function resolveAudience(db: Db, audience: PromoAudience): Promise<
   } else {
     rows = await base.where(and(...conds))
   }
+  return cleanPhones(db, rows)
+}
+
+async function cleanPhones(db: Db, rows: { phone: string | null }[]): Promise<{ phones: string[]; skippedInvalid: number; skippedOptOut: number }> {
   const optOut = new Set(await getOptOut(db))
   const seen = new Set<string>()
   let skippedInvalid = 0
@@ -136,5 +143,38 @@ export async function sendPromo(db: Db, input: { audience: PromoAudience; text: 
   } catch (e) {
     if (e instanceof SmsError) throw new AppError('SMS_SEND_FAILED', { adminMessage: describeSmsFailure(e) })
     throw e
+  }
+}
+
+/** سجل الحملات: آخر الإرسالات من سجل التدقيق، وعدد الرسائل (الشرائح) المرسلة هذا الشهر */
+export interface PromoHistoryRow {
+  at: Date
+  audience: string
+  recipients: number
+  segments: number | null
+}
+
+export async function promoHistory(db: Db, now = new Date()): Promise<{ rows: PromoHistoryRow[]; monthSegments: number; monthRecipients: number }> {
+  const rows = await db
+    .select({ at: auditLogs.createdAt, value: auditLogs.newValue })
+    .from(auditLogs)
+    .where(eq(auditLogs.action, 'promo_sms.send'))
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(10)
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+  const month = await db
+    .select({ value: auditLogs.newValue })
+    .from(auditLogs)
+    .where(and(eq(auditLogs.action, 'promo_sms.send'), gte(auditLogs.createdAt, monthStart)))
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+  return {
+    rows: rows.map((r) => ({
+      at: r.at,
+      audience: typeof r.value?.audienceLabel === 'string' ? r.value.audienceLabel : '—',
+      recipients: num(r.value?.recipients),
+      segments: typeof r.value?.segments === 'number' ? r.value.segments : null
+    })),
+    monthSegments: month.reduce((n, r) => n + num(r.value?.segments), 0),
+    monthRecipients: month.reduce((n, r) => n + num(r.value?.recipients), 0)
   }
 }

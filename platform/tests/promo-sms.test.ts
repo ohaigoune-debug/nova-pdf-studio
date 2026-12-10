@@ -32,3 +32,42 @@ describe('netbeopen batch', () => {
     expect(JSON.parse(init.body as string).to).toHaveLength(1000)
   })
 })
+
+describe('netbeopen balance', () => {
+  it('finds a balance-like number at any depth (number or numeric string)', async () => {
+    const { pickBalance } = await import('@/server/lib/sms')
+    expect(pickBalance({ balance: 1234 })).toBe(1234)
+    expect(pickBalance({ data: { account: { sms_credits: '870' } } })).toBe(870)
+    expect(pickBalance({ solde: 12.5 })).toBe(12.5)
+    expect(pickBalance({ name: 'x', id: 5 })).toBeNull()
+    expect(pickBalance(null)).toBeNull()
+  })
+  it('probes the usual paths until one returns a balance, and stops on 401', async () => {
+    const { netbeopenBalance } = await import('@/server/lib/sms')
+    const calls: string[] = []
+    const fetchImpl = vi.fn(async (url: string) => {
+      calls.push(url)
+      return url.endsWith('/api/v1/account') ? new Response(JSON.stringify({ data: { balance: 4200 } }), { status: 200 }) : new Response('nope', { status: 404 })
+    })
+    const r = await netbeopenBalance('tok', { baseUrl: 'https://x.test', fetchImpl: fetchImpl as unknown as typeof fetch })
+    expect(r).toEqual({ ok: true, value: 4200, path: '/api/v1/account' })
+    expect(calls).toEqual(['https://x.test/api/v1/balance', 'https://x.test/api/v1/account/balance', 'https://x.test/api/v1/account'])
+    const denied = await netbeopenBalance('tok', { baseUrl: 'https://x.test', fetchImpl: (async () => new Response('', { status: 401 })) as unknown as typeof fetch })
+    expect(denied.ok).toBe(false)
+  })
+})
+
+describe('promo audience: individual numbers', () => {
+  it('cleans, dedupes and applies opt-out to typed numbers', async () => {
+    const { setupDb } = await import('./helpers')
+    const { addOptOut, resolveAudience } = await import('@/server/services/promo-sms.service')
+    const h = await setupDb()
+    try {
+      await addOptOut(h.db, '0770000000')
+      const r = await resolveAudience(h.db, { kind: 'PHONES', phones: ['0550000000', '+213550000000', '123', '0770000000'] })
+      expect(r).toEqual({ phones: ['0550000000'], skippedInvalid: 1, skippedOptOut: 1 })
+    } finally {
+      await h.close()
+    }
+  })
+})
