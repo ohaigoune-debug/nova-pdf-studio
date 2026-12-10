@@ -23,7 +23,7 @@ export function SecurePdfViewer({ src, contentId, allowDownload, watermark, trac
   }
   const viewSrc = `${src}#toolbar=${allowDownload ? 1 : 0}&navpanes=0&view=FitH`
   return (
-    <div className="space-y-3 rounded-xl border bg-card p-4" data-pdf-card>
+    <div className="min-w-0 space-y-3 overflow-hidden rounded-xl border bg-card p-4" data-pdf-card>
       <div className="flex items-center gap-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <FileText className="size-6" />

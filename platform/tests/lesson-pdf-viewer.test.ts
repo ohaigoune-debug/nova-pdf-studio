@@ -50,6 +50,9 @@ describe('lesson pdf viewer', () => {
     const f = src.indexOf('data-lesson-part="file"')
     expect(v).toBeGreaterThan(-1)
     expect(f).toBeGreaterThan(v)
+    // لا يتجاوز عرض الشاشة على الهاتف
+    expect(src).toContain('grid grid-cols-1 gap-4 lg:grid-cols-2')
+    expect(src).toContain('data-lesson-part="video" className="min-w-0"')
   })
 
   it('each course door opens on its own page instead of scrolling to a long list', () => {
