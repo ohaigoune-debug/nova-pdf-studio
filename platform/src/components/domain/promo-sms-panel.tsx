@@ -18,12 +18,13 @@ interface Props {
   bulk: { configured: boolean; hint: string | null; unusable: boolean }
   courses: { id: string; title: string }[]
   streams: { id: string; name: string }[]
+  wilayas: { id: string; code: string; name: string; students: number }[]
   optOutCount: number
   balance: SmsBalance
   history: { rows: { at: string; audience: string; recipients: number; segments: number | null }[]; monthSegments: number; monthRecipients: number }
 }
 
-type Kind = 'ALL' | 'COURSE' | 'STREAM' | 'PHONES'
+type Kind = 'ALL' | 'COURSE' | 'STREAM' | 'WILAYA' | 'PHONES'
 
 /** قوالب جاهزة قصيرة (رسالة عربية واحدة = 70 حرفًا) */
 const TEMPLATES: ReadonlyArray<readonly [string, string]> = [
@@ -44,13 +45,15 @@ function segmentsOf(text: string): { length: number; segments: number; per: numb
 
 const phonesOf = (raw: string) => raw.split(/[\s,،;]+/).map((x) => x.trim()).filter(Boolean)
 
-export function PromoSmsPanel({ bulk, courses, streams, optOutCount, balance: initialBalance, history }: Props) {
+export function PromoSmsPanel({ bulk, courses, streams, wilayas, optOutCount, balance: initialBalance, history }: Props) {
   const router = useRouter()
   const [kind, setKind] = useState<Kind>('ALL')
   const [courseId, setCourseId] = useState(courses[0]?.id ?? '')
   const [streamId, setStreamId] = useState(streams[0]?.id ?? '')
   const [text, setText] = useState('')
   const [manual, setManual] = useState('')
+  const [wilayaId, setWilayaId] = useState(wilayas.find((w) => w.students > 0)?.id ?? wilayas[0]?.id ?? '')
+  const [wilayaCourse, setWilayaCourse] = useState('')
   const [balance, setBalance] = useState<SmsBalance>(initialBalance)
   const [phone, setPhone] = useState('')
   const [optPhone, setOptPhone] = useState('')
@@ -67,7 +70,7 @@ export function PromoSmsPanel({ bulk, courses, streams, optOutCount, balance: in
     }
   }, [state, router])
 
-  const audience = () => (kind === 'COURSE' ? { kind, courseId } : kind === 'STREAM' ? { kind, streamId } : kind === 'PHONES' ? { kind, phones: phonesOf(manual) } : { kind })
+  const audience = () => (kind === 'COURSE' ? { kind, courseId } : kind === 'STREAM' ? { kind, streamId } : kind === 'WILAYA' ? { kind, wilayaId, courseId: wilayaCourse || null } : kind === 'PHONES' ? { kind, phones: phonesOf(manual) } : { kind })
   const seg = segmentsOf(text)
   const after = balance.ok && preview ? balance.value - preview.totalSegments : null
   const short = after !== null && after < 0
@@ -129,12 +132,24 @@ export function PromoSmsPanel({ bulk, courses, streams, optOutCount, balance: in
               <option value="ALL">كل التلاميذ (هاتف مؤكَّد)</option>
               <option value="COURSE">مشتركو دورة</option>
               <option value="STREAM">تلاميذ شعبة</option>
+              <option value="WILAYA">تلاميذ ولاية</option>
               <option value="PHONES">رقم واحد أو أرقام محددة</option>
             </select>
             {kind === 'COURSE' ? (
               <select className="h-10 rounded-md border bg-background px-3 text-sm" value={courseId} onChange={(e) => { setCourseId(e.target.value); setPreview(null) }}>
                 {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
               </select>
+            ) : null}
+            {kind === 'WILAYA' ? (
+              <>
+                <select className="h-10 rounded-md border bg-background px-3 text-sm" value={wilayaId} onChange={(e) => { setWilayaId(e.target.value); setPreview(null) }}>
+                  {wilayas.map((w) => <option key={w.id} value={w.id}>{String(w.code).padStart(2, '0')} — {w.name} ({w.students})</option>)}
+                </select>
+                <select className="h-10 rounded-md border bg-background px-3 text-sm" value={wilayaCourse} onChange={(e) => { setWilayaCourse(e.target.value); setPreview(null) }}>
+                  <option value="">كل تلاميذ الولاية</option>
+                  {courses.map((c) => <option key={c.id} value={c.id}>مشتركو: {c.title}</option>)}
+                </select>
+              </>
             ) : null}
             {kind === 'STREAM' ? (
               <select className="h-10 rounded-md border bg-background px-3 text-sm" value={streamId} onChange={(e) => { setStreamId(e.target.value); setPreview(null) }}>

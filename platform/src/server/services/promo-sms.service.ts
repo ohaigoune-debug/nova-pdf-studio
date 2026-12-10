@@ -5,7 +5,7 @@
  */
 import { and, asc, desc, eq, gte, isNull, isNotNull, sql } from 'drizzle-orm'
 import type { Db } from '@/server/db/connect'
-import { appSettings, auditLogs, courseEnrollments, courses, profiles, students, users } from '@/server/db/schema'
+import { appSettings, auditLogs, courseEnrollments, courses, profiles, students, users, wilayas } from '@/server/db/schema'
 import { AppError } from '@/server/lib/errors'
 import { checkRateLimit } from '@/server/lib/rate-limit'
 import { describeSmsFailure, getBulkSender, SmsError } from '@/server/lib/sms'
@@ -16,7 +16,8 @@ export const PROMO_STOP_HINT = 'للإلغاء أرسل STOP'
 
 /** أرقام محددة (فرد أو أكثر): حتى 200 رقم مكتوبة يدويًا */
 export const PROMO_MAX_MANUAL = 200
-export type PromoAudience = { kind: 'ALL' } | { kind: 'COURSE'; courseId: string } | { kind: 'STREAM'; streamId: string } | { kind: 'PHONES'; phones: string[] }
+/** WILAYA: تلاميذ ولاية (لمراجعة حضورية مثلًا)، ويمكن حصرهم في مشتركي دورة */
+export type PromoAudience = { kind: 'ALL' } | { kind: 'COURSE'; courseId: string } | { kind: 'STREAM'; streamId: string } | { kind: 'WILAYA'; wilayaId: string; courseId?: string | null } | { kind: 'PHONES'; phones: string[] }
 
 /** 05/06/07 + 8 أرقام؛ يقبل +213 و00213 والفراغات. غير ذلك → null */
 export function normalizeDzMobile(raw: string | null | undefined): string | null {
@@ -60,10 +61,13 @@ export async function resolveAudience(db: Db, audience: PromoAudience): Promise<
     .innerJoin(students, eq(students.userId, users.id))
   const conds = [eq(users.status, 'ACTIVE'), isNull(users.deletedAt), isNotNull(profiles.phone), isNotNull(profiles.phoneVerifiedAt)]
   let rows: { phone: string | null }[]
+  const activeIn = (courseId: string) => [eq(courseEnrollments.courseId, courseId), eq(courseEnrollments.status, 'ACTIVE'), sql`(${courseEnrollments.expiresAt} is null or ${courseEnrollments.expiresAt} > now())`]
   if (audience.kind === 'COURSE') {
-    rows = await base
-      .innerJoin(courseEnrollments, eq(courseEnrollments.studentId, students.id))
-      .where(and(...conds, eq(courseEnrollments.courseId, audience.courseId), eq(courseEnrollments.status, 'ACTIVE'), sql`(${courseEnrollments.expiresAt} is null or ${courseEnrollments.expiresAt} > now())`))
+    rows = await base.innerJoin(courseEnrollments, eq(courseEnrollments.studentId, students.id)).where(and(...conds, ...activeIn(audience.courseId)))
+  } else if (audience.kind === 'WILAYA') {
+    rows = audience.courseId
+      ? await base.innerJoin(courseEnrollments, eq(courseEnrollments.studentId, students.id)).where(and(...conds, eq(students.wilayaId, audience.wilayaId), ...activeIn(audience.courseId)))
+      : await base.where(and(...conds, eq(students.wilayaId, audience.wilayaId)))
   } else if (audience.kind === 'STREAM') {
     rows = await base.where(and(...conds, eq(students.streamId, audience.streamId)))
   } else {
@@ -193,4 +197,17 @@ export async function listPromoCourses(db: Db): Promise<{ id: string; title: str
     .where(isNull(courses.deletedAt))
     .groupBy(courses.id)
     .orderBy(asc(courses.title))
+}
+
+/** الولايات مع عدد التلاميذ النشطين في كل منها (للاختيار في جمهور الرسالة) */
+export async function listPromoWilayas(db: Db): Promise<{ id: string; code: string; name: string; students: number }[]> {
+  const rows = await db
+    .select({ id: wilayas.id, code: wilayas.code, name: wilayas.nameAr, students: sql<number>`count(${students.id}) filter (where ${users.status} = 'ACTIVE' and ${users.deletedAt} is null)`.mapWith(Number) })
+    .from(wilayas)
+    .leftJoin(students, eq(students.wilayaId, wilayas.id))
+    .leftJoin(users, eq(users.id, students.userId))
+    .groupBy(wilayas.id)
+    // الرمز نص: «2» قبل «10» (الطول ثم الترتيب)
+    .orderBy(sql`length(${wilayas.code})`, asc(wilayas.code))
+  return rows
 }
