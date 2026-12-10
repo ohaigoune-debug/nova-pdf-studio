@@ -19,7 +19,7 @@
 ## 1) صلاحيات Meta (تم التحقق منها في ديسمبر 2026)
 
 - **للاستعمال الشخصي لا تحتاج مراجعة Meta (App Review):** التطبيق في وضع التطوير يستطيع طلب أي صلاحية من أي شخص له دور في التطبيق (وأنت المسؤول).
-- **فيسبوك:** `pages_show_list`، `pages_read_engagement`، `pages_manage_posts`، `publish_video` (للفيديو)، `business_management` (إن كانت الصفحات داخل Business Manager).
+- **فيسبوك:** `pages_show_list`، `pages_read_engagement`، `pages_manage_posts`.
 - **إنستغرام (عبر تسجيل الدخول بفيسبوك):** `instagram_basic`، `instagram_content_publish` + `pages_read_engagement`.
 - الحساب يجب أن يكون **احترافيًا** (أعمال أو صانع محتوى) ومربوطًا بصفحة فيسبوك.
 - إنستغرام يقبل **JPEG فقط** للصور، ويجلب الملف من **رابط عام** — لذلك يحوّل الخادم الصور تلقائيًا ويقدّمها برابط عشوائي مؤقت.
@@ -32,7 +32,7 @@
 
 1. [developers.facebook.com/apps](https://developers.facebook.com/apps) ← **Create app** ← الاسم: `Nova Social`.
 2. حالات الاستعمال (Use cases): **Manage everything on your Page** و **Manage messaging & content on Instagram** (اختر *API setup with Facebook login*).
-3. في كل حالة استعمال ← **Customize** ← أضف الصلاحيات المذكورة أعلاه.
+3. في كل حالة استعمال ← **Customize** ← أضف الصلاحيات المذكورة أعلاه (لا تتوفر publish_video ولا business_management في حالة الاستعمال، ولا نحتاجهما).
 4. **Facebook Login → Settings → Valid OAuth Redirect URIs:**
    `https://social.madrasadz.com/auth/meta/callback`
 5. **App settings → Basic:** رابط سياسة الخصوصية `https://social.madrasadz.com/privacy`، وانسخ **App ID** و **App Secret**.

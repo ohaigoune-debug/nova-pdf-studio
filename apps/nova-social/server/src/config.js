@@ -34,7 +34,7 @@ export const config = {
     graphBase: process.env.GRAPH_BASE || 'https://graph.facebook.com',
     dialogBase: process.env.META_DIALOG_BASE || 'https://www.facebook.com',
     scopes: (process.env.META_SCOPES ||
-      'pages_show_list,pages_read_engagement,pages_manage_posts,publish_video,business_management,instagram_basic,instagram_content_publish')
+      'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish')
       .split(',').map(s => s.trim()).filter(Boolean),
   },
   apns: {
