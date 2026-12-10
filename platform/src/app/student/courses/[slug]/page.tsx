@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookOpen, TrendingUp, ClipboardList, Clock, FolderOpen, Gamepad2, ListChecks, MessagesSquare, PlayCircle, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Heart, TrendingUp, ClipboardList, Clock, FolderOpen, Gamepad2, ListChecks, MessagesSquare, PlayCircle, type LucideIcon } from 'lucide-react'
 import { ContentTypeIcon } from '@/components/student/content-type-icon'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -20,6 +20,7 @@ import type { SectionItem } from '@/server/lib/course-sections'
 import { COURSE_DOOR_LABELS_AR, groupIntoDoors, type ContentDoorId } from '@/server/lib/course-doors'
 import { practiceCountsFor } from '@/server/services/lesson-practice.service'
 import { courseHome, type CourseContentItem } from '@/server/services/courses.service'
+import { favoriteIdsFor } from '@/server/services/favorites.service'
 import { upcomingForStudent } from '@/server/services/live.service'
 import { isPathHidden } from '@/lib/student-menu'
 import { studentHiddenPaths } from '@/server/services/ios-only.service'
@@ -36,7 +37,7 @@ const DOOR_UI: Record<ContentDoorId, { icon: LucideIcon; tone: string; count: (n
 }
 
 /** قائمة قسم: شارة برقم الحصة إن وُجد، وإلا أيقونة النوع */
-function SectionList({ items, from }: { items: SectionItem<CourseContentItem>[]; from?: string }) {
+function SectionList({ items, from, favs }: { items: SectionItem<CourseContentItem>[]; from?: string; favs?: Set<string> }) {
   return (
     <ul className="divide-y rounded-lg border">
       {items.map((c) => (
@@ -51,7 +52,10 @@ function SectionList({ items, from }: { items: SectionItem<CourseContentItem>[];
               <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><ContentTypeIcon type={c.videoProvider ? 'VIDEO' : c.type} /></span>
             )}
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{c.displayTitle}</span>
+              <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+                <span className="truncate">{c.displayTitle}</span>
+                {favs?.has(c.id) ? <Heart className="size-3.5 shrink-0 fill-rose-500 text-rose-500" aria-label="في المفضلة" /> : null}
+              </span>
               <span className="block text-xs text-muted-foreground">
                 {tEnum('contentTypes', c.type)}
                 {c.publishedAt ? ` · ${formatDate(c.publishedAt)}` : ''}
@@ -127,17 +131,43 @@ export default async function StudentCoursePage({ params, searchParams }: { para
   // كل باب يُفتح وحده (قرار المالك، 10 ديسمبر 2026): البلاطة تدخل إلى صفحة الباب بدل النزول إلى قائمة طويلة تجمع كل الأقسام
   const courseBase = `/student/courses/${encodeURIComponent(course.slug)}`
   const openDoor = doors.find((d) => d.id === doorParam) ?? null
+  // المفضلة (10 ديسمبر 2026): ما وضع عليه التلميذ قلبًا من دروس هذه الدورة وملفاتها
+  const allItems = doors.flatMap((d) => d.groups.flatMap((g) => g.items))
+  const favs = await favoriteIdsFor(db, actor, allItems.map((i) => i.id))
+  const favItems = allItems.filter((i) => favs.has(i.id))
   const tiles: Array<{ href: string; label: string; hint: string; icon: LucideIcon; tone: string }> = [
     ...(['recorded', 'files', 'exams', 'practice'] as const).map((id) => ({ href: `${courseBase}?door=${id}`, label: COURSE_DOOR_LABELS_AR[id], hint: count(id) ? DOOR_UI[id].count(count(id)) : 'لا شيء بعد', icon: DOOR_UI[id].icon, tone: DOOR_UI[id].tone })),
+    { href: `${courseBase}?door=favorites`, label: 'المفضلة', hint: favItems.length ? countAr(favItems.length, ['عنصر واحد', 'عنصران', 'عناصر', 'عنصرًا']) : 'ضع قلبًا على أي درس', icon: Heart, tone: 'bg-rose-500/10 text-rose-500' },
     { href: classroomHref, label: COURSE_DOOR_LABELS_AR.classroom, hint: 'أسئلة ومناقشات مع أستاذك', icon: MessagesSquare, tone: 'bg-[#5925DC]/10 text-[#5925DC] dark:text-[#BDB4FE]' }
   ]
+  if (doorParam === 'favorites') {
+    return (
+      <div className="space-y-5">
+        <Link href={courseBase} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+          <ArrowRight className="size-4 ltr:rotate-180" /> {course.title}
+        </Link>
+        <Card id="favorites">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Heart className="size-5 fill-rose-500 text-rose-500" /> المفضلة
+              <Badge variant="secondary">{favItems.length}</Badge>
+            </CardTitle>
+            <CardDescription>الدروس والملفات التي وضعت عليها قلبًا. اضغط القلب في صفحة الدرس لإضافته أو إزالته.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {favItems.length ? <SectionList items={favItems} from={`course=${encodeURIComponent(course.slug)}&door=favorites`} favs={favs} /> : <p className="text-sm text-muted-foreground">لا شيء في المفضلة بعد. افتح أي درس واضغط «أضف إلى المفضلة».</p>}
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
   if (openDoor) {
     return (
       <div className="space-y-5">
         <Link href={courseBase} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
           <ArrowRight className="size-4 ltr:rotate-180" /> {course.title}
         </Link>
-        <DoorCard d={openDoor} count={count(openDoor.id)} practiceLessons={practiceLessons} playHref={playHref} showPlay={showPlay} courseSlug={course.slug} />
+        <DoorCard d={openDoor} count={count(openDoor.id)} practiceLessons={practiceLessons} playHref={playHref} showPlay={showPlay} courseSlug={course.slug} favs={favs} />
       </div>
     )
   }
@@ -192,7 +222,7 @@ export default async function StudentCoursePage({ params, searchParams }: { para
       />
 
       {/* الأبواب الأربعة الأخرى: المسجلة، الملفات، تمارين QCM، المنتدى — ظاهرة دائمًا ولو فارغة */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map((item) => (
           <Link key={item.href} href={item.href} className="flex min-h-[112px] flex-col justify-between gap-3 rounded-[20px] border bg-card p-4 shadow-soft transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className={`flex size-[52px] items-center justify-center rounded-2xl ${item.tone}`}>
@@ -213,7 +243,7 @@ export default async function StudentCoursePage({ params, searchParams }: { para
 }
 
 /** صفحة باب واحد: قائمته فقط، دون بقية الأقسام */
-function DoorCard({ d, count, practiceLessons, playHref, showPlay, courseSlug }: { d: ReturnType<typeof groupIntoDoors<CourseContentItem>>[number]; count: number; practiceLessons: SectionItem<CourseContentItem>[]; playHref: string; showPlay: boolean; courseSlug: string }) {
+function DoorCard({ d, count, practiceLessons, playHref, showPlay, courseSlug, favs }: { d: ReturnType<typeof groupIntoDoors<CourseContentItem>>[number]; count: number; practiceLessons: SectionItem<CourseContentItem>[]; playHref: string; showPlay: boolean; courseSlug: string; favs: Set<string> }) {
   const ui = DOOR_UI[d.id]
   // يعود التلميذ من الدرس إلى هذا الباب نفسه
   const from = `course=${encodeURIComponent(courseSlug)}&door=${d.id}`
@@ -230,7 +260,7 @@ function DoorCard({ d, count, practiceLessons, playHref, showPlay, courseSlug }:
         {d.id === 'practice' && practiceLessons.length ? (
           <div className="space-y-2">
             <h3 className="text-sm font-semibold text-muted-foreground">تمارين تحت الدروس (بنك مدرسة)</h3>
-            <SectionList items={practiceLessons} from={from} />
+            <SectionList items={practiceLessons} from={from} favs={favs} />
           </div>
         ) : null}
         {count === 0 ? (
@@ -239,7 +269,7 @@ function DoorCard({ d, count, practiceLessons, playHref, showPlay, courseSlug }:
           d.groups.map((g) => (
             <div key={g.id} className="space-y-2">
               {d.groups.length > 1 ? <h3 className="text-sm font-semibold text-muted-foreground">{g.label}</h3> : null}
-              <SectionList items={g.items} from={from} />
+              <SectionList items={g.items} from={from} favs={favs} />
             </div>
           ))
         )}

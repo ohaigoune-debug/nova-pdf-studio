@@ -14,6 +14,7 @@ import { createContent } from '@/server/services/content.service'
 import { listCourseLessons, moveCourseLesson, reorderCourseLessons, saveCourseLesson, setCourseLessonPublished } from '@/server/services/course-lessons.service'
 import { assertCourseEditor, createContentUploader, listEditableCourses, setUploaderCourses } from '@/server/services/course-staff.service'
 import { courseHome, createCourse, enrollStudent } from '@/server/services/courses.service'
+import { favoriteIdsFor, toggleLessonFavorite } from '@/server/services/favorites.service'
 import { uploadFile } from '@/server/services/files.service'
 import { makeAdmin, makeStudent, makeTeacher, setupDb, workspaceIdOfTeacher } from './helpers'
 
@@ -156,5 +157,21 @@ describe('حساب التلميذ', () => {
     await expectCode(() => reorderCourseLessons(h.db, admin, courseA, [...reversed.slice(1), '00000000-0000-4000-8000-000000000000']), 'VALIDATION')
     // رافع محتوى دورة أخرى لا يرتّبها
     await expectCode(() => reorderCourseLessons(h.db, uploader, courseB, []), 'COURSE_NOT_FOUND')
+  })
+
+  it('المفضلة: القلب يضيف ويزيل، ولا يُضاف درس لا يحق للتلميذ مشاهدته', async () => {
+    const stu = await makeStudent(h.db, 'تلميذ المفضلة')
+    await enrollStudent(h.db, admin, { courseId: courseA, studentId: stu.studentId!, source: 'MANUAL' })
+    const lesson = await saveCourseLesson(h.db, admin, courseA, null, { title: 'درس للمفضلة', pdfFileId: null, video: yt(), publish: true })
+    expect(await toggleLessonFavorite(h.db, stu, lesson.id)).toEqual({ favorite: true })
+    expect((await favoriteIdsFor(h.db, stu, [lesson.id])).has(lesson.id)).toBe(true)
+    expect(await toggleLessonFavorite(h.db, stu, lesson.id)).toEqual({ favorite: false })
+    expect((await favoriteIdsFor(h.db, stu, [lesson.id])).size).toBe(0)
+    // درس دورة لم يشترك فيها
+    const other = await saveCourseLesson(h.db, admin, courseB, null, { title: 'درس دورة أخرى', pdfFileId: null, video: yt(), publish: true })
+    await expect(toggleLessonFavorite(h.db, stu, other.id)).rejects.toBeInstanceOf(AppError)
+    expect((await favoriteIdsFor(h.db, stu, [other.id])).size).toBe(0)
+    // غير التلميذ لا يستعمل القلب
+    await expectCode(() => toggleLessonFavorite(h.db, admin, lesson.id), 'FORBIDDEN')
   })
 })

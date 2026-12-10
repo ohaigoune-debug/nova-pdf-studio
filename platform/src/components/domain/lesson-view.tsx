@@ -51,6 +51,7 @@ export function LessonView({
   surface,
   back,
   extras,
+  titleAction,
   footer,
   className
 }: {
@@ -60,6 +61,8 @@ export function LessonView({
   back: { href: string; label: string }
   /** تحت الوسائط: اختبار الدرس (للتلميذ وحده) */
   extras?: ReactNode
+  /** تحت العنوان: قلب المفضلة (للتلميذ وحده) */
+  titleAction?: ReactNode
   /** آخر الصفحة: التعليقات (للتلميذ وحده) */
   footer?: ReactNode
   className?: string
@@ -84,6 +87,7 @@ export function LessonView({
           </div>
         ) : null}
         <h1 className="text-2xl font-extrabold leading-snug sm:text-3xl">{item.title}</h1>
+        {titleAction}
         {s.meta && (item.authorName || item.publishedAt) ? (
           <p className="text-sm text-muted-foreground">
             {item.authorName ? `${item.authorName} · ` : ''}
