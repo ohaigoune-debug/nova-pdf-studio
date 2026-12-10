@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Observation
 
-enum AppTab: Hashable { case posts, calendar, settings }
+enum AppTab: Hashable { case posts, calendar, designs, settings }
 
 enum Appearance: String, CaseIterable, Identifiable {
     case system, light, dark

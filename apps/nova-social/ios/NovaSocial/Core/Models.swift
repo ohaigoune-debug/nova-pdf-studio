@@ -139,3 +139,42 @@ struct PostInput: Encodable {
     var publishNow: Bool
     var format: PostFormat = .feed
 }
+
+// MARK: - صندوق التصاميم
+
+enum DesignStatus: String, Codable, CaseIterable, Hashable {
+    case pending, approved, rejected, used
+
+    var title: String {
+        switch self {
+        case .pending: return "بانتظار المراجعة"
+        case .approved: return "معتمد"
+        case .rejected: return "مرفوض"
+        case .used: return "مُجدول"
+        }
+    }
+}
+
+struct Design: Codable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let source: String
+    let status: DesignStatus
+    let note: String?
+    let createdAt: Date
+    let media: MediaItem?
+
+    var sourceTitle: String {
+        switch source {
+        case "chatgpt": return "ChatGPT"
+        case "drive": return "Drive"
+        case "claude": return "Claude"
+        default: return "التطبيق"
+        }
+    }
+}
+
+struct DesignUpdate: Encodable {
+    var status: String?
+    var note: String?
+}

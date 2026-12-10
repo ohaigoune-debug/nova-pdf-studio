@@ -113,8 +113,14 @@ export async function cleanupOldMedia() {
   const done = db.prepare(`SELECT DISTINCT m.* FROM media m JOIN posts p ON p.media_id = m.id
     WHERE p.status IN ('published','failed','partial') AND p.finished_at < ? AND m.file != ''
     AND NOT EXISTS (SELECT 1 FROM posts q WHERE q.media_id = m.id AND q.status IN ('scheduled','publishing'))`).all(cutoff);
-  const orphans = db.prepare(`SELECT m.* FROM media m LEFT JOIN posts p ON p.media_id = m.id
-    WHERE p.id IS NULL AND m.created_at < ?`).all(now() - 3 * 86400_000);
+  // وسائط بلا منشور: تُحذف بعد 3 أيام، إلا إن كانت تصميمًا في الصندوق ينتظر المراجعة أو معتمدًا (يُحتفظ به 60 يومًا)
+  const orphans = db.prepare(`SELECT m.* FROM media m
+    WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.media_id = m.id)
+    AND m.created_at < ?
+    AND NOT EXISTS (SELECT 1 FROM designs d WHERE d.media_id = m.id AND (d.status IN ('pending','approved') OR d.updated_at > ?))`)
+    .all(now() - 3 * 86400_000, now() - 3 * 86400_000);
+  const staleDesigns = db.prepare(`SELECT id FROM designs WHERE status IN ('pending','approved') AND created_at < ?`).all(now() - 60 * 86400_000);
+  for (const d of staleDesigns) db.prepare(`UPDATE designs SET status='rejected', note=COALESCE(note,'') || ' (انتهت مدة الاحتفاظ)', updated_at=? WHERE id=?`).run(now() - 4 * 86400_000, d.id);
   for (const m of done) {
     // نُبقي الصورة المصغّرة لعرضها في السجل
     await unlink(path.join(mediaDir(), m.file)).catch(() => {});
@@ -122,6 +128,7 @@ export async function cleanupOldMedia() {
   }
   for (const m of orphans) {
     await removeMediaFiles(m);
+    db.prepare('DELETE FROM designs WHERE media_id=?').run(m.id);
     db.prepare('DELETE FROM media WHERE id=?').run(m.id);
   }
 }

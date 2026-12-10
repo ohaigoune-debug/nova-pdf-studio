@@ -55,7 +55,7 @@ export const config = {
   mcpPassword: process.env.MCP_PASSWORD || '',
   // عناوين العودة المسموح بها لتسجيل دخول الموصل (Claude فقط)
   mcpRedirectPrefixes: (process.env.MCP_REDIRECT_PREFIXES ||
-    'https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback')
+    'https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback,https://chatgpt.com')
     .split(',').map(s => s.trim()).filter(Boolean),
 };
 

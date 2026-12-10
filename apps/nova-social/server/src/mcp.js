@@ -10,6 +10,7 @@ import * as meta from './meta.js';
 import { serializePost, validatePostInput, createPost, updatePost, deletePost, getPostRow, FORMATS } from './posts.js';
 import { startDriveJob, getDriveJob } from './fetchmedia.js';
 import { tick } from './scheduler.js';
+import { designFromBase64, designFromDrive, importDriveFolder, listDesigns, getDesign, reviewDesign, serializeDesign, designPreview, DESIGN_STATUSES } from './designs.js';
 
 const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -148,9 +149,10 @@ const TOOLS = [
         posts: {
           type: 'array', minItems: 1, maxItems: 60,
           items: {
-            type: 'object', required: ['media_id', 'account_ids'], additionalProperties: false,
+            type: 'object', required: ['account_ids'], additionalProperties: false,
             properties: {
-              media_id: { type: 'string' },
+              media_id: { type: 'string', description: 'معرّف الوسيط، أو استعمل design_id' },
+              design_id: { type: 'string', description: 'بديل عن media_id: تصميم معتمد من الصندوق' },
               account_ids: { type: 'array', items: { type: 'string' }, minItems: 1 },
               format: { type: 'string', enum: FORMATS, default: 'feed' },
               caption: { type: 'string', description: 'النص (حتى 2200 حرف و30 وسمًا)' },
@@ -197,6 +199,50 @@ const TOOLS = [
     inputSchema: { type: 'object', required: ['post_id'], additionalProperties: false, properties: { post_id: { type: 'string' } } },
     annotations: { readOnlyHint: false, destructiveHint: true, title: 'إلغاء منشور' },
   },
+  {
+    name: 'submit_design',
+    description: 'للرسّام (ChatGPT): يرفع تصميمًا جديدًا (صورة أو فيديو قصير) إلى صندوق التصاميم في Nova Social لينتظر مراجعة Claude والمالك. أرسل الصورة كاملة بصيغة base64 (PNG أو JPEG أو WEBP، حتى 20MB) في image_base64، أو رابط Drive مشارك في drive_url. سمِّ الملف بالاسم المطلوب في التعليمات (مثل S1_fri_story). لا تُنشر الصورة إلا بعد اعتمادها.',
+    inputSchema: {
+      type: 'object', required: ['name'], additionalProperties: false,
+      properties: {
+        name: { type: 'string', description: 'اسم التصميم، مثل S1_fri_story أو P3_sun_post' },
+        image_base64: { type: 'string', description: 'محتوى الصورة base64 (يُقبل أيضًا data:image/png;base64,...)' },
+        drive_url: { type: 'string', description: 'بديل: رابط ملف Google Drive مشارك' },
+        note: { type: 'string', description: 'ملاحظة قصيرة: الفكرة، المقاس، أين يُستعمل' },
+      },
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, title: 'رفع تصميم إلى الصندوق' },
+  },
+  {
+    name: 'list_designs',
+    description: 'قائمة التصاميم في الصندوق مع حالتها: pending (تنتظر المراجعة)، approved (معتمدة)، rejected (مرفوضة)، used (جُدولت).',
+    inputSchema: {
+      type: 'object', additionalProperties: false,
+      properties: { status: { type: 'string', enum: [...DESIGN_STATUSES, 'all'], default: 'pending' }, limit: { type: 'integer', minimum: 1, maximum: 300 } },
+    },
+    annotations: { readOnlyHint: true, title: 'صندوق التصاميم' },
+  },
+  {
+    name: 'view_design',
+    description: 'يعرض صورة تصميم من الصندوق لمراجعتها بصريًا (للفيديو تُعرض الصورة المصغّرة).',
+    inputSchema: { type: 'object', required: ['design_id'], additionalProperties: false, properties: { design_id: { type: 'string' } } },
+    annotations: { readOnlyHint: true, title: 'معاينة تصميم' },
+  },
+  {
+    name: 'review_design',
+    description: 'لـ Claude: يعتمد تصميمًا (approved) أو يرفضه (rejected) مع ملاحظة نقدية يقرؤها الرسّام والمالك.',
+    inputSchema: {
+      type: 'object', required: ['design_id', 'status'], additionalProperties: false,
+      properties: { design_id: { type: 'string' }, status: { type: 'string', enum: ['approved', 'rejected', 'pending'] }, note: { type: 'string' }, name: { type: 'string' } },
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, title: 'مراجعة تصميم' },
+  },
+  {
+    name: 'import_drive_folder',
+    description: 'لـ Claude: يستورد كل الصور والفيديوهات الجديدة من مجلد Google Drive مشارك («أي شخص لديه الرابط») إلى صندوق التصاميم. الملفات المستوردة سابقًا تُتجاوز.',
+    inputSchema: { type: 'object', required: ['folder_url'], additionalProperties: false, properties: { folder_url: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 50, default: 30 } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, title: 'استيراد مجلد Drive' },
+  },
 ];
 
 async function waitJob(job, ms) {
@@ -242,11 +288,20 @@ const HANDLERS = {
     let soon = false;
     for (const [i, it] of posts.entries()) {
       try {
+        let mediaId = it.media_id;
+        let design = null;
+        if (it.design_id) {
+          design = getDesign(it.design_id);
+          if (!design) throw new Error('التصميم غير موجود');
+          if (!['approved', 'used'].includes(design.status)) throw new Error('التصميم لم يُعتمد بعد — راجعه أولًا');
+          mediaId = design.media_id;
+        }
         const v = validatePostInput({
-          mediaId: it.media_id, accountIds: it.account_ids, caption: it.caption ?? '',
+          mediaId, accountIds: it.account_ids, caption: it.caption ?? '',
           format: it.format ?? 'feed', publishAt: it.publish_at, publishNow: !!it.publish_now,
         });
         const row = createPost(v, 'claude');
+        if (design) reviewDesign(design, { status: 'used' });
         if (row.publish_at < now() + 60_000) soon = true;
         results.push({ index: i, ok: true, post_id: row.id, publish_at: algiers(row.publish_at), format: row.format });
       } catch (e) {
@@ -289,6 +344,46 @@ const HANDLERS = {
     await deletePost(p);
     return { ok: true, cancelled: post_id };
   },
+  async submit_design({ name, image_base64, drive_url, note }) {
+    if (!image_base64 && !drive_url) throw new Error('أرسل image_base64 أو drive_url');
+    const d = image_base64
+      ? await designFromBase64({ data: image_base64, name, note, source: 'chatgpt' })
+      : await designFromDrive({ url: drive_url, name, note, source: 'chatgpt' });
+    const s = serializeDesign(d);
+    return { ok: true, design_id: s.id, name: s.name, status: s.status, kind: s.media?.kind, width: s.media?.width, height: s.media?.height };
+  },
+  async list_designs({ status = 'pending', limit } = {}) {
+    const rows = listDesigns({ status, limit }).map(serializeDesign);
+    return {
+      count: rows.length,
+      designs: rows.map(d => ({ design_id: d.id, name: d.name, status: d.status, source: d.source, note: d.note || undefined,
+        kind: d.media?.kind, width: d.media?.width, height: d.media?.height, created_at: algiers(Date.parse(d.createdAt)) })),
+    };
+  },
+  async view_design({ design_id }) {
+    const d = getDesign(design_id);
+    if (!d) throw new Error('التصميم غير موجود');
+    const p = await designPreview(d);
+    const s = serializeDesign(d);
+    return { __content: [
+      { type: 'text', text: JSON.stringify({ design_id: s.id, name: s.name, status: s.status, note: s.note, kind: s.media?.kind, width: s.media?.width, height: s.media?.height }) },
+      { type: 'image', data: p.data, mimeType: p.mimeType },
+    ] };
+  },
+  async review_design({ design_id, status, note, name }) {
+    const d = getDesign(design_id);
+    if (!d) throw new Error('التصميم غير موجود');
+    const s = serializeDesign(reviewDesign(d, { status, note, name }));
+    return { ok: true, design_id: s.id, name: s.name, status: s.status, note: s.note };
+  },
+  async import_drive_folder({ folder_url, limit }) {
+    const r = await importDriveFolder(folder_url, { limit });
+    return {
+      found: r.found,
+      imported: r.imported.map(d => ({ design_id: d.id, name: d.name })),
+      skipped: r.skipped, failed: r.failed,
+    };
+  },
 };
 
 const INSTRUCTIONS = `Nova Social هو نظام النشر الخاص بالدكتور حيقون أسامة (أستاذ اللغة العربية، الجزائر) على صفحاته في فيسبوك وحسابه في إنستغرام.
@@ -298,7 +393,11 @@ const INSTRUCTIONS = `Nova Social هو نظام النشر الخاص بالدك
 - الستوري: format="story"، فيديو حتى 60 ثانية، بلا وصف ظاهر. الريل: فيديو مع format="feed".
 - لا تنشر على حساب enabled_in_app=false إلا بطلب صريح.`;
 
-async function handleRpc(msg) {
+// الرسّام (ChatGPT) يرى أدوات التصاميم فقط؛ الجدولة والنشر لـ Claude وحده
+const DESIGNER_TOOLS = new Set(['submit_design', 'list_designs', 'view_design', 'list_accounts', 'get_status']);
+const DESIGNER_INSTRUCTIONS = `أنت الرسّام في فريق Nova Social للدكتور حيقون أسامة. ارسم التصاميم المطلوبة ثم ارفع كل واحدة بأداة submit_design (base64 كاملًا، بالاسم المطلوب). لا تكتب أي نص عربي داخل الصور. Claude هو من يراجع ويعتمد ويجدول، فلا تحاول النشر.`;
+
+async function handleRpc(msg, role = 'captain') {
   const { id, method, params } = msg || {};
   const isNotification = id === undefined || id === null;
   const reply = (result) => ({ jsonrpc: '2.0', id, result });
@@ -310,17 +409,19 @@ async function handleRpc(msg) {
       const v = PROTOCOL_VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSIONS[1];
       return reply({
         protocolVersion: v, capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'nova-social', title: 'Nova Social', version: '1.1.0' }, instructions: INSTRUCTIONS,
+        serverInfo: { name: 'nova-social', title: 'Nova Social', version: '1.2.0' },
+        instructions: role === 'designer' ? DESIGNER_INSTRUCTIONS : INSTRUCTIONS,
       });
     }
     case 'ping': return reply({});
-    case 'tools/list': return reply({ tools: TOOLS });
+    case 'tools/list': return reply({ tools: role === 'designer' ? TOOLS.filter(t => DESIGNER_TOOLS.has(t.name)) : TOOLS });
     case 'tools/call': {
       const name = params?.name;
       const fn = HANDLERS[name];
-      if (!fn) return error(-32602, `Unknown tool: ${name}`);
+      if (!fn || (role === 'designer' && !DESIGNER_TOOLS.has(name))) return error(-32602, `Unknown tool: ${name}`);
       try {
         const out = await fn(params?.arguments || {});
+        if (out && out.__content) return reply({ content: out.__content });
         return reply({ content: [{ type: 'text', text: JSON.stringify(out, null, 1) }], structuredContent: out });
       } catch (e) {
         return reply({ content: [{ type: 'text', text: `خطأ: ${e.message}` }], isError: true });
@@ -330,13 +431,18 @@ async function handleRpc(msg) {
   }
 }
 
-function bearerOk(req) {
+// يرجع دور العميل: captain (Claude) أو designer (ChatGPT)، أو null إن كان الرمز غير صالح
+function bearerRole(req) {
   const h = req.get('authorization') || '';
   const t = h.startsWith('Bearer ') ? h.slice(7) : '';
-  if (!t) return false;
-  const row = db.prepare(`SELECT expires_at FROM mcp_tokens WHERE token_hash=? AND kind='access'`).get(sha(t));
-  return !!row && row.expires_at > now();
+  if (!t) return null;
+  const row = db.prepare(`SELECT t.expires_at, c.redirect_uris FROM mcp_tokens t LEFT JOIN mcp_clients c ON c.client_id = t.client_id
+    WHERE t.token_hash=? AND t.kind='access'`).get(sha(t));
+  if (!row || row.expires_at <= now()) return null;
+  const uris = JSON.parse(row.redirect_uris || '[]');
+  return uris.some(u => /^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(u)) ? 'designer' : 'captain';
 }
+const bearerOk = (req) => !!bearerRole(req);
 
 export function mountMcp(app) {
   const r = express.Router();
@@ -448,14 +554,15 @@ export function mountMcp(app) {
     res.status(401).json({ error: 'unauthorized' });
   };
 
-  r.post('/mcp', express.json({ limit: '2mb' }), async (req, res) => {
-    if (!bearerOk(req)) return unauthorized(res);
+  r.post('/mcp', express.json({ limit: '32mb' }), async (req, res) => {
+    const role = bearerRole(req);
+    if (!role) return unauthorized(res);
     const body = req.body;
     if (Array.isArray(body)) {
-      const out = (await Promise.all(body.map(handleRpc))).filter(Boolean);
+      const out = (await Promise.all(body.map(m => handleRpc(m, role)))).filter(Boolean);
       return out.length ? res.json(out) : res.status(202).end();
     }
-    const out = await handleRpc(body);
+    const out = await handleRpc(body, role);
     if (!out) return res.status(202).end();
     res.json(out);
   });

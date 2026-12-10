@@ -9,6 +9,7 @@ import * as meta from './meta.js';
 import { ingest, getMedia, mediaDir } from './media.js';
 import { serializePost, validatePostInput, createPost, updatePost, deletePost, getPostRow } from './posts.js';
 import { mountMcp } from './mcp.js';
+import { listDesigns, getDesign, reviewDesign, serializeDesign, deleteDesign, importDriveFolder } from './designs.js';
 import { startScheduler, tick } from './scheduler.js';
 import { notify, apnsEnabled } from './apns.js';
 
@@ -281,6 +282,33 @@ api.delete('/posts/:id', async (req, res) => {
   if (p.status === 'publishing') return err(res, 409, 'المنشور قيد النشر الآن، انتظر لحظة');
   await deletePost(p);
   res.json({ ok: true });
+});
+
+// ———————— صندوق التصاميم ————————
+api.get('/designs', (req, res) => {
+  res.json(listDesigns({ status: String(req.query.status || 'all') }).map(serializeDesign));
+});
+
+api.patch('/designs/:id', (req, res) => {
+  const d = getDesign(req.params.id);
+  if (!d) return err(res, 404, 'التصميم غير موجود');
+  try {
+    res.json(serializeDesign(reviewDesign(d, { status: req.body?.status, note: req.body?.note, name: req.body?.name })));
+  } catch (e) { err(res, 400, e.message); }
+});
+
+api.delete('/designs/:id', async (req, res) => {
+  const d = getDesign(req.params.id);
+  if (!d) return err(res, 404, 'التصميم غير موجود');
+  await deleteDesign(d);
+  res.json({ ok: true });
+});
+
+api.post('/designs/import-drive', async (req, res) => {
+  try {
+    const r = await importDriveFolder(String(req.body?.folderUrl || ''));
+    res.json({ found: r.found, imported: r.imported.map(serializeDesign), skipped: r.skipped, failed: r.failed });
+  } catch (e) { err(res, 400, e.message); }
 });
 
 // ———————— الأجهزة والإشعارات ————————

@@ -107,6 +107,14 @@ final class APIClient {
     func deletePost(_ id: String) async throws { _ = try await send("DELETE", "api/posts/\(id)", as: OkResponse.self) }
     func retryPost(_ id: String) async throws -> Post { try await send("POST", "api/posts/\(id)/retry") }
 
+    func designs(status: String = "all") async throws -> [Design] {
+        try await get("api/designs", query: [URLQueryItem(name: "status", value: status)])
+    }
+    func updateDesign(_ id: String, _ update: DesignUpdate) async throws -> Design {
+        try await send("PATCH", "api/designs/\(id)", body: update)
+    }
+    func deleteDesign(_ id: String) async throws { _ = try await send("DELETE", "api/designs/\(id)", as: OkResponse.self) }
+
     func registerDevice(token: String, env: String) async throws {
         _ = try await send("POST", "api/devices", body: ["token": token, "env": env], as: OkResponse.self)
     }

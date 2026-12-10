@@ -86,6 +86,16 @@ function startMock() {
       return res.end(buf);
     }
     if (p === 'EVIL') return send(200, { secret: true });
+    if (p === 'embeddedfolderview') {
+      const id = url.searchParams.get('id');
+      if (id !== 'FOLDER_ID_1234567890ab') { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'content-type': 'text/html' });
+      return res.end(`<html><div class="flip-entries">
+        <div class="flip-entry" id="entry-PHOTO_FILE_ID_1234567890"><a href="https://drive.google.com/file/d/PHOTO_FILE_ID_1234567890/view"><div class="flip-entry-title">S1_fri_story.png</div></a></div>
+        <div class="flip-entry" id="entry-REEL_FILE_ID_12345678901"><a href="https://drive.google.com/file/d/REEL_FILE_ID_12345678901/view"><div class="flip-entry-title">P5_tue_post.mp4</div></a></div>
+        <div class="flip-entry" id="entry-NOTES_FILE_ID_1234567890"><a href="https://docs.google.com/document/d/NOTES_FILE_ID_1234567890/edit"><div class="flip-entry-title">طلبات التصميم</div></a></div>
+      </div></html>`);
+    }
     if (p === 'IG1/media') {
       const u = params.video_url || params.image_url;
       const ct = await fetchable(u);
@@ -145,7 +155,7 @@ before(async () => {
     env: { ...process.env, PORT: String(SERVER_PORT), DATA_DIR: dataDir, PUBLIC_URL: BASE, ADMIN_TOKEN: ADMIN,
       ENCRYPTION_KEY: 'a'.repeat(64), META_APP_ID: '123', META_APP_SECRET: 'sec', META_CONFIG_ID: '1459805982451805',
       GRAPH_BASE: `http://127.0.0.1:${MOCK_PORT}`, SCHEDULER_INTERVAL_MS: '300', RETRY_BASE_MS: '500', IG_POLL_MS: '300',
-      MCP_PASSWORD: MCP_PASS, MEDIA_FETCH_HOSTS: '127.0.0.1', DRIVE_DOWNLOAD_BASE: `http://127.0.0.1:${MOCK_PORT}` },
+      MCP_PASSWORD: MCP_PASS, MEDIA_FETCH_HOSTS: '127.0.0.1', DRIVE_DOWNLOAD_BASE: `http://127.0.0.1:${MOCK_PORT}`, DRIVE_FOLDER_BASE: `http://127.0.0.1:${MOCK_PORT}` },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   server.stderr.on('data', d => process.stderr.write(d));
@@ -420,4 +430,70 @@ test('MCP: من Drive إلى منشورات مجدولة (ريل + ستوري) �
   const st = await call('get_status');
   assert.match(st.data.server_time_algiers, /\+01:00$/);
   assert.ok(st.data.posts_by_status.scheduled >= 1);
+});
+
+
+// ———————— صندوق التصاميم ————————
+async function oauthToken(redirect) {
+  const { createHash } = await import('node:crypto');
+  const reg = await (await fetch(BASE + '/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: [redirect] }) })).json();
+  const verifier = b64url(Buffer.from('w'.repeat(48)));
+  const challenge = b64url(createHash('sha256').update(verifier).digest());
+  const q = { response_type: 'code', client_id: reg.client_id, redirect_uri: redirect, code_challenge: challenge, code_challenge_method: 'S256' };
+  const ok = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...q, password: MCP_PASS }) });
+  const code = new URL(ok.headers.get('location')).searchParams.get('code');
+  return (await (await fetch(`${BASE}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: verifier }) })).json()).access_token;
+}
+
+test('التصاميم: ChatGPT رسّام فقط يرفع صورة، وClaude يراها ويعتمدها ثم يجدولها', async () => {
+  const gpt = await oauthToken('https://chatgpt.com/connector_platform_oauth_redirect');
+  const gList = await rpc('tools/list', {}, gpt);
+  const gNames = gList.body.result.tools.map(t => t.name);
+  assert.ok(gNames.includes('submit_design'));
+  assert.ok(!gNames.includes('schedule_posts') && !gNames.includes('review_design'));
+  const blocked = await rpc('tools/call', { name: 'schedule_posts', arguments: { posts: [] } }, gpt);
+  assert.equal(blocked.body.error.code, -32602);
+
+  const png = readFileSync(path.join(here, 'fixtures', 'photo.png')).toString('base64');
+  const sub = await rpc('tools/call', { name: 'submit_design', arguments: { name: 'S2_sat_story', image_base64: `data:image/png;base64,${png}`, note: 'صح أم خطأ' } }, gpt);
+  const sd = sub.body.result.structuredContent;
+  assert.equal(sd.ok, true, JSON.stringify(sub.body));
+  const bad = await rpc('tools/call', { name: 'submit_design', arguments: { name: 'x', image_base64: Buffer.from('hello world, not an image'.repeat(20)).toString('base64') } }, gpt);
+  assert.equal(bad.body.result.isError, true);
+
+  const list = await call('list_designs', { status: 'pending' });
+  assert.ok(list.data.designs.some(d => d.design_id === sd.design_id && d.name === 'S2_sat_story'));
+  const view = await rpc('tools/call', { name: 'view_design', arguments: { design_id: sd.design_id } });
+  const img = view.body.result.content.find(c => c.type === 'image');
+  assert.equal(img.mimeType, 'image/jpeg');
+  assert.ok(Buffer.from(img.data, 'base64').length > 500);
+
+  const notYet = await call('schedule_posts', { posts: [{ design_id: sd.design_id, account_ids: ['ig:IG1'], format: 'story', publish_at: new Date(Date.now() + 86400_000).toISOString() }] });
+  assert.equal(notYet.data.failed, 1);
+  assert.match(notYet.data.results[0].error, /لم يُعتمد/);
+  const rej = await call('review_design', { design_id: sd.design_id, status: 'rejected', note: 'الملامح لا تشبه الأستاذ' });
+  assert.equal(rej.data.status, 'rejected');
+  await call('review_design', { design_id: sd.design_id, status: 'approved' });
+  const sch = await call('schedule_posts', { posts: [{ design_id: sd.design_id, account_ids: ['ig:IG1'], format: 'story', publish_at: new Date(Date.now() + 86400_000).toISOString() }] });
+  assert.equal(sch.data.scheduled, 1, JSON.stringify(sch.data));
+  const used = (await api('GET', '/api/designs?status=used')).body;
+  assert.ok(used.some(d => d.id === sd.design_id));
+});
+
+test('التصاميم: استيراد مجلد Drive عام مرة واحدة دون تكرار', async () => {
+  const r1 = await call('import_drive_folder', { folder_url: 'https://drive.google.com/drive/folders/FOLDER_ID_1234567890ab?usp=sharing' });
+  assert.equal(r1.isError, false, r1.text);
+  assert.equal(r1.data.found, 3);
+  assert.deepEqual(r1.data.imported.map(d => d.name).sort(), ['P5_tue_post', 'S1_fri_story']);
+  assert.ok(r1.data.skipped.some(s => s.name === 'طلبات التصميم'));
+  const r2 = await call('import_drive_folder', { folder_url: 'FOLDER_ID_1234567890ab' });
+  assert.equal(r2.data.imported.length, 0);
+  // التطبيق يرى الصندوق ويغيّر الحالة
+  const app = (await api('GET', '/api/designs?status=pending')).body;
+  const d = app.find(x => x.name === 'S1_fri_story');
+  assert.ok(d.media.thumbnailUrl);
+  const patched = await api('PATCH', `/api/designs/${d.id}`, { status: 'approved' });
+  assert.equal(patched.body.status, 'approved');
+  const del = await api('DELETE', `/api/designs/${app.find(x => x.name === 'P5_tue_post').id}`);
+  assert.equal(del.status, 200);
 });

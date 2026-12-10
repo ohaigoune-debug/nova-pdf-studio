@@ -10,6 +10,7 @@ struct RootView: View {
                 switch state.selectedTab {
                 case .posts: NavigationStack { PostsView() }
                 case .calendar: NavigationStack { CalendarView() }
+                case .designs: NavigationStack { DesignsView() }
                 case .settings: NavigationStack { SettingsView() }
                 }
             }
@@ -45,7 +46,7 @@ struct RootView: View {
     }
 }
 
-/// الشريط السفلي: المنشورات · التقويم · (+) · الإعدادات
+/// الشريط السفلي: المنشورات · التقويم · (+) · التصاميم · الإعدادات
 struct TabBar: View {
     @Binding var selected: AppTab
     var onCompose: () -> Void
@@ -65,6 +66,7 @@ struct TabBar: View {
             .accessibilityLabel("منشور جديد")
             .frame(maxWidth: .infinity)
             .offset(y: -14)
+            item(.designs, "التصاميم", "paintpalette")
             item(.settings, "الإعدادات", "gearshape")
         }
         .padding(.horizontal, 8)

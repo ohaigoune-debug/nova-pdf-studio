@@ -77,6 +77,18 @@ if (!postCols.includes('format')) db.exec(`ALTER TABLE posts ADD COLUMN format T
 if (!postCols.includes('source')) db.exec(`ALTER TABLE posts ADD COLUMN source TEXT NOT NULL DEFAULT 'app'`); // app | claude
 
 db.exec(`
+CREATE TABLE IF NOT EXISTS designs (
+  id TEXT PRIMARY KEY,
+  media_id TEXT NOT NULL REFERENCES media(id),
+  name TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'chatgpt',  -- chatgpt | claude | drive | app
+  status TEXT NOT NULL DEFAULT 'pending',  -- pending | approved | rejected | used
+  note TEXT,
+  drive_id TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_designs_status ON designs(status, created_at);
 CREATE TABLE IF NOT EXISTS mcp_clients (
   client_id TEXT PRIMARY KEY, name TEXT, redirect_uris TEXT NOT NULL, created_at INTEGER NOT NULL
 );

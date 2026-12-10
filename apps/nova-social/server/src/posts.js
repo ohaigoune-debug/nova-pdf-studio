@@ -104,6 +104,7 @@ export function updatePost(p, v) {
 export async function deletePost(p) {
   db.prepare('DELETE FROM posts WHERE id=?').run(p.id);
   const m = p.media_id ? db.prepare('SELECT * FROM media WHERE id=?').get(p.media_id) : null;
-  const stillUsed = m && db.prepare('SELECT 1 FROM posts WHERE media_id=?').get(m.id);
+  const stillUsed = m && (db.prepare('SELECT 1 FROM posts WHERE media_id=?').get(m.id)
+    || db.prepare('SELECT 1 FROM designs WHERE media_id=?').get(m.id));
   if (m && !stillUsed) { await removeMediaFiles(m); db.prepare('DELETE FROM media WHERE id=?').run(m.id); }
 }
