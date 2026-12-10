@@ -6,7 +6,7 @@ import { requireRole } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
 import { failValidation, runAction, type ActionResult } from '@/server/lib/action-result'
 import { checkRateLimit } from '@/server/lib/rate-limit'
-import { LESSON_PLACEMENTS, createBunnyUploadTicket, moveCourseLesson, saveCourseLesson, setCourseLessonPublished, type BunnyUploadTicket, type LessonVideoInput } from '@/server/services/course-lessons.service'
+import { LESSON_PLACEMENTS, createBunnyUploadTicket, moveCourseLesson, reorderCourseLessons, saveCourseLesson, setCourseLessonPublished, type BunnyUploadTicket, type LessonVideoInput } from '@/server/services/course-lessons.service'
 
 /** المشرف ورافع المحتوى فقط؛ الإسناد إلى الدورة يُتحقَّق منه داخل كل خدمة (assertCourseEditor) */
 const editor = () => requireRole('SUPER_ADMIN', 'CONTENT_UPLOADER')
@@ -63,6 +63,18 @@ export async function saveCourseLessonAction(_prev: ActionResult<{ id: string; p
 }
 
 const ids = z.object({ courseId: z.string().uuid(), lessonId: z.string().uuid() })
+
+/** ترتيب الدروس بالسحب: القائمة كاملة بترتيبها الجديد */
+export async function reorderCourseLessonsAction(courseId: string, orderedIds: string[]): Promise<ActionResult> {
+  const parsed = z.object({ courseId: z.string().uuid(), orderedIds: z.array(z.string().uuid()).min(1).max(1000) }).safeParse({ courseId, orderedIds })
+  if (!parsed.success) return failValidation(parsed.error)
+  const r = await runAction(async () => {
+    await reorderCourseLessons(await getDb(), await editor(), parsed.data.courseId, parsed.data.orderedIds)
+    return undefined
+  })
+  if (r.ok) revalidateCourse(parsed.data.courseId)
+  return r
+}
 
 export async function moveCourseLessonAction(courseId: string, lessonId: string, direction: 'up' | 'down'): Promise<ActionResult> {
   const parsed = ids.extend({ direction: z.enum(['up', 'down']) }).safeParse({ courseId, lessonId, direction })

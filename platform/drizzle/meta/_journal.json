@@ -456,6 +456,13 @@
       "when": 1796400000000,
       "tag": "0064_content_course_section",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796500000000,
+      "tag": "0065_lesson_favorites",
+      "breakpoints": true
     }
   ]
 }

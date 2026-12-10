@@ -328,6 +328,23 @@ export async function moveCourseLesson(db: Db, actor: Actor, courseId: string, l
   await writeAudit(db, { actorUserId: actor.userId, workspaceId: course.workspaceId, action: 'course.lesson_move', entityType: 'content', entityId: lessonId, oldValue: { position: a.position }, newValue: { courseId: course.id, position: b.position } })
 }
 
+/**
+ * ترتيب كامل بالسحب (10 ديسمبر 2026): القائمة المرسلة يجب أن تكون دروس الدورة نفسها بلا زيادة ولا نقص،
+ * فتُكتب المواضع 1..n دفعة واحدة. أي اختلاف (درس حُذف أو أضيف في الأثناء) يُرفض فيُعاد تحميل القائمة.
+ */
+export async function reorderCourseLessons(db: Db, actor: Actor, courseId: string, orderedIds: string[]): Promise<void> {
+  const course = await assertCourseEditor(db, actor, courseId)
+  const current = await ensurePositions(db, course)
+  const known = new Set(current.map((r) => r.id))
+  if (orderedIds.length !== current.length || new Set(orderedIds).size !== orderedIds.length || orderedIds.some((id) => !known.has(id))) throw new AppError('VALIDATION', { field: 'order' })
+  const before = current.map((r) => r.id)
+  if (before.every((id, i) => id === orderedIds[i])) return
+  await db.transaction(async (tx) => {
+    for (const [i, id] of orderedIds.entries()) await tx.update(content).set({ position: i + 1 }).where(eq(content.id, id))
+  })
+  await writeAudit(db, { actorUserId: actor.userId, workspaceId: course.workspaceId, action: 'course.lesson_reorder', entityType: 'course', entityId: course.id, oldValue: { order: before }, newValue: { order: orderedIds } })
+}
+
 export interface BunnyUploadTicket {
   endpoint: string
   libraryId: string
