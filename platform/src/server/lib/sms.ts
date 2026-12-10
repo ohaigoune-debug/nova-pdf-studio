@@ -463,3 +463,61 @@ export function setSmsSenderForTests(s: SmsSender | null) {
   cached = null
   cachedSig = null
 }
+
+/* ------------- رصيد NetBeOpen: يُجلب من البوابة إن وُجد مسار الرصيد ------------- */
+
+/**
+ * مسار الرصيد غير مذكور في «aide-mémoire» الذي بين أيدينا، فنجرّب المسارات المعتادة بالترتيب (GET وBearer)،
+ * أو المسار المضبوط في NETBEOPEN_BALANCE_PATH. أول ردّ 200 فيه رقم تحت مفتاح يشبه الرصيد يُعتمد.
+ */
+export const NETBEOPEN_BALANCE_PATHS = ['/api/v1/balance', '/api/v1/account/balance', '/api/v1/account', '/api/v1/me', '/api/v1/credits'] as const
+
+/** أول رقم تحت مفتاح يشبه الرصيد (balance/credit/solde/remaining/units) حتى عمق 3 */
+export function pickBalance(json: unknown, depth = 0): number | null {
+  if (depth > 3 || !json || typeof json !== 'object') return null
+  const entries = Object.entries(json as Record<string, unknown>)
+  for (const [k, v] of entries) {
+    if (!/balance|credit|solde|remaining|units|quota/i.test(k)) continue
+    const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v) ? Number(v) : null
+    if (n !== null && Number.isFinite(n)) return n
+  }
+  for (const [, v] of entries) {
+    const n = pickBalance(v, depth + 1)
+    if (n !== null) return n
+  }
+  return null
+}
+
+export type SmsBalance = { ok: true; value: number; path: string } | { ok: false; reason: string }
+
+export async function netbeopenBalance(apiKey: string, opts: { baseUrl?: string | null; fetchImpl?: typeof fetch; paths?: readonly string[] } = {}): Promise<SmsBalance> {
+  const base = (opts.baseUrl || process.env.NETBEOPEN_BASE_URL || NETBEOPEN.baseUrl).replace(/\/+$/, '')
+  const fetchImpl = opts.fetchImpl ?? fetch
+  const env = process.env.NETBEOPEN_BALANCE_PATH?.trim()
+  const paths = opts.paths ?? (env ? [env] : NETBEOPEN_BALANCE_PATHS)
+  let last = 'لم يُعثر على مسار الرصيد'
+  for (const path of paths) {
+    try {
+      const res = await fetchImpl(`${base}${path}`, { headers: { accept: 'application/json', authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(5000) })
+      if (res.status === 401 || res.status === 403) return { ok: false, reason: 'التوكن مرفوض عند طلب الرصيد' }
+      if (!res.ok) continue
+      const value = pickBalance(await res.json().catch(() => null))
+      if (value !== null) return { ok: true, value, path }
+    } catch {
+      last = 'تعذّر الاتصال بـ NetBeOpen'
+    }
+  }
+  return { ok: false, reason: last }
+}
+
+let balanceCache: { at: number; value: SmsBalance } | null = null
+/** رصيد حساب NetBeOpen بتوكن Bulk (أو توكن الرسائل العادي إن لم يُضبط)، مع ذاكرة دقيقة واحدة */
+export async function smsAccountBalance(db: Db, opts: { fresh?: boolean; fetchImpl?: typeof fetch } = {}): Promise<SmsBalance> {
+  if (!opts.fresh && balanceCache && Date.now() - balanceCache.at < 60_000) return balanceCache.value
+  const bulk = await readBulkStored(db)
+  const otp = await readStored(db)
+  const key = (bulk ? unseal(bulk.key, SEAL_PURPOSE) : null) ?? (otp ? unseal(otp.key, SEAL_PURPOSE) : null) ?? process.env.NETBEOPEN_API_KEY ?? null
+  const value: SmsBalance = key ? await netbeopenBalance(key, { fetchImpl: opts.fetchImpl }) : { ok: false, reason: 'لا توكن رسائل مضبوط' }
+  balanceCache = { at: Date.now(), value }
+  return value
+}
