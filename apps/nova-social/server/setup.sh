@@ -20,6 +20,7 @@ setv PUBLIC_URL "${PUBLIC_URL:-}"
 setv META_APP_ID "${META_APP_ID:-}"
 setv META_APP_SECRET "${META_APP_SECRET:-}"
 setv CLOUDFLARE_TUNNEL_TOKEN "${CLOUDFLARE_TUNNEL_TOKEN:-}"
+setv META_CONFIG_ID "${META_CONFIG_ID:-}"
 
 # إعادة استعمال مفتاح إشعارات آبل الموجود في منصة مدرسة (نفس الفريق VN2768K4UH) — قراءة فقط
 MENV=${MADRASA_ENV:-/opt/madrasa/platform/.env}
