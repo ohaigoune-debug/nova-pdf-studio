@@ -1,0 +1,26 @@
+# Nova Social — الخادم + نفق Cloudflare (لا يلمس منافذ 80/443 ولا منصة مدرسة)
+services:
+  nova-social:
+    build: .
+    image: nova-social:latest
+    container_name: nova-social
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8787:8787"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: nova-social-tunnel
+    restart: unless-stopped
+    profiles: [tunnel]
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - nova-social

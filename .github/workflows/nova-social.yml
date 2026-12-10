@@ -1,0 +1,163 @@
+# Nova Social — اختبار الخادم + بناء تطبيق الآيفون + رفعه إلى TestFlight
+#
+# الأسرار المطلوبة (Settings → Secrets and variables → Actions) — نفس قيم NOVA Docs:
+#   APPLE_TEAM_ID       VN2768K4UH
+#   ASC_KEY_ID          معرّف مفتاح App Store Connect API (دور Admin)
+#   ASC_ISSUER_ID       Issuer ID
+#   ASC_KEY_P8          محتوى ملف AuthKey_XXXX.p8 كاملًا  (أو ASC_KEY_P8_BASE64)
+#
+# متى يُرفع إلى TestFlight؟ تشغيل يدوي (Run workflow)، أو إيداع رسالته تحتوي [testflight].
+# كل إيداع آخر: اختبار الخادم + تجميع التطبيق للمحاكي فقط (للتأكد أن الشيفرة سليمة).
+name: Nova Social
+
+on:
+  push:
+    branches: [nova-social]
+    paths: ['apps/nova-social/**', '.github/workflows/nova-social.yml']
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: 'رفع نسخة إلى TestFlight'
+        type: boolean
+        default: true
+
+concurrency:
+  group: nova-social-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  server:
+    name: الخادم — الاختبارات
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/nova-social/server } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  ios-check:
+    name: الآيفون — تجميع للمحاكي
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults: { run: { working-directory: apps/nova-social/ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
+      - run: brew install xcodegen >/dev/null && DEVELOPMENT_TEAM="" xcodegen generate
+      - name: Build (simulator, no signing)
+        run: |
+          set -o pipefail
+          xcodebuild -project NovaSocial.xcodeproj -scheme NovaSocial -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -40 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -60 build.log; exit 1; }
+          grep -E "warning:" build.log | sort -u | head -15 || true
+          echo "::notice::تجميع التطبيق ناجح"
+
+  testflight:
+    name: الآيفون — TestFlight
+    needs: [server, ios-check]
+    if: (github.event_name == 'workflow_dispatch' && inputs.testflight) || contains(github.event.head_commit.message, '[testflight]')
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: apple-release
+    defaults: { run: { working-directory: apps/nova-social/ios } }
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
+      - name: Apple key
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8_RAW: ${{ secrets.ASC_KEY_P8 }}
+          P8_B64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          missing=""
+          [ -z "$TEAM" ] && missing="$missing APPLE_TEAM_ID"
+          [ -z "$KEY" ] && missing="$missing ASC_KEY_ID"
+          [ -z "$ISSUER" ] && missing="$missing ASC_ISSUER_ID"
+          [ -z "$P8_RAW" ] && [ -z "$P8_B64" ] && missing="$missing ASC_KEY_P8"
+          if [ -n "$missing" ]; then echo "::error::أسرار ناقصة:$missing"; exit 1; fi
+          mkdir -p ~/.appstoreconnect/private_keys
+          P="$HOME/.appstoreconnect/private_keys/AuthKey_${KEY}.p8"
+          if [ -n "$P8_RAW" ]; then printf '%s\n' "$P8_RAW" | tr -d '\r' > "$P"; else echo "$P8_B64" | base64 --decode > "$P"; fi
+          chmod 600 "$P"
+          grep -q "BEGIN PRIVATE KEY" "$P" || { echo "::error::ASC_KEY_P8 ليس مفتاح .p8 صالحًا"; exit 1; }
+          echo "ASC_KEY_PATH=$P" >> "$GITHUB_ENV"
+      - name: Register bundle ID + push capability
+        id: asc
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet pyjwt cryptography
+          python3 scripts/asc_bundle.py
+      - name: Stop if the App Store Connect app record is missing
+        if: steps.asc.outputs.app_exists != 'true'
+        run: |
+          echo "::error::أنشئ التطبيق في App Store Connect أولًا (Apps → + → New App → Bundle ID: com.haigoune.novasocial)، ثم أعد التشغيل."
+          exit 1
+      - name: Generate project
+        env: { DEVELOPMENT_TEAM: '${{ secrets.APPLE_TEAM_ID }}' }
+        run: brew install xcodegen >/dev/null && xcodegen generate
+      - name: Archive
+        env: { TEAM_ID: '${{ secrets.APPLE_TEAM_ID }}' }
+        run: |
+          set -o pipefail
+          COMMON=(-project NovaSocial.xcodeproj -scheme NovaSocial -configuration Release -destination 'generic/platform=iOS'
+                  -archivePath build/NovaSocial.xcarchive DEVELOPMENT_TEAM=$TEAM_ID CURRENT_PROJECT_VERSION=$BUILD_NUMBER)
+          # 1) أرشفة بتوقيع محلي مؤقت (يحفظ صلاحية الإشعارات داخل التطبيق)، ثم يُعاد التوقيع للتوزيع عند التصدير
+          if xcodebuild "${COMMON[@]}" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" AD_HOC_CODE_SIGNING_ALLOWED=YES \
+               CODE_SIGNING_REQUIRED=NO PROVISIONING_PROFILE_SPECIFIER="" archive > archive.log 2>&1; then
+            echo "::notice::Archive (ad-hoc) OK"
+          else
+            grep -E "error:" archive.log | sort -u | head -10
+            echo "::warning::الأرشفة بالتوقيع المؤقت فشلت — المحاولة دون توقيع (الطريقة المجرّبة في NOVA Docs)"
+            rm -rf build/NovaSocial.xcarchive
+            xcodebuild "${COMMON[@]}" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              archive > archive.log 2>&1 \
+              || { grep -E "error:" archive.log | sort -u | head -30 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -60 archive.log; exit 1; }
+          fi
+          tail -5 archive.log
+      - name: Export with cloud signing → upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          cat > ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -exportArchive -archivePath build/NovaSocial.xcarchive -exportOptionsPlist ExportOptions.plist \
+            -exportPath build/export "${AUTH[@]}" > export.log 2>&1 \
+            || { grep -E "error:|Error Domain|ITMS-" export.log | sort -u | head -30 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -60 export.log; exit 1; }
+          IPA=$(ls build/export/*.ipa | head -1)
+          # التحقق من صلاحية الإشعارات داخل النسخة الموقّعة
+          rm -rf /tmp/ipa && mkdir /tmp/ipa && unzip -q "$IPA" -d /tmp/ipa
+          if codesign -d --entitlements :- /tmp/ipa/Payload/*.app 2>/dev/null | grep -q "aps-environment"; then
+            echo "::notice::الإشعارات مضمّنة في النسخة ✓"
+          else
+            echo "::warning::النسخة لا تحمل صلاحية الإشعارات — التطبيق يعمل لكن الإشعارات لن تصل. أخبر Claude."
+          fi
+          xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --output-format json \
+            | tee upload.log
+          echo "::notice::رُفعت النسخة 1.0.0 ($BUILD_NUMBER) — تظهر في TestFlight بعد 10–30 دقيقة من المعالجة"
+      - name: Cleanup key
+        if: always()
+        run: rm -f ~/.appstoreconnect/private_keys/AuthKey_*.p8
