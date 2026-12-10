@@ -3,9 +3,9 @@
  * الجمهور: كل التلاميذ بهاتف مؤكَّد | مشتركو دورة نشطون | تلاميذ شعبة. يُستبعد من ألغى الاشتراك (opt-out) ومن حسابه غير ACTIVE.
  * الإرسال محمي: سوبر أدمن + تأكيد العدد + سقف + سجلّ تدقيق + مرة واحدة كل دقيقة.
  */
-import { and, desc, eq, gte, isNull, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, isNotNull, sql } from 'drizzle-orm'
 import type { Db } from '@/server/db/connect'
-import { appSettings, auditLogs, courseEnrollments, profiles, students, users } from '@/server/db/schema'
+import { appSettings, auditLogs, courseEnrollments, courses, profiles, students, users } from '@/server/db/schema'
 import { AppError } from '@/server/lib/errors'
 import { checkRateLimit } from '@/server/lib/rate-limit'
 import { describeSmsFailure, getBulkSender, SmsError } from '@/server/lib/sms'
@@ -177,4 +177,20 @@ export async function promoHistory(db: Db, now = new Date()): Promise<{ rows: Pr
     monthSegments: month.reduce((n, r) => n + num(r.value?.segments), 0),
     monthRecipients: month.reduce((n, r) => n + num(r.value?.recipients), 0)
   }
+}
+
+/** دورات قائمة الجمهور: المحذوفة لا تظهر، ومع كل دورة حالتها وعدد مشتركيها النشطين */
+export async function listPromoCourses(db: Db): Promise<{ id: string; title: string; status: string; active: number }[]> {
+  return db
+    .select({
+      id: courses.id,
+      title: courses.title,
+      status: courses.status,
+      active: sql<number>`count(${courseEnrollments.id}) filter (where ${courseEnrollments.status} = 'ACTIVE' and (${courseEnrollments.expiresAt} is null or ${courseEnrollments.expiresAt} > now()))`.mapWith(Number)
+    })
+    .from(courses)
+    .leftJoin(courseEnrollments, eq(courseEnrollments.courseId, courses.id))
+    .where(isNull(courses.deletedAt))
+    .groupBy(courses.id)
+    .orderBy(asc(courses.title))
 }
