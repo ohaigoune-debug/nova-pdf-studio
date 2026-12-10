@@ -71,3 +71,29 @@ describe('promo audience: individual numbers', () => {
     }
   })
 })
+
+describe('promo course list', () => {
+  it('hides deleted courses and counts active subscribers', async () => {
+    const { setupDb, makeAdmin, makeTeacher, makeStudent, workspaceIdOfTeacher } = await import('./helpers')
+    const { createCourse, enrollStudent } = await import('@/server/services/courses.service')
+    const { listPromoCourses } = await import('@/server/services/promo-sms.service')
+    const { courses } = await import('@/server/db/schema')
+    const { eq } = await import('drizzle-orm')
+    const h = await setupDb()
+    try {
+      const admin = await makeAdmin(h.db)
+      const teacher = await makeTeacher(h.db, admin, 'أستاذ')
+      const workspaceId = await workspaceIdOfTeacher(h.db, teacher)
+      const kept = await createCourse(h.db, admin, { title: 'دورة باقية', workspaceId, season: '2026/2027', status: 'PUBLISHED' })
+      const gone = await createCourse(h.db, admin, { title: 'دورة محذوفة', workspaceId, season: '2026/2027', status: 'PUBLISHED' })
+      const stu = await makeStudent(h.db, 'تلميذ')
+      await enrollStudent(h.db, admin, { courseId: kept.id, studentId: stu.studentId!, source: 'MANUAL' })
+      await h.db.update(courses).set({ deletedAt: new Date() }).where(eq(courses.id, gone.id))
+      const list = await listPromoCourses(h.db)
+      expect(list.map((c) => c.title)).toEqual(['دورة باقية'])
+      expect(list[0]!.active).toBe(1)
+    } finally {
+      await h.close()
+    }
+  })
+})
