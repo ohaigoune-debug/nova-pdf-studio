@@ -36,12 +36,12 @@ const DOOR_UI: Record<ContentDoorId, { icon: LucideIcon; tone: string; count: (n
 }
 
 /** قائمة قسم: شارة برقم الحصة إن وُجد، وإلا أيقونة النوع */
-function SectionList({ items }: { items: SectionItem<CourseContentItem>[] }) {
+function SectionList({ items, from }: { items: SectionItem<CourseContentItem>[]; from?: string }) {
   return (
     <ul className="divide-y rounded-lg border">
       {items.map((c) => (
         <li key={c.id}>
-          <Link href={c.href} className="flex items-center gap-3 p-3 text-sm transition-colors hover:bg-muted/60">
+          <Link href={from ? `${c.href}?${from}` : c.href} className="flex items-center gap-3 p-3 text-sm transition-colors hover:bg-muted/60">
             {c.session !== null ? (
               <span className="flex size-9 shrink-0 flex-col items-center justify-center rounded-full bg-primary text-primary-foreground" aria-label={`الحصة ${c.session}`}>
                 <span className="text-[9px] leading-none opacity-80">حصة</span>
@@ -65,10 +65,11 @@ function SectionList({ items }: { items: SectionItem<CourseContentItem>[] }) {
   )
 }
 
-export default async function StudentCoursePage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function StudentCoursePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ door?: string }> }) {
   const actor = await requirePageActor('STUDENT')
   // الرابط العربي يصل مرمَّزاً (%D8%AF…) — يُفكّ كما في صفحات الدروس والمتجر، وإلا لا تُوجد الدورة فتظهر صفحة فارغة
   const { slug: rawSlug } = await params
+  const doorParam = (await searchParams)?.door
   let slug = rawSlug
   try {
     slug = decodeURIComponent(rawSlug)
@@ -123,10 +124,23 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
   const practiceLessons = recordedItems.filter((i) => practiceCounts.get(i.id))
   const practiceLinks = practiceLessons.reduce((n, i) => n + (practiceCounts.get(i.id) ?? 0), 0)
   const count = (id: ContentDoorId) => (doors.find((d) => d.id === id)?.count ?? 0) + (id === 'practice' ? practiceLinks : 0)
+  // كل باب يُفتح وحده (قرار المالك، 10 ديسمبر 2026): البلاطة تدخل إلى صفحة الباب بدل النزول إلى قائمة طويلة تجمع كل الأقسام
+  const courseBase = `/student/courses/${encodeURIComponent(course.slug)}`
+  const openDoor = doors.find((d) => d.id === doorParam) ?? null
   const tiles: Array<{ href: string; label: string; hint: string; icon: LucideIcon; tone: string }> = [
-    ...(['recorded', 'files', 'exams', 'practice'] as const).map((id) => ({ href: `#${id}`, label: COURSE_DOOR_LABELS_AR[id], hint: count(id) ? DOOR_UI[id].count(count(id)) : 'لا شيء بعد', icon: DOOR_UI[id].icon, tone: DOOR_UI[id].tone })),
+    ...(['recorded', 'files', 'exams', 'practice'] as const).map((id) => ({ href: `${courseBase}?door=${id}`, label: COURSE_DOOR_LABELS_AR[id], hint: count(id) ? DOOR_UI[id].count(count(id)) : 'لا شيء بعد', icon: DOOR_UI[id].icon, tone: DOOR_UI[id].tone })),
     { href: classroomHref, label: COURSE_DOOR_LABELS_AR.classroom, hint: 'أسئلة ومناقشات مع أستاذك', icon: MessagesSquare, tone: 'bg-[#5925DC]/10 text-[#5925DC] dark:text-[#BDB4FE]' }
   ]
+  if (openDoor) {
+    return (
+      <div className="space-y-5">
+        <Link href={courseBase} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+          <ArrowRight className="size-4 ltr:rotate-180" /> {course.title}
+        </Link>
+        <DoorCard d={openDoor} count={count(openDoor.id)} practiceLessons={practiceLessons} playHref={playHref} showPlay={showPlay} courseSlug={course.slug} />
+      </div>
+    )
+  }
   const later = upcoming.filter((u) => u.id !== liveNext?.id).slice(0, 3)
   return (
     <div className="space-y-5">
@@ -194,57 +208,58 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
 
       {course.description ? <p className="text-sm leading-relaxed text-muted-foreground">{course.description}</p> : null}
 
-      {/* grid-cols-1: عمود minmax(0,1fr) على الهاتف، فلا يمدّ عنوان درس طويل الصفحة أفقيًا */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {doors.map((d) => {
-          const ui = DOOR_UI[d.id]
-          return (
-            <Card key={d.id} id={d.id} className={d.id === 'recorded' ? 'lg:col-span-2' : undefined}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ui.icon className="size-5 text-primary" /> {d.label}
-                  <Badge variant="secondary">{count(d.id)}</Badge>
-                </CardTitle>
-                {d.id === 'recorded' ? <CardDescription>بترتيب الحصص: الحصة 1 ثم 2 ثم 3… تُشاهَد داخل المنصة فقط وتختفي بعد انتهاء الدورة.</CardDescription> : null}
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {d.id === 'practice' && practiceLessons.length ? (
-                  <div className="space-y-2">
-                    <h3 className="text-sm font-semibold text-muted-foreground">تمارين تحت الدروس (بنك مدرسة)</h3>
-                    <SectionList items={practiceLessons} />
-                  </div>
-                ) : null}
-                {count(d.id) === 0 ? (
-                  <p className="text-sm text-muted-foreground">{ui.empty}</p>
-                ) : d.count === 0 ? null : (
-                  d.groups.map((g) => (
-                    <div key={g.id} className="space-y-2">
-                      {d.groups.length > 1 ? <h3 className="text-sm font-semibold text-muted-foreground">{g.label}</h3> : null}
-                      <SectionList items={g.items} />
-                    </div>
-                  ))
-                )}
-                {d.id === 'practice' ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button asChild variant="outline" size="sm">
-                      <Link href="/student/progress">
-                        <TrendingUp className="size-4" /> نتائجي وتقدمي
-                      </Link>
-                    </Button>
-                    {showPlay ? (
-                      <Button asChild variant="outline" size="sm">
-                        <Link href={playHref}>
-                          <Gamepad2 className="size-4" /> التدريب PLAY
-                        </Link>
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </CardContent>
-            </Card>
-          )
-        })}
-      </div>
     </div>
+  )
+}
+
+/** صفحة باب واحد: قائمته فقط، دون بقية الأقسام */
+function DoorCard({ d, count, practiceLessons, playHref, showPlay, courseSlug }: { d: ReturnType<typeof groupIntoDoors<CourseContentItem>>[number]; count: number; practiceLessons: SectionItem<CourseContentItem>[]; playHref: string; showPlay: boolean; courseSlug: string }) {
+  const ui = DOOR_UI[d.id]
+  // يعود التلميذ من الدرس إلى هذا الباب نفسه
+  const from = `course=${encodeURIComponent(courseSlug)}&door=${d.id}`
+  return (
+    <Card id={d.id}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ui.icon className="size-5 text-primary" /> {d.label}
+          <Badge variant="secondary">{count}</Badge>
+        </CardTitle>
+        {d.id === 'recorded' ? <CardDescription>بترتيب الحصص: الحصة 1 ثم 2 ثم 3… تُشاهَد داخل المنصة فقط وتختفي بعد انتهاء الدورة.</CardDescription> : null}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {d.id === 'practice' && practiceLessons.length ? (
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-muted-foreground">تمارين تحت الدروس (بنك مدرسة)</h3>
+            <SectionList items={practiceLessons} from={from} />
+          </div>
+        ) : null}
+        {count === 0 ? (
+          <p className="text-sm text-muted-foreground">{ui.empty}</p>
+        ) : d.count === 0 ? null : (
+          d.groups.map((g) => (
+            <div key={g.id} className="space-y-2">
+              {d.groups.length > 1 ? <h3 className="text-sm font-semibold text-muted-foreground">{g.label}</h3> : null}
+              <SectionList items={g.items} from={from} />
+            </div>
+          ))
+        )}
+        {d.id === 'practice' ? (
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/student/progress">
+                <TrendingUp className="size-4" /> نتائجي وتقدمي
+              </Link>
+            </Button>
+            {showPlay ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href={playHref}>
+                  <Gamepad2 className="size-4" /> التدريب PLAY
+                </Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }

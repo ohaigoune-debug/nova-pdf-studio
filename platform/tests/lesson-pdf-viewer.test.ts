@@ -1,6 +1,5 @@
 /**
- * عارض PDF في دروس الدورات: يرسم الصفحات داخل الصفحة ولا يعتمد على iframe، لأن كروم أندرويد
- * وSafari على الهاتف لا يعرضان PDF داخل إطار (فراغ أو تنزيل للملف).
+ * ملف PDF في دروس الدورات: بطاقة «فتح الملف في نافذة كاملة» و«تنزيل» (إن سُمح)، بلا iframe ولا رسم داخلي.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,8 +15,10 @@ describe('lesson pdf viewer', () => {
   it('renders no iframe, object or embed for the pdf', () => {
     const html = render(false)
     expect(html).not.toMatch(/<iframe|<object|<embed/)
-    // حالة التحميل الأولى لعارض الصفحات
-    expect(html).toContain('جارٍ تحميل المعاينة')
+    // بطاقة بزرّ «فتح الملف في نافذة كاملة» بدل رسم الصفحات داخل المنصة (كانت تبقى بيضاء على الهاتف)
+    expect(html).toContain('فتح الملف في نافذة كاملة')
+    expect(html).toContain('target="_blank"')
+    expect(html).not.toContain('جارٍ تحميل المعاينة')
   })
 
   it('keeps the viewer watermark overlay and the protection notice', () => {
@@ -49,5 +50,13 @@ describe('lesson pdf viewer', () => {
     const f = src.indexOf('data-lesson-part="file"')
     expect(v).toBeGreaterThan(-1)
     expect(f).toBeGreaterThan(v)
+  })
+
+  it('each course door opens on its own page instead of scrolling to a long list', () => {
+    const src = readFileSync(join(process.cwd(), 'src', 'app', 'student', 'courses', '[slug]', 'page.tsx'), 'utf8')
+    expect(src).toContain('?door=${id}')
+    expect(src).not.toContain('href: `#${id}`')
+    const lesson = readFileSync(join(process.cwd(), 'src', 'app', 'student', 'lessons', '[slug]', 'page.tsx'), 'utf8')
+    expect(lesson).toContain('COURSE_DOOR_IDS.find')
   })
 })

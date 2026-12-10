@@ -1,70 +1,57 @@
 'use client'
 
-import { Download, Maximize2 } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { Download, FileText, Maximize2 } from 'lucide-react'
+import { useMemo } from 'react'
 import { Alert } from '@/components/ui/misc'
 import { Button } from '@/components/ui/button'
 import { t } from '@/i18n'
 import { deviceViewerKey } from './device-key'
-import { PdfPages } from './pdf-pages'
 
 const viewerKey = deviceViewerKey
 
-/** دروس الدورات قد تكون ملخصات طويلة: الصفحات تُرسم عند الاقتراب منها فقط، فالسقف العالي لا يكلّف شيئًا */
-const LESSON_MAX_PAGES = 400
-
 /**
- * عارض PDF داخل التطبيق: الملف المُقدَّم مختوم في الخادم باسم/بريد المشاهد (لا نسخة نظيفة تصل المتصفح)،
- * ولا رابط تنزيل إلا إن سمح الأستاذ. يرسل نبضة مشاهدة عند الفتح ثم كل 30 ثانية.
- *
- * الصفحات تُرسم داخل الصفحة (PdfPages) لا في إطار: كروم أندرويد (وهو محرّك تطبيق أندرويد) وSafari على
- * الهاتف لا يعرضان PDF داخل iframe، فكان التلميذ يرى فراغًا أو يُنزَّل الملف إلى هاتفه.
+ * ملف PDF في الدرس: بطاقة بزرّين بدل رسم الصفحات داخل المنصة (قرار المالك، 10 ديسمبر 2026) —
+ * كان الرسم الداخلي يبقى أبيض على بعض الهواتف. «فتح الملف» يعرضه في نافذة كاملة بعارض الهاتف نفسه،
+ * و«تنزيل» يظهر إن سمح الأستاذ. الملف في الحالتين مختوم في الخادم باسم المشاهد وأرقام تهميشه.
+ * تُسجَّل نبضة مشاهدة عند الفتح أو التنزيل.
  */
 export function SecurePdfViewer({ src, contentId, allowDownload, watermark, track = true }: { src: string; contentId: string; allowDownload: boolean; watermark: string[]; track?: boolean }) {
   const key = useMemo(() => viewerKey(), [])
-  useEffect(() => {
+  const ping = () => {
     if (!track) return
-    let last = Date.now()
-    const send = () => {
-      const now = Date.now()
-      const delta = Math.min(60, Math.round((now - last) / 1000))
-      last = now
-      void fetch('/api/v1/media/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contentId, viewerKey: key, position: 0, delta }) }).catch(() => {})
-    }
-    send()
-    const iv = setInterval(() => {
-      if (!document.hidden) send()
-    }, 30_000)
-    return () => clearInterval(iv)
-  }, [contentId, key, track])
+    void fetch('/api/v1/media/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contentId, viewerKey: key, position: 0, delta: 0 }) }).catch(() => {})
+  }
   const viewSrc = `${src}#toolbar=${allowDownload ? 1 : 0}&navpanes=0&view=FitH`
   return (
-    <div className="space-y-2">
-      <div className="relative overflow-hidden rounded-xl border bg-muted" onContextMenu={(e) => e.preventDefault()}>
-        <PdfPages src={src} openHref={viewSrc} maxPages={LESSON_MAX_PAGES} />
-        <div className="pointer-events-none absolute end-3 top-3 rounded bg-black/40 px-2 py-1 font-mono text-[11px] text-white/85" dir="ltr">
-          {watermark.join(' · ')}
-        </div>
+    <div className="space-y-3 rounded-xl border bg-card p-4" data-pdf-card>
+      <div className="flex items-center gap-3">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <FileText className="size-6" />
+        </span>
+        <span className="min-w-0">
+          <span className="block font-semibold">{t('media.pdfCardTitle')}</span>
+          <span className="block truncate font-mono text-[11px] text-muted-foreground" dir="ltr">
+            {watermark.join(' · ')}
+          </span>
+        </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" size="sm">
-          <a href={viewSrc} target="_blank" rel="noreferrer">
+        <Button asChild size="sm">
+          <a href={viewSrc} target="_blank" rel="noreferrer" onClick={ping}>
             <Maximize2 className="size-4" /> {t('media.openPdf')}
           </a>
         </Button>
         {allowDownload ? (
-          <Button asChild variant="ghost" size="sm">
-            <a href={src} download>
+          <Button asChild variant="outline" size="sm">
+            <a href={src} download onClick={ping}>
               <Download className="size-4" /> {t('media.downloadPdf')}
             </a>
           </Button>
         ) : null}
       </div>
-      {!allowDownload ? (
-        <Alert tone="info" className="text-xs">
-          {t('media.watermarkHint')}
-        </Alert>
-      ) : null}
+      <Alert tone="info" className="text-xs">
+        {t('media.watermarkHint')}
+      </Alert>
     </div>
   )
 }

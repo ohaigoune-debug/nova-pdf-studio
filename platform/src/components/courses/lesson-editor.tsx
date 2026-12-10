@@ -24,7 +24,17 @@ export interface EditorLesson {
   published: boolean
   allowDownload: boolean
   legacyUploadVideo: boolean
+  courseSection: Placement
 }
+
+type Placement = 'lessons' | 'files' | 'homework' | 'tests'
+/** أين يظهر في صفحة الدورة (قرار المالك، 10 ديسمبر 2026): الرفع موجَّه، فلا يقع ملف في غير بابه */
+const PLACEMENTS: ReadonlyArray<readonly [Placement, string]> = [
+  ['lessons', 'الحصص المسجلة'],
+  ['files', 'الملفات'],
+  ['homework', 'الفروض'],
+  ['tests', 'الاختبارات']
+]
 
 type VideoKind = 'NONE' | 'BUNNY' | 'YOUTUBE'
 
@@ -58,6 +68,8 @@ export function LessonEditor({ courseId, basePath, lesson, bunnyConfigured, isAd
   const [bunnyId, setBunnyId] = useState(lesson?.bunnyVideoId ?? '')
   const [vidPct, setVidPct] = useState<number | null>(null)
   const [title, setTitle] = useState(lesson?.title ?? '')
+  // الجديد بلا اختيار مسبق: يختار الأستاذ المكان قبل الحفظ
+  const [placement, setPlacement] = useState<Placement | null>(lesson?.courseSection ?? null)
   const busy = (pdfPct !== null && pdfPct < 100) || (vidPct !== null && vidPct < 100)
 
   useEffect(() => {
@@ -107,6 +119,19 @@ export function LessonEditor({ courseId, basePath, lesson, bunnyConfigured, isAd
       <input type="hidden" name="pdfFileId" value={pdf?.id ?? ''} />
       <input type="hidden" name="videoKind" value={lesson?.legacyUploadVideo ? 'NONE' : kind} />
       <input type="hidden" name="bunnyVideoId" value={bunnyId} />
+      <input type="hidden" name="courseSection" value={placement ?? ''} />
+
+      <section className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-4" data-placement>
+        <h2 className="font-bold">أين تضعه في صفحة الدورة؟</h2>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {PLACEMENTS.map(([k, label]) => (
+            <Button key={k} type="button" size="sm" variant={placement === k ? 'default' : 'outline'} onClick={() => setPlacement(k)} aria-pressed={placement === k}>
+              {label}
+            </Button>
+          ))}
+        </div>
+        {placement ? null : <p className="text-xs text-muted-foreground">اختر المكان أولًا، ثم ارفع الملف أو الفيديو.</p>}
+      </section>
 
       <Field label="عنوان الدرس" htmlFor="l-title" error={fieldError(state, 'title')}>
         <Input id="l-title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required dir="auto" placeholder="مثال: الدرس 3 — الصورة الشعرية" />
@@ -184,8 +209,8 @@ export function LessonEditor({ courseId, basePath, lesson, bunnyConfigured, isAd
 
       <FormError state={state} />
       <div className="flex flex-wrap gap-2">
-        <SubmitButton name="intent" value="publish" disabled={busy}>احفظ وانشر</SubmitButton>
-        <SubmitButton name="intent" value="draft" variant="outline" disabled={busy}>احفظ مسودة</SubmitButton>
+        <SubmitButton name="intent" value="publish" disabled={busy || !placement}>احفظ وانشر</SubmitButton>
+        <SubmitButton name="intent" value="draft" variant="outline" disabled={busy || !placement}>احفظ مسودة</SubmitButton>
       </div>
     </form>
   )

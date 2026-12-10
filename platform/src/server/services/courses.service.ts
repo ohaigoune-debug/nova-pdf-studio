@@ -4,7 +4,7 @@
  * يعمل تلقائياً على الدورة؛ هنا فقط الإدارة، التفعيل، الانتهاء، والشروط.
  */
 import { COURSE_PLAN_LABEL_AR, isCoursePlan, type CoursePlan } from '@/lib/course-plans'
-import { buildCourseSections, type CourseSection } from '@/server/lib/course-sections'
+import { COURSE_SECTION_IDS, buildCourseSections, type CourseSection, type CourseSectionId } from '@/server/lib/course-sections'
 import { and, asc, desc, eq, gt, inArray, isNull, isNotNull, lt, ne, or, sql } from 'drizzle-orm'
 import type { Db } from '@/server/db/connect'
 import {
@@ -859,8 +859,8 @@ export interface CourseContentItem {
   /** ترتيب يدوي من محرّر الدروس (فارغ = الترتيب القديم) */
   position: number | null
   href: string
-  /** ملف رفعه الأستاذ المساعد: باب ثابت بحسب نوعه */
-  forceSection?: 'files' | 'tests' | null
+  /** باب ثابت: ما اختاره الأستاذ عند الرفع، أو نوع ملف الأستاذ المساعد */
+  forceSection?: CourseSectionId | null
 }
 
 export type CourseHome =
@@ -908,7 +908,7 @@ export async function courseHome(db: Db, actor: Actor, slug: string): Promise<Co
       .orderBy(asc(liveSessions.startsAt))
       .limit(10),
     db
-      .select({ id: content.id, slug: content.slug, title: content.title, type: content.type, summary: content.summary, publishedAt: content.publishedAt, videoProvider: content.videoProvider, position: content.position, authorRole: users.role, assistantKind: assistantContent.kind })
+      .select({ id: content.id, slug: content.slug, title: content.title, type: content.type, summary: content.summary, publishedAt: content.publishedAt, videoProvider: content.videoProvider, position: content.position, courseSection: content.courseSection, authorRole: users.role, assistantKind: assistantContent.kind })
       .from(contentTargets)
       .innerJoin(content, eq(content.id, contentTargets.contentId))
       .leftJoin(users, eq(users.id, content.authorUserId))
@@ -917,10 +917,11 @@ export async function courseHome(db: Db, actor: Actor, slug: string): Promise<Co
       .orderBy(desc(content.publishedAt))
   ])
   // ملفات الأستاذ المساعد: الاختبار والمقترح في «الفروض والاختبارات»، والملخّص والتمارين في «الملفات» (27 نوفمبر 2026)
-  const toItem = ({ authorRole, assistantKind, ...c }: (typeof items)[number]): CourseContentItem => ({
+  // ومكان اختاره الأستاذ عند الرفع (10 ديسمبر 2026) يغلب كل استنتاج
+  const toItem = ({ authorRole, assistantKind, courseSection, ...c }: (typeof items)[number]): CourseContentItem => ({
     ...c,
     href: `/student/lessons/${c.slug}`,
-    forceSection: authorRole !== 'ASSISTANT' ? null : assistantKind === 'EXAM' || assistantKind === 'PROPOSAL' ? 'tests' : 'files'
+    forceSection: COURSE_SECTION_IDS.find((id) => id === courseSection) ?? (authorRole !== 'ASSISTANT' ? null : assistantKind === 'EXAM' || assistantKind === 'PROPOSAL' ? 'tests' : 'files')
   })
   return {
     needsTerms: false,

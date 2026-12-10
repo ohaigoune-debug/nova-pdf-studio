@@ -87,11 +87,14 @@ export const content = pgTable(
     allowDownload: boolean('allow_download').notNull().default(false),
     /** ترتيب الدرس داخل دورته (يدوي من محرّر الدروس)؛ فارغ = الترتيب القديم من العنوان وتاريخ النشر */
     position: integer('position'),
+    /** مكان العنصر في صفحة الدورة كما اختاره الأستاذ عند الرفع: lessons (الحصص المسجلة) أو files أو homework أو tests؛ فارغ = يُستنتج من النوع والعنوان */
+    courseSection: text('course_section'),
     ...timestamps,
     ...softDelete
   },
   (t) => [
     check('content_type_check', inList(t.type, CONTENT_TYPES)),
+    check('content_course_section_check', sql`${t.courseSection} IS NULL OR ${t.courseSection} IN ('lessons', 'files', 'homework', 'tests')`),
     check('content_visibility_check', inList(t.visibility, VISIBILITIES)),
     check('content_video_provider_check', sql`${t.videoProvider} IS NULL OR ${t.videoProvider} IN ('YOUTUBE', 'UPLOAD', 'BUNNY')`),
     index('content_workspace_idx').on(t.workspaceId),

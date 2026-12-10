@@ -10,6 +10,7 @@
  */
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { Db } from '@/server/db/connect'
+import { classifyContent } from '@/server/lib/course-sections'
 import { content, contentTargets, files, groupStudents, students } from '@/server/db/schema'
 import { BUNNY_TUS_ENDPOINT, bunnyVideoExists, createVideo, getBunnyCredentials, isBunnyVideoId, tusUploadSignature } from '@/server/lib/bunny'
 import type { Actor } from '@/server/lib/actor'
@@ -93,6 +94,19 @@ export interface CourseLessonDetail extends CourseLessonItem {
   externalUrl: string | null
   /** فيديو قديم مرفوع ملفًّا (UPLOAD): يبقى كما هو، ولا يُضاف إليه PDF من هنا */
   legacyUploadVideo: boolean
+  /** مكانه في صفحة الدورة: المختار عند الرفع، أو المستنتج حاليًا من النوع والعنوان (فلا يتحرك عند التعديل) */
+  courseSection: LessonPlacement
+}
+
+/** أين يظهر العنصر في صفحة الدورة: الحصص المسجلة، الملفات، الفروض، الاختبارات */
+export const LESSON_PLACEMENTS = ['lessons', 'files', 'homework', 'tests'] as const
+export type LessonPlacement = (typeof LESSON_PLACEMENTS)[number]
+
+function placementOf(c: { title: string; type: string; courseSection: string | null }): LessonPlacement {
+  const stored = LESSON_PLACEMENTS.find((p) => p === c.courseSection)
+  if (stored) return stored
+  const derived = classifyContent({ title: c.title, type: c.type })
+  return derived === 'videos' ? 'lessons' : derived
 }
 
 export async function getCourseLesson(db: Db, actor: Actor, courseId: string, lessonId: string): Promise<{ course: CourseRow; lesson: CourseLessonDetail }> {
@@ -119,7 +133,8 @@ export async function getCourseLesson(db: Db, actor: Actor, courseId: string, le
       body: c.body,
       allowDownload: c.allowDownload,
       externalUrl: c.externalUrl,
-      legacyUploadVideo: c.videoProvider === 'UPLOAD'
+      legacyUploadVideo: c.videoProvider === 'UPLOAD',
+      courseSection: placementOf(c)
     }
   }
 }
@@ -135,6 +150,8 @@ export interface CourseLessonInput {
   video: LessonVideoInput
   publish: boolean
   allowDownload?: boolean
+  /** المكان الذي اختاره الأستاذ في صفحة الدورة؛ غير مُمرَّر = لا تغيير (والجديد: الحصص المسجلة) */
+  courseSection?: LessonPlacement
 }
 
 /** أول بايتات الملف من التخزين (للتحقق من نوعه الحقيقي، لا من النوع الذي صرّح به المتصفح) */
@@ -255,6 +272,7 @@ export async function saveCourseLesson(db: Db, actor: Actor, courseId: string, l
           visibility: 'GROUP_ONLY',
           publishedAt,
           allowDownload: input.allowDownload ?? false,
+          courseSection: input.courseSection ?? 'lessons',
           position: ordered.length + 1,
           ...media
         })
@@ -268,7 +286,7 @@ export async function saveCourseLesson(db: Db, actor: Actor, courseId: string, l
     const type = !legacyUpload && (current.type === 'PDF' || current.type === 'VIDEO') ? 'LESSON' : current.type
     const [row] = await db
       .update(content)
-      .set({ title, summary, body, type, publishedAt, allowDownload: input.allowDownload ?? current.allowDownload, updatedAt: now, ...media })
+      .set({ title, summary, body, type, publishedAt, allowDownload: input.allowDownload ?? current.allowDownload, courseSection: input.courseSection ?? current.courseSection, updatedAt: now, ...media })
       .where(eq(content.id, current.id))
       .returning()
     if (!row) throw new AppError('INTERNAL')

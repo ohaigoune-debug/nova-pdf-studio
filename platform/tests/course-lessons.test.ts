@@ -124,4 +124,23 @@ describe('حساب التلميذ', () => {
     if (home.needsTerms) throw new Error('شروط غير متوقعة')
     expect([...home.lessons, ...home.videos].map((c) => c.id)).toContain(courseLesson)
   })
+
+  it('الرفع الموجَّه: ما يختاره الأستاذ (الملفات/الفروض) يغلب العنوان والنوع، ويبقى بعد التعديل', async () => {
+    const stu = await makeStudent(h.db, 'تلميذ الأبواب')
+    await enrollStudent(h.db, admin, { courseId: courseA, studentId: stu.studentId!, source: 'MANUAL' })
+    // عنوان «الحصة 5» كان يضعه في الحصص المسجلة؛ الاختيار «الملفات» يغلبه
+    const f = await saveCourseLesson(h.db, admin, courseA, null, { title: 'الحصة 5 — ملخص', pdfFileId: await pdf(admin), video: null, publish: true, courseSection: 'files' })
+    const hw = await saveCourseLesson(h.db, admin, courseA, null, { title: 'سلسلة تمارين', pdfFileId: await pdf(admin), video: null, publish: true, courseSection: 'homework' })
+    const slug = (await h.db.select({ slug: courses.slug }).from(courses).where(eq(courses.id, courseA)))[0]!.slug
+    const sectionOf = async (id: string) => {
+      const home = await courseHome(h.db, stu, slug)
+      if (home.needsTerms) throw new Error('شروط غير متوقعة')
+      return home.sections.find((s) => s.items.some((i) => i.id === id))?.id
+    }
+    expect(await sectionOf(f.id)).toBe('files')
+    expect(await sectionOf(hw.id)).toBe('homework')
+    // تعديل دون تمرير المكان لا يحرّكه
+    await saveCourseLesson(h.db, admin, courseA, f.id, { title: 'الحصة 5 — ملخص مُحدَّث', pdfFileId: f.fileId, video: null, publish: true })
+    expect(await sectionOf(f.id)).toBe('files')
+  })
 })
