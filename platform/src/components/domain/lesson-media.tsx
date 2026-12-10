@@ -31,9 +31,10 @@ export function LessonMedia({ item, actor }: { item: LessonMediaItem; actor: Act
   const file = item.videoProvider === 'YOUTUBE' || item.videoProvider === 'BUNNY' ? (item.fileMime === 'application/pdf' ? FilePart({ item, actor }) : null) : FilePart({ item, actor })
   if (video && file)
     return (
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div data-lesson-part="video">{video}</div>
-        <div data-lesson-part="file">{file}</div>
+      // grid-cols-1 + min-w-0: سطر الختم الطويل في بطاقة الملف كان يمدّ العمود فيخرج الفيديو عن الشاشة على الهاتف
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div data-lesson-part="video" className="min-w-0">{video}</div>
+        <div data-lesson-part="file" className="min-w-0">{file}</div>
       </div>
     )
   return video ?? file
