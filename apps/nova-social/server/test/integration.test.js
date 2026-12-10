@@ -114,7 +114,7 @@ before(async () => {
   dataDir = mkdtempSync(path.join(tmpdir(), 'nova-'));
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(here, '..', 'src', 'index.js')], {
     env: { ...process.env, PORT: String(SERVER_PORT), DATA_DIR: dataDir, PUBLIC_URL: BASE, ADMIN_TOKEN: ADMIN,
-      ENCRYPTION_KEY: 'a'.repeat(64), META_APP_ID: '123', META_APP_SECRET: 'sec',
+      ENCRYPTION_KEY: 'a'.repeat(64), META_APP_ID: '123', META_APP_SECRET: 'sec', META_CONFIG_ID: '1459805982451805',
       GRAPH_BASE: `http://127.0.0.1:${MOCK_PORT}`, SCHEDULER_INTERVAL_MS: '300', RETRY_BASE_MS: '500', IG_POLL_MS: '300' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -124,17 +124,23 @@ before(async () => {
 
 after(() => { server?.kill(); mock?.close(); rmSync(dataDir, { recursive: true, force: true }); });
 
-test('حماية API بالمفتاح', async () => {
+test('حماية API بالمفتاح + الصفحات العامة', async () => {
   const r = await fetch(BASE + '/api/status');
   assert.equal(r.status, 401);
+  for (const p of ['/privacy', '/data-deletion']) {
+    const x = await fetch(BASE + p);
+    assert.equal(x.status, 200);
+    assert.match(x.headers.get('content-type'), /html/);
+  }
 });
 
 test('ربط Meta: تبادل الرمز وجلب الصفحات وحساب إنستغرام', async () => {
   const c = await api('POST', '/api/meta/connect');
   const u = new URL(c.body.url);
   assert.equal(u.searchParams.get('client_id'), '123');
-  assert.match(u.searchParams.get('scope'), /instagram_content_publish/);
-  assert.match(u.searchParams.get('scope'), /pages_manage_posts/);
+  assert.equal(u.searchParams.get('config_id'), '1459805982451805'); // Facebook Login for Business
+  assert.equal(u.searchParams.get('scope'), null);
+  assert.equal(u.searchParams.get('redirect_uri'), BASE + '/auth/meta/callback');
   const state = u.searchParams.get('state');
   const bad = await fetch(`${BASE}/auth/meta/callback?code=good-code&state=wrong`, { redirect: 'manual' });
   assert.match(bad.headers.get('location'), /error=/);

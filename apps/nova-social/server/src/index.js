@@ -32,6 +32,17 @@ app.get('/privacy', (_req, res) => res.type('html').send(`<!doctype html><meta c
 <p>تُحفظ رموز الوصول مشفّرة على خادم المالك، وتُحذف الوسائط المرفوعة تلقائيًا بعد النشر. لحذف كل البيانات: افصل الحسابات من إعدادات التطبيق، أو راسل المالك.</p>
 </body>`));
 
+app.get('/data-deletion', (_req, res) => res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<body style="font-family:system-ui;max-width:640px;margin:40px auto;padding:0 16px;direction:rtl;line-height:1.8">
+<h1>حذف البيانات — Nova Social</h1>
+<p>Nova Social تطبيق شخصي لا يستعمله إلا مالكه. لحذف كل البيانات المرتبطة بحسابك على فيسبوك وإنستغرام:</p>
+<ol><li>افتح التطبيق ← الإعدادات ← «فصل كل الحسابات»؛ تُحذف رموز الوصول فورًا من الخادم.</li>
+<li>أو أزل التطبيق من فيسبوك: الإعدادات والخصوصية ← الإعدادات ← تكاملات الأعمال ← Nova social ← إزالة.</li></ol>
+<p>تُحذف ملفات الوسائط تلقائيًا بعد النشر. للاستفسار: ohaigoune@gmail.com</p>
+<h2 dir="ltr" style="text-align:left">Data deletion</h2>
+<p dir="ltr" style="text-align:left">Nova Social is a personal tool used only by its owner. To delete your data, use Settings → "Disconnect all accounts" in the app (access tokens are erased immediately), or remove the app from Facebook → Settings → Business integrations. Uploaded media is deleted automatically after publishing. Contact: ohaigoune@gmail.com</p>
+</body>`));
+
 // ———————— حماية واجهة API بمفتاح واحد ————————
 function auth(req, res, next) {
   const h = req.get('authorization') || '';
