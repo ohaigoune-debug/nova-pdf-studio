@@ -718,6 +718,7 @@ const ar = {
     tooManyDevices: 'حسابك مفتوح على أجهزة أخرى الآن. أغلقها ثم أعد التشغيل.',
     tabHidden: 'أوقفنا التشغيل لأنك غادرت الصفحة.',
     resume: 'متابعة',
+    pdfCardTitle: 'ملف الدرس (PDF)',
     openPdf: 'فتح الملف في نافذة كاملة',
     downloadPdf: 'تنزيل PDF',
     youtubeUnavailable: 'تعذّر تحميل الفيديو من يوتيوب.',

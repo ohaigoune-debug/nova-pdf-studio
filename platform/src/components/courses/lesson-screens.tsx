@@ -68,7 +68,8 @@ export async function LessonEditorScreen({ actor, courseId, lessonId, basePath }
                 youtubeUrl: l.videoProvider === 'YOUTUBE' ? l.externalUrl : null,
                 published: Boolean(l.publishedAt),
                 allowDownload: l.allowDownload,
-                legacyUploadVideo: l.legacyUploadVideo
+                legacyUploadVideo: l.legacyUploadVideo,
+                courseSection: l.courseSection
               }
             : null
         }

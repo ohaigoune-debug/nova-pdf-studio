@@ -6,7 +6,7 @@ import { requireRole } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
 import { failValidation, runAction, type ActionResult } from '@/server/lib/action-result'
 import { checkRateLimit } from '@/server/lib/rate-limit'
-import { createBunnyUploadTicket, moveCourseLesson, saveCourseLesson, setCourseLessonPublished, type BunnyUploadTicket, type LessonVideoInput } from '@/server/services/course-lessons.service'
+import { LESSON_PLACEMENTS, createBunnyUploadTicket, moveCourseLesson, saveCourseLesson, setCourseLessonPublished, type BunnyUploadTicket, type LessonVideoInput } from '@/server/services/course-lessons.service'
 
 /** المشرف ورافع المحتوى فقط؛ الإسناد إلى الدورة يُتحقَّق منه داخل كل خدمة (assertCourseEditor) */
 const editor = () => requireRole('SUPER_ADMIN', 'CONTENT_UPLOADER')
@@ -28,7 +28,8 @@ const lessonSchema = z.object({
   bunnyVideoId: z.string().trim().max(64),
   youtubeUrl: z.string().trim().max(300),
   publish: z.boolean(),
-  allowDownload: z.boolean()
+  allowDownload: z.boolean(),
+  courseSection: z.enum(LESSON_PLACEMENTS)
 })
 
 /** حفظ الدرس من الشاشة الواحدة: «احفظ وانشر» أو «احفظ مسودة» */
@@ -45,7 +46,8 @@ export async function saveCourseLessonAction(_prev: ActionResult<{ id: string; p
     bunnyVideoId: str('bunnyVideoId'),
     youtubeUrl: str('youtubeUrl'),
     publish: str('intent') === 'publish',
-    allowDownload: fd.get('allowDownload') === 'on'
+    allowDownload: fd.get('allowDownload') === 'on',
+    courseSection: str('courseSection') || 'lessons'
   })
   if (!parsed.success) return failValidation(parsed.error)
   const d = parsed.data
@@ -53,7 +55,7 @@ export async function saveCourseLessonAction(_prev: ActionResult<{ id: string; p
   if (d.videoKind === 'YOUTUBE' && !d.youtubeUrl) return { ok: false, error: { code: 'VALIDATION', message: 'الصق رابط يوتيوب', fieldErrors: { youtubeUrl: 'الصق رابط يوتيوب' } } }
   const video: LessonVideoInput = d.videoKind === 'BUNNY' ? { provider: 'BUNNY', bunnyVideoId: d.bunnyVideoId } : d.videoKind === 'YOUTUBE' ? { provider: 'YOUTUBE', url: d.youtubeUrl } : null
   const r = await runAction(async () => {
-    const row = await saveCourseLesson(await getDb(), await editor(), d.courseId, d.lessonId, { title: d.title, summary: d.summary, body: d.body, pdfFileId: d.pdfFileId, video, publish: d.publish, allowDownload: d.allowDownload })
+    const row = await saveCourseLesson(await getDb(), await editor(), d.courseId, d.lessonId, { title: d.title, summary: d.summary, body: d.body, pdfFileId: d.pdfFileId, video, publish: d.publish, allowDownload: d.allowDownload, courseSection: d.courseSection })
     return { id: row.id, published: Boolean(row.publishedAt) }
   })
   if (r.ok) revalidateCourse(d.courseId)
