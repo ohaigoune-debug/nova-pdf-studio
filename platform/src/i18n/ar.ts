@@ -1395,6 +1395,7 @@ const ar = {
     course_lesson_publish: 'نشر درس الدورة',
     course_lesson_unpublish: 'إخفاء درس الدورة',
     course_lesson_move: 'تغيير ترتيب درس',
+    course_lesson_reorder: 'إعادة ترتيب دروس الدورة بالسحب',
     lesson_practice_add: 'إضافة تمرين من بنك مدرسة تحت درس',
     lesson_practice_remove: 'حذف تمرين من تحت درس',
     uploader_create: 'إنشاء رافع محتوى',

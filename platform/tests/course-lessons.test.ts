@@ -11,7 +11,7 @@ import { buildCourseSections } from '@/server/lib/course-sections'
 import { AppError } from '@/server/lib/errors'
 import { listStudentLessonsOrganized } from '@/server/services/academy-catalog.service'
 import { createContent } from '@/server/services/content.service'
-import { listCourseLessons, moveCourseLesson, saveCourseLesson, setCourseLessonPublished } from '@/server/services/course-lessons.service'
+import { listCourseLessons, moveCourseLesson, reorderCourseLessons, saveCourseLesson, setCourseLessonPublished } from '@/server/services/course-lessons.service'
 import { assertCourseEditor, createContentUploader, listEditableCourses, setUploaderCourses } from '@/server/services/course-staff.service'
 import { courseHome, createCourse, enrollStudent } from '@/server/services/courses.service'
 import { uploadFile } from '@/server/services/files.service'
@@ -142,5 +142,19 @@ describe('حساب التلميذ', () => {
     // تعديل دون تمرير المكان لا يحرّكه
     await saveCourseLesson(h.db, admin, courseA, f.id, { title: 'الحصة 5 — ملخص مُحدَّث', pdfFileId: f.fileId, video: null, publish: true })
     expect(await sectionOf(f.id)).toBe('files')
+  })
+
+  it('الترتيب بالسحب: يكتب المواضع كلها، ويرفض قائمة ناقصة أو مكرّرة أو فيها درس غريب', async () => {
+    const before = (await listCourseLessons(h.db, admin, courseA)).lessons.map((l) => l.id)
+    const reversed = [...before].reverse()
+    await reorderCourseLessons(h.db, admin, courseA, reversed)
+    const after = (await listCourseLessons(h.db, admin, courseA)).lessons
+    expect(after.map((l) => l.id)).toEqual(reversed)
+    expect(after.every((l, i) => l.position === i + 1)).toBe(true)
+    await expectCode(() => reorderCourseLessons(h.db, admin, courseA, reversed.slice(1)), 'VALIDATION')
+    await expectCode(() => reorderCourseLessons(h.db, admin, courseA, [reversed[0]!, ...reversed.slice(0, -1)]), 'VALIDATION')
+    await expectCode(() => reorderCourseLessons(h.db, admin, courseA, [...reversed.slice(1), '00000000-0000-4000-8000-000000000000']), 'VALIDATION')
+    // رافع محتوى دورة أخرى لا يرتّبها
+    await expectCode(() => reorderCourseLessons(h.db, uploader, courseB, []), 'COURSE_NOT_FOUND')
   })
 })
