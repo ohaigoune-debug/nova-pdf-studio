@@ -187,6 +187,11 @@ describe('مركز الاتصال مع القاعدة', () => {
     expect(c.mode).toBe('test')
     expect(c.enabledAt).toBeTruthy()
     expect(c.agent).not.toHaveProperty('tokenHash')
+    // رسائل الرد على المكالمات الواردة تُعدَّل من الإعدادات؛ الفارغة تُحذف (لا رسالة لذلك الاختيار)
+    const edited = await saveCallCenterSettings(h.db, admin, { inboundReply: { '1': '   ', '2': 'مدرسة: خطوات التفعيل هنا madrasadz.com/help', x: 'غير صالح' } as Record<string, string> })
+    expect(edited.texts.inboundReply).toEqual({ '2': 'مدرسة: خطوات التفعيل هنا madrasadz.com/help' })
+    expect((await getCallCenterConfig(h.db)).texts.inboundReply).toEqual({ '2': 'مدرسة: خطوات التفعيل هنا madrasadz.com/help' })
+    await saveCallCenterSettings(h.db, admin, { inboundReply: { '2': 'مدرسة: شرح تفعيل الدورة خطوة بخطوة: madrasadz.com/help' } })
     // نثبّت وقت التشغيل قبل BASE بعشرة أيام لنتحكّم في الزمن
     await _setCallCenterConfigForTests(h.db, { enabledAt: at(-10 * 24 * H).toISOString() })
   })

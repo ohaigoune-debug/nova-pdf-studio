@@ -70,7 +70,8 @@ export async function saveCallCenterSettingsAction(_prev: ActionResult<PublicCal
       smsChannel: z.enum(['provider', 'gateway']),
       confirmAmountDzd: z.coerce.number().int().min(0).max(1_000_000),
       deskArrivedText: z.string().trim().min(10, 'نص قصير جدًا').max(300),
-      homeArrivedText: z.string().trim().min(10, 'نص قصير جدًا').max(300)
+      homeArrivedText: z.string().trim().min(10, 'نص قصير جدًا').max(300),
+      inboundReply: z.record(z.string().regex(/^[0-9]$/), z.string().trim().max(300, 'النص طويل جدًا'))
     })
     .safeParse({
       mode: fd.get('mode'),
@@ -85,7 +86,9 @@ export async function saveCallCenterSettingsAction(_prev: ActionResult<PublicCal
       smsChannel: fd.get('smsChannel'),
       confirmAmountDzd: fd.get('confirmAmountDzd'),
       deskArrivedText: fd.get('deskArrivedText') ?? '',
-      homeArrivedText: fd.get('homeArrivedText') ?? ''
+      homeArrivedText: fd.get('homeArrivedText') ?? '',
+      // reply_0 … reply_9: رسالة كل اختيار في القائمة الصوتية
+      inboundReply: Object.fromEntries([...'0123456789'].filter((d) => fd.has(`reply_${d}`)).map((d) => [d, String(fd.get(`reply_${d}`) ?? '')]))
     })
   if (!parsed.success) return failValidation(parsed.error)
   const rules = Object.fromEntries(CC_RULES.map((r) => [r, fd.get(`rule_${r}`) === 'on'])) as Record<CcRule, boolean>

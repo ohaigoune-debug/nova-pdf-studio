@@ -93,6 +93,8 @@ export interface CallCenterSettingsInput {
   confirmAmountDzd: number
   deskArrivedText: string
   homeArrivedText: string
+  /** رسالة تصل المتصل بالرقم الرسمي حسب اختياره في القائمة الصوتية؛ نص فارغ = لا رسالة لذلك الاختيار */
+  inboundReply: Record<string, string>
 }
 
 /** يحفظ الإعدادات (المشرف وحده). أول تشغيل من off يسجّل enabledAt: لا رسائل لأحداث سبقته. */
@@ -123,7 +125,12 @@ export async function saveCallCenterSettings(db: Db, actor: Actor, input: Partia
     smsChannel: input.smsChannel ?? cur.smsChannel,
     rules,
     confirmSpecial: { ...cur.confirmSpecial, amountDzd: input.confirmAmountDzd ?? cur.confirmSpecial.amountDzd },
-    texts: { ...cur.texts, deskArrived: input.deskArrivedText ?? cur.texts.deskArrived, homeArrived: input.homeArrivedText ?? cur.texts.homeArrived }
+    texts: {
+      ...cur.texts,
+      deskArrived: input.deskArrivedText ?? cur.texts.deskArrived,
+      homeArrived: input.homeArrivedText ?? cur.texts.homeArrived,
+      inboundReply: input.inboundReply ? Object.fromEntries(Object.entries(input.inboundReply).filter(([k, v]) => /^[0-9]$/.test(k) && v.trim()).map(([k, v]) => [k, v.trim().slice(0, 300)])) : cur.texts.inboundReply
+    }
   })
   if (next.quietStart >= next.quietEnd) throw new AppError('VALIDATION', { field: 'quietStart' })
   await writeConfig(db, next)
