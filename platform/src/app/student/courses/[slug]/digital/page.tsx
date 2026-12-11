@@ -3,7 +3,6 @@ import Link from 'next/link'
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { DigitalCheckout } from '@/components/academy/digital-checkout'
-import { ReferralCodeBox } from '@/components/partners/partners-client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -16,7 +15,7 @@ import { getDb } from '@/server/db/client'
 import { isAppError } from '@/server/lib/errors'
 import { courseLanding } from '@/server/services/academy-catalog.service'
 import { courseBookStateById, courseDigitalStateById } from '@/server/services/course-purchase.service'
-import { creditPreview, effectiveWelcomeDzd, referralEligibility, referralPolicy } from '@/server/services/referrals.service'
+import { creditPreview } from '@/server/services/referrals.service'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'النسخة الرقمية' }
@@ -62,7 +61,7 @@ export default async function CourseDigitalPage({ params }: { params: Promise<{ 
   if (course.enrollment === 'ACTIVE') redirect(courseHref)
   const [digital, book] = await Promise.all([courseDigitalStateById(db, course.id), courseBookStateById(db, course.id)])
   if (!digital.priceDzd) notFound()
-  const [credit, refEl, refPolicy] = await Promise.all([creditPreview(db, actor.userId, { priceDzd: digital.priceDzd, totalDzd: digital.priceDzd, online: true }), referralEligibility(db, actor.userId), referralPolicy(db)])
+  const credit = await creditPreview(db, actor.userId, { priceDzd: digital.priceDzd, totalDzd: digital.priceDzd, online: true })
 
   const ua = (await headers()).get('user-agent') ?? 'unknown'
   const compatRequired = Boolean(await compatTestVideoId(db))
@@ -163,7 +162,6 @@ export default async function CourseDigitalPage({ params }: { params: Promise<{ 
           <CardContent>
             {digital.purchasable ? (
               <div className="space-y-4">
-                {refEl.eligible ? <ReferralCodeBox source="CHECKOUT" welcomeCreditDzd={effectiveWelcomeDzd(refPolicy)} /> : null}
                 <DeviceCompatGate required={compatRequired} initiallyPassed={compatOk}>
                   <DigitalCheckout courseId={course.id} priceDzd={digital.priceDzd} credit={credit} />
                 </DeviceCompatGate>

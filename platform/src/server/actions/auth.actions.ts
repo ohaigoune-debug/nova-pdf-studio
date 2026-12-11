@@ -75,8 +75,6 @@ const registerSchema = z
     wilayaId: z.string().uuid('اختر الولاية'),
     levelId: z.string().uuid('اختر المستوى'),
     streamId: z.string().uuid().optional().or(z.literal('')),
-    /** كود دعوة زميل أو مسوّق (اختياري) */
-    refCode: z.string().trim().max(24).optional()
   })
   .superRefine((v, ctx) => {
     if (!v.passwordless && (v.password ?? '').length < 8) ctx.addIssue({ code: 'custom', path: ['password'], message: 'كلمة السر 8 أحرف على الأقل' })
@@ -92,8 +90,9 @@ export async function registerAction(_prev: ActionResult | null, formData: FormD
   if (d.levelId && d.streamId && !(await streamFitsLevel(db, d.levelId, d.streamId))) return fail('VALIDATION', { streamId: 'اختر شعبة من شعب سنتك' })
   const result = await runAction(async () => {
     await checkRegisterLimits(db, { ip: meta.ip, phoneKey: sha256(d.phone) })
-    // الكود يُفحص قبل إنشاء الحساب: خطأ فيه يظهر للتلميذ ولا يُنشأ حساب
-    const ref = d.refCode?.trim() ? await checkCodeForSignup(db, d.refCode, d.phone) : null
+    // المسوّق رابط لا كود (قرار المالك 11 ديسمبر 2026): النسبة من كعكة رابطه (/r/…) وحدها، ولا تمنع التسجيل أبدًا
+    const linkCode = (await cookies()).get(REF_COOKIE)?.value
+    const ref = linkCode ? await checkCodeForSignup(db, linkCode, d.phone).catch(() => null) : null
     const r = await registerStudent(
       db,
       {
@@ -111,8 +110,7 @@ export async function registerAction(_prev: ActionResult | null, formData: FormD
     )
     await setSessionCookie(r.session.token, r.session.expiresAt)
     if (ref) {
-      const fromLink = (await cookies()).get(REF_COOKIE)?.value === ref.code
-      await attachReferralForNewAccount(db, r.userId, ref.code, fromLink ? 'LINK' : 'REGISTER').catch(() => null)
+      await attachReferralForNewAccount(db, r.userId, ref.code, 'LINK').catch(() => null)
     }
     return r
   })

@@ -44,12 +44,14 @@ const num = (v: string) => {
 
 /* ───────────── مشاركة الكود (التلميذ والمسوّق) ───────────── */
 
-export function ShareCodeCard({ code, link, shareText }: { code: string; link: string; shareText: string }) {
+export function ShareCodeCard({ code, link, shareText, linkOnly = false }: { code: string; link: string; shareText: string; linkOnly?: boolean }) {
   return (
     <div className="space-y-3 text-center">
-      <p dir="ltr" className="select-all font-mono text-4xl font-extrabold tracking-widest">
-        {code}
-      </p>
+      {linkOnly ? null : (
+        <p dir="ltr" className="select-all font-mono text-4xl font-extrabold tracking-widest">
+          {code}
+        </p>
+      )}
       <p dir="ltr" className="select-all break-all text-sm text-muted-foreground">
         {link}
       </p>
@@ -62,9 +64,11 @@ export function ShareCodeCard({ code, link, shareText }: { code: string; link: s
         <Button variant="outline" onClick={() => copyText(link, 'نُسخ الرابط')}>
           <Share2 className="size-4" /> نسخ الرابط
         </Button>
-        <Button variant="outline" onClick={() => copyText(code, 'نُسخ الكود')}>
-          <Copy className="size-4" /> نسخ الكود
-        </Button>
+        {linkOnly ? null : (
+          <Button variant="outline" onClick={() => copyText(code, 'نُسخ الكود')}>
+            <Copy className="size-4" /> نسخ الكود
+          </Button>
+        )}
       </div>
     </div>
   )

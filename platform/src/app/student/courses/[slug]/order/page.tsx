@@ -5,7 +5,6 @@ import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { CourseOrderForm } from '@/components/academy/course-order-form'
 import { ChooseScopeCard } from '@/components/student/student-scope-ui'
-import { ReferralCodeBox } from '@/components/partners/partners-client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -20,7 +19,6 @@ import { products } from '@/server/db/schema'
 import { isAppError } from '@/server/lib/errors'
 import { courseLanding } from '@/server/services/academy-catalog.service'
 import { bookUpgradeOffer, courseBookStateById, courseDigitalStateById } from '@/server/services/course-purchase.service'
-import { effectiveWelcomeDzd, referralEligibility, referralPolicy } from '@/server/services/referrals.service'
 import { courseCheckoutData } from '@/server/services/store.service'
 import { recordCourseOrderView } from '@/server/services/course-order-funnel.service'
 import { levelStreamOptions, studentScope } from '@/server/services/student-scope.service'
@@ -66,7 +64,7 @@ export default async function CourseOrderPage({ params }: { params: Promise<{ sl
   // المشترك يُعاد إلى دورته، إلا من اشترى النسخة الرقمية ويطلب الكتاب الورقي (يدفع الفرق فقط)
   const upgrade = course.enrollment === 'ACTIVE' ? await bookUpgradeOffer(db, actor, course.id) : null
   if (course.enrollment === 'ACTIVE' && !upgrade) redirect(courseHref)
-  const [purchase, checkout, digital, refEl, refPolicy] = await Promise.all([courseBookStateById(db, course.id), courseCheckoutData(db, actor), courseDigitalStateById(db, course.id), referralEligibility(db, actor.userId), referralPolicy(db)])
+  const [purchase, checkout, digital] = await Promise.all([courseBookStateById(db, course.id), courseCheckoutData(db, actor), courseDigitalStateById(db, course.id)])
   // بلا شعبة لا طلب كتاب: يختارها هنا أولًا ثم يظهر النموذج (قرار المالك 22 نوفمبر 2026)
   const scope = await studentScope(db, actor.studentId!)
   const scopeOptions = scope.complete ? null : await levelStreamOptions(db)
@@ -174,7 +172,6 @@ export default async function CourseOrderPage({ params }: { params: Promise<{ sl
           <CardContent>
             {purchase.purchasable && purchase.book ? (
               <div className="space-y-5">
-                {refEl.eligible ? <ReferralCodeBox source="CHECKOUT" welcomeCreditDzd={effectiveWelcomeDzd(refPolicy)} /> : null}
                 {scopeOptions ? (
                   <ChooseScopeCard options={scopeOptions} levelId={scope.levelId} streamId={scope.streamId} />
                 ) : (
