@@ -31,8 +31,10 @@ const MAP_COUNTS_FROM = 50
 export default async function HomePage() {
   const actor = await getCurrentActor()
   // قرار المالك (2026-10-28): الموظف والمشرف والأستاذ والمساعد يدخلون لوحتهم مباشرة، لا الصفحة التسويقية.
-  if (actor && ['SUPER_ADMIN', 'CONFIRMER', 'CONTENT_UPLOADER', 'TEACHER', 'ASSISTANT'].includes(actor.role)) redirect(homeFor(actor.role))
-  const student = actor?.role === 'STUDENT'
+  // قرار المالك (2026-12-11): والتلميذ المسجَّل كذلك — لا يرى الصفحة العامة أبدًا، بل يُحوَّل إلى لوحته
+  // (دوراتي، تفعيل دورة…) لأن التلاميذ كانوا يضيعون فيها ولا ينتبهون لزر «لوحة التحكم» في الأعلى.
+  const home = actor ? homeFor(actor.role) : '/'
+  if (home !== '/') redirect(home)
   const db = await getDb()
   // «أحدث الدروس» ملفّات مجّانيّة: تُخفى ما دام المشرف أخفاها (المنصّة مدفوعة بالكامل منذ 23 نوفمبر 2026)
   const showLatest = !(await getHiddenPublicEntries(db)).includes(HOME_LATEST_KEY)
@@ -49,9 +51,9 @@ export default async function HomePage() {
     <>
       {/* أعلى الصفحة (قرار المالك 14 نوفمبر 2026): صورة الأستاذ وأرقامه وتكريماته، ثم الأبواب الخمسة */}
       <HomeHero
-        ctaHref={student ? '/student' : '/register'}
-        ctaLabel={student ? t('nav.dashboard') : 'أنا طالب — ابدأ الآن'}
-        loginLine={actor ? null : { prompt: t('auth.haveAccount'), label: t('nav.login') }}
+        ctaHref="/register"
+        ctaLabel="أنا طالب — ابدأ الآن"
+        loginLine={{ prompt: t('auth.haveAccount'), label: t('nav.login') }}
         android={apk ? { title: t('public.androidApp'), detail: t('public.androidAppD', { size: apkSizeMb(apk.size) }) } : null}
         ios={ios ? { title: t('public.iosApp'), detail: t('public.iosAppD'), url: ios.url } : null}
       />
