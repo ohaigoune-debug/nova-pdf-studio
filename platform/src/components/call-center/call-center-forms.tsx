@@ -101,6 +101,15 @@ export function CallCenterSettingsForm({ config }: { config: PublicCallCenterCon
           <Textarea id="cc-home" name="homeArrivedText" defaultValue={c.texts.homeArrived} />
         </Field>
       </div>
+      <fieldset className="space-y-2 rounded-lg border p-3">
+        <legend className="px-1 font-semibold">رسائل الرد على المكالمات الواردة</legend>
+        <p className="text-xs text-muted-foreground">تصل المتصل بالرقم الرسمي حسب الرقم الذي يضغطه. اترك الخانة فارغة فلا تُرسل رسالة لذلك الاختيار. الرسالة العربية الواحدة 70 حرفًا.</p>
+        {Object.entries(c.inboundMenu).map(([d, label]) => (
+          <Field key={d} label={`${d} ← ${label}`} htmlFor={`cc-reply-${d}`} error={fieldError(state, `inboundReply.${d}`)}>
+            <Textarea id={`cc-reply-${d}`} name={`reply_${d}`} rows={2} maxLength={300} defaultValue={c.texts.inboundReply[d] ?? ''} placeholder="لا رسالة" />
+          </Field>
+        ))}
+      </fieldset>
       <FormError state={state} />
       <SubmitButton>حفظ الإعدادات</SubmitButton>
     </form>
