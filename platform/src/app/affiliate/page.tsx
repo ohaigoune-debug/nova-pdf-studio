@@ -15,19 +15,19 @@ const STATUS_VARIANT = { BOUGHT: 'success', ORDERED: 'warning', REGISTERED: 'mut
 export default async function AffiliatePage() {
   const actor = await requirePageActor('AFFILIATE')
   const h = await affiliateHome(await getDb(), actor)
-  const shareText = `سجّل في منصة مدرسة بكودي ${h.code}${h.welcomeCreditDzd ? ` وتحصل على ${h.welcomeCreditDzd} دج هدية في رصيدك بعد أول دورة` : ''}:\n${h.link}`
+  const shareText = `سجّل في منصة مدرسة من رابطي${h.welcomeCreditDzd ? ` وتحصل على ${h.welcomeCreditDzd} دج هدية في رصيدك بعد أول دورة` : ''}:\n${h.link}`
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-bold">{actor.fullName}</h1>
         <p className="text-sm text-muted-foreground">
-          {h.commissionDzd} دج عن كل تلميذ جديد يشتري أول دورة بكودك، تُحتسب عند استلامه وتُدفع لك بعد {h.holdDays} أيام.
+          {h.commissionDzd} دج عن كل تلميذ جديد يسجّل من رابطك ويشتري أول دورة، تُحتسب عند استلامه وتُدفع لك بعد {h.holdDays} أيام.
         </p>
       </div>
       {h.status !== 'ACTIVE' ? <Alert tone="warning" title="كودك موقوف حاليًا">لا يُقبل به تلاميذ جدد. تواصل مع إدارة المنصة.</Alert> : null}
       <Card>
         <CardContent className="pt-5">
-          <ShareCodeCard code={h.code} link={h.link} shareText={shareText} />
+          <ShareCodeCard code={h.code} link={h.link} shareText={shareText} linkOnly />
         </CardContent>
       </Card>
       <div className="grid grid-cols-2 gap-3">
