@@ -48,7 +48,7 @@ export function PhoneGate({ phone, sms, callNumber }: { phone: string | null; sm
           </CardContent>
         </Card>
       ) : null}
-      {sms ? <OtpVerifyCard purpose="REGISTER" phone={phone} refreshOnVerified title={callNumber ? 'أو: رمز بالرسائل القصيرة' : 'رمز بالرسائل القصيرة'} description="نرسل رمزاً إلى هاتفك؛ أدخله هنا." /> : null}
+      {sms ? <OtpVerifyCard purpose="REGISTER" phone={phone} refreshOnVerified autoSend title={callNumber ? 'أو: رمز بالرسائل القصيرة' : 'رمز بالرسائل القصيرة'} description="أرسلنا رمزاً إلى هاتفك تلقائياً؛ أدخله هنا." /> : null}
     </div>
   )
 }
