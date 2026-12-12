@@ -15,6 +15,7 @@ import { listCourseLessons, moveCourseLesson, reorderCourseLessons, saveCourseLe
 import { assertCourseEditor, createContentUploader, listEditableCourses, setUploaderCourses } from '@/server/services/course-staff.service'
 import { courseHome, createCourse, enrollStudent } from '@/server/services/courses.service'
 import { favoriteIdsFor, toggleLessonFavorite } from '@/server/services/favorites.service'
+import { dismissWhatsNew, setWhatsNewEnabled, whatsNewFor } from '@/server/services/whats-new.service'
 import { uploadFile } from '@/server/services/files.service'
 import { makeAdmin, makeStudent, makeTeacher, setupDb, workspaceIdOfTeacher } from './helpers'
 
@@ -173,5 +174,32 @@ describe('حساب التلميذ', () => {
     expect((await favoriteIdsFor(h.db, stu, [other.id])).size).toBe(0)
     // غير التلميذ لا يستعمل القلب
     await expectCode(() => toggleLessonFavorite(h.db, admin, lesson.id), 'FORBIDDEN')
+  })
+
+  it('نافذة «جديد»: تعرض المنشور الجديد بنوعه حسب مكانه، و«لاحقًا» تُخفيه، والإيقاف يُخفيها', async () => {
+    const stu = await makeStudent(h.db, 'تلميذ الجديد')
+    await enrollStudent(h.db, admin, { courseId: courseA, studentId: stu.studentId!, source: 'MANUAL' })
+    const hw = await saveCourseLesson(h.db, admin, courseA, null, { title: 'سلسلة تمارين جديدة', pdfFileId: await pdf(admin), video: null, publish: true, courseSection: 'homework' })
+    const lesson = await saveCourseLesson(h.db, admin, courseA, null, { title: 'حصة جديدة', pdfFileId: null, video: yt(), publish: true, courseSection: 'lessons' })
+    const r = await whatsNewFor(h.db, stu)
+    const byTitle = Object.fromEntries(r.items.map((i) => [i.title, i.kind]))
+    expect(byTitle['سلسلة تمارين جديدة']).toBe('homework')
+    expect(byTitle['حصة جديدة']).toBe('lesson')
+    // غير المنشور بعد الإشعار لا يُعرض
+    await setCourseLessonPublished(h.db, admin, courseA, lesson.id, false)
+    expect((await whatsNewFor(h.db, stu)).items.map((i) => i.title)).not.toContain('حصة جديدة')
+    await setCourseLessonPublished(h.db, admin, courseA, lesson.id, true)
+    // الإيقاف من الإدارة
+    await setWhatsNewEnabled(h.db, admin, false)
+    expect((await whatsNewFor(h.db, stu)).items).toEqual([])
+    await setWhatsNewEnabled(h.db, admin, true)
+    // «لاحقًا»: لا تعود، ولا يُغلق تلميذ إشعارات غيره
+    const ids = (await whatsNewFor(h.db, stu)).items.map((i) => i.id)
+    const other = await makeStudent(h.db, 'تلميذ آخر')
+    await dismissWhatsNew(h.db, other, ids)
+    expect((await whatsNewFor(h.db, stu)).items.length).toBe(ids.length)
+    await dismissWhatsNew(h.db, stu, ids)
+    expect((await whatsNewFor(h.db, stu)).items.some((i) => ids.includes(i.id))).toBe(false)
+    expect(hw.id).toBeTruthy()
   })
 })

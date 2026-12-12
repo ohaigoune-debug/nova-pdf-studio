@@ -1399,6 +1399,7 @@ const ar = {
     promo_sms_send: 'إرسال رسالة ترويجية',
     settings_sms_bulk_key: 'حفظ توكن الرسائل الترويجية',
     settings_sms_bulk_key_clear: 'حذف توكن الرسائل الترويجية',
+    settings_whats_new_popup: 'تشغيل/إيقاف نافذة «جديد» للتلاميذ',
     lesson_practice_add: 'إضافة تمرين من بنك مدرسة تحت درس',
     lesson_practice_remove: 'حذف تمرين من تحت درس',
     uploader_create: 'إنشاء رافع محتوى',
