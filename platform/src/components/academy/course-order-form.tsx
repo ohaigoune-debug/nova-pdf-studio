@@ -3,7 +3,7 @@
 import { Truck } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
-import { OtpVerifyCard } from '@/components/domain/otp-verify-card'
+import { OrderOtpDialog } from '@/components/academy/order-otp-dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
@@ -49,7 +49,7 @@ export function CourseOrderForm({ courseId, book, data, shippingIncluded = 'NONE
   const codBlocked = Boolean(data.codBlocked)
   const cardOnly = codBlocked && Boolean(data.onlinePay)
   const last = data.last ?? null
-  const [f, setF] = useState({ wilayaId: last?.wilayaId ?? d.wilayaId ?? '', commune: last?.commune ?? '', address: last?.address ?? '', deliveryType: (last?.deliveryType ?? 'HOME') as 'HOME' | 'DESK', otpCode: '' })
+  const [f, setF] = useState({ wilayaId: last?.wilayaId ?? d.wilayaId ?? '', commune: last?.commune ?? '', address: last?.address ?? '', deliveryType: (last?.deliveryType ?? 'HOME') as 'HOME' | 'DESK' })
   const [communeResult, setCommuneResult] = useState<{ wilayaId: string; lookup: CourseCommuneLookup } | null>(null)
   const communeLookup = communeResult?.wilayaId === f.wilayaId ? communeResult.lookup : null
   const communesLoading = Boolean(f.wilayaId) && !communeLookup
@@ -108,21 +108,32 @@ export function CourseOrderForm({ courseId, book, data, shippingIncluded = 'NONE
   const price = quote?.priceDzd ?? book.priceDzd
   const credit = useCredit ? (quote?.creditDzd ?? 0) : 0
   const total = (quote?.totalDzd ?? book.priceDzd) - credit
-  const ready = !(codBlocked && !payNow) && phoneOk && Boolean(f.wilayaId) && !communesLoading && Boolean(f.commune.trim()) && (communeLookup?.mode !== 'select' || Boolean(selectedCommune)) && Boolean(f.address.trim()) && (!needsOtp || f.otpCode.length >= 4)
+  const ready = !(codBlocked && !payNow) && phoneOk && Boolean(f.wilayaId) && !communesLoading && Boolean(f.commune.trim()) && (communeLookup?.mode !== 'select' || Boolean(selectedCommune)) && Boolean(f.address.trim())
   // ما ينقص لتفعيل زر التأكيد — الشروط نفسها أعلاه، بالترتيب الظاهر في النموذج (الزر الباهت لا يبقى لغزاً)
   const missing = [
     !phoneOk && 'رقم هاتف صحيح',
     !f.wilayaId && 'الولاية',
     f.wilayaId && communesLoading && 'انتظر تحميل البلديات',
     f.wilayaId && !communesLoading && (!f.commune.trim() || (communeLookup?.mode === 'select' && !selectedCommune)) && 'البلدية',
-    !f.address.trim() && 'العنوان',
-    needsOtp && phoneOk && f.otpCode.length < 4 && 'رمز التأكيد الذي وصلك'
+    !f.address.trim() && 'العنوان'
   ].filter(Boolean) as string[]
 
-  const submit = () =>
+  // الرمز بعد الضغط (12 ديسمبر 2026): «تأكيد الطلب» يُرسل الرمز ويفتح نافذة إدخاله، ثم يُرسل الطلب منها
+  const [otpOpen, setOtpOpen] = useState(false)
+  const [otpError, setOtpError] = useState<string | null>(null)
+  const submit = () => {
+    if (!needsOtp) return place(null)
+    setOtpError(null)
+    setOtpOpen(true)
+  }
+  const place = (otpCode: string | null) =>
     start(async () => {
-      const r = await placeCourseOrderAction({ courseId, phone, wilayaId: f.wilayaId, commune: f.commune || null, address: f.address, deliveryType: f.deliveryType, otpCode: needsOtp ? f.otpCode : null, payNow, useCredit: credit > 0 })
-      if (!r.ok) return toast('error', r.error.message)
+      const r = await placeCourseOrderAction({ courseId, phone, wilayaId: f.wilayaId, commune: f.commune || null, address: f.address, deliveryType: f.deliveryType, otpCode, payNow, useCredit: credit > 0 })
+      if (!r.ok) {
+        if (otpCode) return setOtpError(r.error.message)
+        return toast('error', r.error.message)
+      }
+      setOtpOpen(false)
       // «ادفع الآن»: إلى صفحة الدفع الرسمية (SATIM)، ثم يعود الولي فيتحقق الخادم من الدفع
       if (r.data.payUrl) {
         window.location.assign(r.data.payUrl)
@@ -205,10 +216,7 @@ export function CourseOrderForm({ courseId, book, data, shippingIncluded = 'NONE
       <Field label="العنوان" htmlFor="order-address" hint={last && f.address === last.address ? 'من طلبك السابق — غيّره إن تغيّر' : undefined}>
         <Textarea id="order-address" rows={2} value={f.address} onChange={(e) => setF((s) => ({ ...s, address: e.target.value }))} dir="auto" />
       </Field>
-      {needsOtp && phoneOk ? <h3 className="font-heading text-lg font-semibold">3. التأكيد بالهاتف</h3> : null}
-      {needsOtp && phoneOk ? (
-        <OtpVerifyCard key={phone} purpose="ORDER" phone={phone} editablePhone={false} collectOnly onCode={(c) => setF((s) => ({ ...s, otpCode: c }))} title="رمز التأكيد" description={`نرسل رمزاً إلى ${phone}؛ أدخله ثم أكّد الطلب.`} />
-      ) : null}
+      <OrderOtpDialog open={otpOpen} phone={phone} onClose={() => setOtpOpen(false)} onConfirm={(c) => place(c)} pending={pending} error={otpError} />
       {codBlocked ? (
         <Alert tone="warning" title="الدفع عند الاستلام غير متاح لحسابك">
           {data.onlinePay ? 'بسبب طلب سابق أُرجع دون سبب، يتم الطلب بالدفع بالبطاقة الذهبية أو CIB فقط. تُفعَّل الدورة فور الدفع.' : 'بسبب طلب سابق أُرجع دون سبب، لا يمكن الطلب بالدفع عند الاستلام. تواصل معنا لإتمام طلبك.'}
@@ -263,7 +271,7 @@ export function CourseOrderForm({ courseId, book, data, shippingIncluded = 'NONE
         </span>
       </Alert>
       {payNow ? null : <Alert tone={data.smsReady ? 'warning' : 'info'}>
-        {data.smsReady ? (accountPhoneOk ? 'هاتفك مؤكَّد، فيُؤكَّد طلبك مباشرة. الطلبات الوهمية تُلغى ويُمنع صاحبها من الطلب.' : 'سيصلك رمز تأكيد على هذا الرقم. الطلبات الوهمية تُلغى ويُمنع صاحبها من الطلب.') : 'سنتصل بك على هذا الرقم لتأكيد الطلب قبل الإرسال.'}
+        {data.smsReady ? (accountPhoneOk ? 'هاتفك مؤكَّد، فيُؤكَّد طلبك مباشرة. الطلبات الوهمية تُلغى ويُمنع صاحبها من الطلب.' : 'بعد الضغط على «تأكيد الطلب» يصلك رمز على هذا الرقم، أدخله لإتمام الطلب. الطلبات الوهمية تُلغى ويُمنع صاحبها من الطلب.') : 'سنتصل بك على هذا الرقم لتأكيد الطلب قبل الإرسال.'}
       </Alert>}
       {/* في الهاتف: الزر والمبلغ ثابتان فوق شريط التنقل حتى لا يبحث التلميذ عنهما أسفل النموذج */}
       <div data-order-submit className="sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 space-y-2 rounded-lg border bg-card/95 p-3 shadow-soft backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none">
