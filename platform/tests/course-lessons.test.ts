@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 /**
  * تبسيط المنصة (1 نوفمبر 2026): دروس الدورة من شاشة واحدة، رافع المحتوى المقيَّد بدوراته،
  * إخفاء فيديوهات يوتيوب العامة عن التلميذ. قاعدة PGlite في الذاكرة وبيانات وهمية.
@@ -201,5 +203,13 @@ describe('حساب التلميذ', () => {
     await dismissWhatsNew(h.db, stu, ids)
     expect((await whatsNewFor(h.db, stu)).items.some((i) => ids.includes(i.id))).toBe(false)
     expect(hw.id).toBeTruthy()
+  })
+})
+
+describe('نافذة «جديد» على الهاتف', () => {
+  it('لا تتجاوز عرض الشاشة: عمود واحد مرن وعناوين تلتفّ', () => {
+    const src = readFileSync(join(process.cwd(), 'src', 'components', 'student', 'whats-new-dialog.tsx'), 'utf8')
+    expect(src).toContain('grid-cols-1 [&>*]:min-w-0')
+    expect(src).not.toContain('truncate')
   })
 })
