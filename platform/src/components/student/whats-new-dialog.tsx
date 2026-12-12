@@ -38,24 +38,24 @@ export function WhatsNewDialog({ items, total }: { items: WhatsNewItem[]; total:
   if (!items.length) return null
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
-      <DialogContent className="max-w-md" data-whats-new>
+      <DialogContent className="max-w-md grid-cols-1 [&>*]:min-w-0" data-whats-new>
         <DialogTitle className="flex items-center gap-2 text-xl">
           <BellRing className="size-6 text-primary" /> أضاف الأستاذ جديدًا
         </DialogTitle>
         <DialogDescription>منذ آخر زيارة لك:</DialogDescription>
-        <ul className="space-y-2">
+        <ul className="min-w-0 space-y-2">
           {items.map((i) => {
             const k = KIND[i.kind]
             return (
-              <li key={i.id} className="flex items-center gap-3 rounded-xl border bg-card p-3">
+              <li key={i.id} className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <k.icon className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-semibold text-primary">{k.label}</span>
-                  <span className="block truncate font-semibold">{i.title}</span>
+                  <span className="line-clamp-2 block break-words font-semibold">{i.title}</span>
                 </span>
-                <Button size="sm" onClick={() => go(i.href)}>
+                <Button size="sm" className="shrink-0" onClick={() => go(i.href)}>
                   ادخل
                 </Button>
               </li>
