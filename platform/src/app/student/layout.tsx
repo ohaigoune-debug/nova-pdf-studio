@@ -12,6 +12,8 @@ import { phoneGateFor } from '@/server/services/phone-gate.service'
 import { studentHiddenPaths } from '@/server/services/ios-only.service'
 import { tempLoginState } from '@/server/services/temp-login.service'
 import { isOwnPracticeRunPath } from '@/server/services/lesson-practice.service'
+import { WhatsNewDialog } from '@/components/student/whats-new-dialog'
+import { whatsNewFor } from '@/server/services/whats-new.service'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,11 +36,14 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   ) : (
     children
   )
+  // «جديد منذ آخر زيارة» (12 ديسمبر 2026): في الرئيسية وحدها، لا وسط درس أو طلب
+  const whatsNew = body === children && (path === '/student' || path === '/student/') ? await whatsNewFor(db, actor).catch(() => null) : null
   return (
     <AppShell actor={actor}>
       <OutboxSync />
       {temp && temp.stage !== 'EXPIRED' && !onPasswordPage ? <TempPasswordBanner state={temp} /> : null}
       {body}
+      {whatsNew?.items.length ? <WhatsNewDialog items={whatsNew.items} total={whatsNew.total} /> : null}
     </AppShell>
   )
 }
