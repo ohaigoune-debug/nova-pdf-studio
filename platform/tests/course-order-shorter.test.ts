@@ -175,3 +175,17 @@ describe('الواجهة', () => {
     expect(read('components/domain/store-sms-settings.tsx')).toContain('setStorePolicyAction({ skipOtpForVerifiedPhone: v })')
   })
 })
+
+describe('رمز الطلب بعد الضغط (12 ديسمبر 2026)', () => {
+  it('النموذج بلا خانة رمز: «تأكيد الطلب» يفتح نافذة الرمز التي تُرسله تلقائيًّا', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const form = readFileSync(join(process.cwd(), 'src', 'components', 'academy', 'course-order-form.tsx'), 'utf8')
+    expect(form).not.toContain('OtpVerifyCard')
+    expect(form).toContain('<OrderOtpDialog')
+    expect(form).not.toMatch(/otpCode\.length\s*>=\s*4/)
+    const dialog = readFileSync(join(process.cwd(), 'src', 'components', 'academy', 'order-otp-dialog.tsx'), 'utf8')
+    expect(dialog).toContain("requestOtpAction({ phone, purpose: 'ORDER' })")
+    expect(dialog).toContain('أدخل الرمز الذي وصلك')
+  })
+})
