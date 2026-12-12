@@ -2,7 +2,7 @@
 
 import { ShieldCheck, Smartphone } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -29,6 +29,8 @@ interface Props {
   /** جمع الرمز فقط دون التحقق هنا (الطلب يتحقّق منه عند الإرسال) */
   collectOnly?: boolean
   onCode?: (code: string) => void
+  /** يُرسل الرمز وحده عند ظهور البطاقة (بعد إنشاء الحساب) دون انتظار ضغطة «إرسال» */
+  autoSend?: boolean
   className?: string
 }
 
@@ -36,7 +38,7 @@ interface Props {
  * بطاقة التحقق بالهاتف: إرسال الرمز، إدخال 6 أرقام، إعادة الإرسال بعد 60 ثانية.
  * الرمز لا يُعرض ولا يُسجَّل في المتصفح؛ الرسائل بالعربية.
  */
-export function OtpVerifyCard({ purpose, phone: initialPhone, editablePhone = true, title, description, onVerified, refreshOnVerified, collectOnly, onCode, className }: Props) {
+export function OtpVerifyCard({ purpose, phone: initialPhone, editablePhone = true, title, description, onVerified, refreshOnVerified, collectOnly, onCode, autoSend = false, className }: Props) {
   const router = useRouter()
   const [phone, setPhone] = useState(initialPhone ?? '')
   const [code, setCode] = useState('')
@@ -58,6 +60,7 @@ export function OtpVerifyCard({ purpose, phone: initialPhone, editablePhone = tr
 
   const normalized = normalize(phone)
   const phoneOk = PHONE_RE.test(normalized)
+  const autoTried = useRef(false)
 
   const send = () => {
     setError(null)
@@ -78,6 +81,24 @@ export function OtpVerifyCard({ purpose, phone: initialPhone, editablePhone = tr
       toast('success', 'أُرسل رمز التحقق إلى هاتفك')
     })
   }
+
+  // قرار المالك (11 ديسمبر 2026): التلاميذ ينتظرون ولا ينتبهون لزر «إرسال رمز التحقق» — يُرسل الرمز تلقائيًّا مرة واحدة.
+  // إعادة تحميل الصفحة خلال 5 دقائق (صلاحية الرمز) لا تُرسل رسالة ثانية: تظهر خانة الرمز وزر «إعادة الإرسال».
+  useEffect(() => {
+    if (!autoSend || autoTried.current || !phoneOk) return
+    autoTried.current = true
+    const key = `madrasa_otp_auto_${purpose}_${normalized}`
+    let recent = false
+    try {
+      recent = Date.now() - Number(window.sessionStorage.getItem(key) ?? 0) < 5 * 60_000
+      if (!recent) window.sessionStorage.setItem(key, String(Date.now()))
+    } catch {
+      // التخزين غير متاح: نرسل عاديًّا
+    }
+    if (recent) setSent(true)
+    else send()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSend, phoneOk])
 
   const verify = () => {
     setError(null)
