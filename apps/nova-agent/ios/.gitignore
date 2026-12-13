@@ -1,0 +1,6 @@
+*.xcodeproj/
+build/
+*.log
+ExportOptions.plist
+NovaAgent/Info.plist
+NovaAgent/NovaAgent.entitlements
