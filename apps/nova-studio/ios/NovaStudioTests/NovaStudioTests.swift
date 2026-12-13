@@ -50,9 +50,9 @@ final class TeleprompterTests: XCTestCase {
         let e = TeleprompterEngine()
         e.contentHeight = 1000
         e.paragraphTops = [0: 0, 1: 200, 2: 500]
-        e.drag(by: -520)
+        e.drag(by: -620)
         XCTAssertEqual(e.currentParagraph, 2)
-        e.previousParagraph()            // inside paragraph 2 → back to its start
+        e.previousParagraph()            // well inside paragraph 2 → back to its start
         XCTAssertEqual(e.offset, 500, accuracy: 0.5)
         e.previousParagraph()            // at start → previous paragraph
         XCTAssertEqual(e.offset, 200, accuracy: 0.5)

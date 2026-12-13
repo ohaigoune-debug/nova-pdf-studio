@@ -23,6 +23,9 @@ on:
         type: number
         default: 240
 
+permissions:
+  contents: write
+
 concurrency:
   group: nova-studio-${{ github.ref }}
   cancel-in-progress: false
@@ -40,6 +43,29 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx tsc -p . --noEmit
       - run: npm test
+
+  server-docker:
+    name: الخادم — بناء صورة Docker وتشغيلها
+    runs-on: ubuntu-latest
+    needs: [server]
+    defaults: { run: { working-directory: apps/nova-studio/server } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t nova-studio:ci .
+      - name: Run container and probe it
+        run: |
+          mkdir -p data && sudo chown 10001 data
+          docker run -d --name ns -p 8788:8788 -v "$PWD/data:/data" \
+            -e PUBLIC_URL=http://localhost:8788 -e SIGNING_SECRET=$(openssl rand -hex 32) \
+            -e APP_TOKEN=$(openssl rand -hex 24) -e OWNER_PASSWORD=ci-owner-password-123 nova-studio:ci
+          for i in $(seq 1 30); do curl -fsS localhost:8788/health && break; sleep 2; done
+          curl -fsS localhost:8788/.well-known/oauth-authorization-server | python3 -m json.tool | head -20
+          curl -fsS localhost:8788/.well-known/oauth-protected-resource/mcp | python3 -m json.tool
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8788/mcp -H 'Content-Type: application/json' -d '{}'); test "$code" = 401
+          docker exec ns whisper-cli --help 2>&1 | head -5
+          docker exec ns sh -c 'fc-list | grep -i "IBM Plex Sans Arabic" | head -2'
+          docker exec ns ffmpeg -hide_banner -filters 2>/dev/null | grep -E " ass |loudnorm"
+          docker logs ns | tail -5
 
   ios-test:
     name: التطبيق — بناء + اختبارات (آيفون وآيباد)
@@ -90,6 +116,15 @@ jobs:
             xcrun xcresulttool export attachments --path build/$d.xcresult --output-path shots/$d >/dev/null 2>&1 || true
           done
           ls -R shots | head -60 || true
+      - name: Publish screenshots to branch nova-studio-shots
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          find shots -name "*.png" | head -40
+          D=$(mktemp -d); cp -R shots/. "$D/"
+          cd "$D" && git init -q -b nova-studio-shots && git add -A && \
+            git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screenshots ${{ github.sha }}" && \
+            git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" nova-studio-shots || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

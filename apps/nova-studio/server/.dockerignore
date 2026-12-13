@@ -1,6 +1,9 @@
 node_modules
 dist
 data
+models
 test
+fonts
 *.log
 .env
+CREDENTIALS.txt
