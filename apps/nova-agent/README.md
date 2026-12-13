@@ -16,4 +16,8 @@
 
 ```bash
 npm install && npm run typecheck && npm test
+npm run simulate   # محاكاة 1000 رسالة/يوم
 ```
+
+- لوحة الويب: `https://agent.madrasadz.com/admin`
+- تطبيق الآيفون: `ios/` (XcodeGen) — يُبنى ويُرفع إلى TestFlight من GitHub Actions
