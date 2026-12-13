@@ -136,7 +136,8 @@ export function openAiCompatibleProvider(config: ProviderConfig, f: FetchLike = 
           max_tokens: req.maxTokens,
           ...(req.tools.length ? { tools: req.tools.map((t) => ({ type: 'function', function: t })), tool_choice: 'auto' } : {})
         },
-        req.timeoutMs
+        // المحلي على معالج دون بطاقة رسومية أبطأ: مهلة أطول
+        req.timeoutMs ?? (config.kind === 'ollama' ? 150_000 : undefined)
       )) as { choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } }
       const m = r.choices?.[0]?.message
       if (!m) throw new ProviderError(config.id, 'bad_response', `${config.id}: لا choices`)
