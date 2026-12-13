@@ -92,6 +92,7 @@ struct TeleprompterView: View {
                     .lineSpacing(settings.lineSpacing)
                     .multilineTextAlignment(alignment)
                     .foregroundStyle(color)
+                    .fixedSize(horizontal: false, vertical: true)   // wrap lines, never truncate
                     .frame(width: max(100, width), alignment: frameAlignment)
                     .background {
                         if measure {
@@ -104,6 +105,7 @@ struct TeleprompterView: View {
             // Room after the last line so it can reach the reading line.
             Color.clear.frame(height: 1)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .coordinateSpace(name: "prompter-content")
         .background {
             if measure {
