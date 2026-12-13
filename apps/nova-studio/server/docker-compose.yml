@@ -1,0 +1,30 @@
+# Nova Studio — الخادم (+ نفق Cloudflare خاص به). لا يلمس منافذ 80/443 ولا منصة مدرسة ولا Nova Social.
+services:
+  nova-studio:
+    build: .
+    image: nova-studio:latest
+    container_name: nova-studio
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+      - ./models:/models:ro
+    ports:
+      - "127.0.0.1:8788:8788"
+    deploy:
+      resources:
+        limits: { cpus: "8", memory: 12g }
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: nova-studio-tunnel
+    restart: unless-stopped
+    profiles: [tunnel]
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - nova-studio

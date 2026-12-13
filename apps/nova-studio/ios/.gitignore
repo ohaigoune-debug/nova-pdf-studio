@@ -1,0 +1,5 @@
+build/
+*.xcodeproj/
+shots/
+ExportOptions.plist
+*.log
