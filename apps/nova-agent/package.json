@@ -1,0 +1,23 @@
+{
+  "name": "nova-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "NOVA AGENT — الموظف الرقمي لمنصة مدرسة (رسائل فيسبوك/إنستغرام، MCP، موافقات إدارية)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "docs:tools": "vitest run --config vitest.docs.config.ts"
+  },
+  "dependencies": {
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.4"
+  }
+}
