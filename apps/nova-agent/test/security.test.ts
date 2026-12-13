@@ -6,7 +6,7 @@ import { detectSignals } from '../src/policy/intent.js'
 import { hasPersonalData, maskPhone, redact } from '../src/policy/redact.js'
 import { parseWebhook, verifyMetaSignature, verifySubscription } from '../src/meta/webhook.js'
 import { DEFAULT_GUARDS, guard, type ConversationState } from '../src/queue/guards.js'
-import { CircuitBreaker, route, type ProviderConfig, type RouterSettings } from '../src/router/router.js'
+import { CircuitBreaker, decideTier } from '../src/router/router.js'
 import { signRequest, verifyRequest } from '../src/platform/hmac.js'
 
 const STUDENT_A = '11111111-1111-4111-8111-111111111111'
@@ -150,18 +150,13 @@ describe('الحراس: تكرار، حلقات، تدخل بشري', () => {
   it('خارج نافذة 24 ساعة', () => expect(guard(msg, { ...base, lastUserMessageAt: new Date(now.getTime() - 25 * 3_600_000) })).toMatchObject({ reason: 'OUTSIDE_WINDOW' }))
 })
 
-describe('الموجّه الهجين', () => {
-  const light: ProviderConfig = { id: 'qwen', kind: 'openai_compatible', model: 'qwen2.5:7b', baseUrl: 'http://ollama:11434/v1', inputUsdPerMTok: 0, outputUsdPerMTok: 0 }
-  const strong: ProviderConfig = { id: 'claude', kind: 'anthropic', model: 'claude-sonnet-5-5', inputUsdPerMTok: 3, outputUsdPerMTok: 15 }
-  const s: RouterSettings = { light, strong, kbMinConfidence: 0.82, dailyBudgetUsd: 2 }
+describe('الموجّه: هل نحتاج محركًا؟', () => {
   const calm = { sensitive: null, injection: false, angry: false }
-  const up = () => true
-  it('FAQ معتمد ⇒ بلا نموذج', () => expect(route({ signals: calm, kbConfidence: 0.9, needsLiveData: false, complex: false, spentTodayUsd: 0 }, s, up).tier).toBe('kb'))
-  it('السعر دائمًا من المصدر الحي حتى لو طابق FAQ', () => expect(route({ signals: calm, kbConfidence: 0.95, needsLiveData: true, complex: false, spentTodayUsd: 0 }, s, up).tier).toBe('tools'))
-  it('طلب استرجاع ⇒ موافقة إدارية', () => expect(route({ signals: { ...calm, sensitive: 'REFUND' }, kbConfidence: 0, needsLiveData: false, complex: false, spentTodayUsd: 0 }, s, up).tier).toBe('approval'))
-  it('حقن ⇒ موظف', () => expect(route({ signals: { ...calm, injection: true }, kbConfidence: 0, needsLiveData: false, complex: false, spentTodayUsd: 0 }, s, up).tier).toBe('human'))
-  it('تجاوز السقف ⇒ لا نموذج قوي', () => expect(route({ signals: calm, kbConfidence: 0, needsLiveData: false, complex: true, spentTodayUsd: 5 }, s, up).provider?.id).toBe('qwen'))
-  it('كل المزوّدين معطلون ⇒ موظف (الرسالة لا تضيع)', () => expect(route({ signals: calm, kbConfidence: 0, needsLiveData: false, complex: false, spentTodayUsd: 0 }, s, () => false).tier).toBe('human'))
+  const base = { signals: calm, kbConfidence: 0, kbMinConfidence: 0.82, intent: 'general' as const }
+  it('FAQ معتمد ⇒ بلا نموذج', () => expect(decideTier({ ...base, kbConfidence: 0.9 }).tier).toBe('kb'))
+  it('السعر دائمًا من المصدر الحي حتى لو طابق FAQ', () => expect(decideTier({ ...base, kbConfidence: 0.95, intent: 'sales' }).tier).toBe('model'))
+  it('طلب استرجاع ⇒ موافقة إدارية', () => expect(decideTier({ ...base, signals: { ...calm, sensitive: 'REFUND' } }).tier).toBe('approval'))
+  it('حقن ⇒ موظف', () => expect(decideTier({ ...base, signals: { ...calm, injection: true } }).tier).toBe('human'))
   it('قاطع الدائرة', () => {
     const cb = new CircuitBreaker(2, 1000)
     cb.failure(0)

@@ -1,43 +1,33 @@
 /**
- * الموجّه الهجين: أرخص طبقة تكفي، مع سقف تكلفة وقاطع دائرة لكل مزوّد.
- * المزوّدون يُضبطون من لوحة التحكم (لا من الشيفرة): أي واجهة OpenAI-متوافقة (Ollama/Qwen/Llama/vLLM)
- * أو Anthropic Messages API.
+ * الطبقة 0–1 قبل أي محرك: هل نحتاج نموذجًا أصلًا؟ ولأي نوع استفسار؟
+ * اختيار المحرك نفسه (Claude MCP / محلي / API) في src/ai/engine.ts حسب إعدادات اللوحة.
  */
+import type { IntentClass } from '../ai/settings.js'
 import type { IntentSignals } from '../policy/intent.js'
 
-export type Tier = 'kb' | 'tools' | 'light' | 'strong' | 'human' | 'approval'
+export type Tier = 'kb' | 'approval' | 'human' | 'model'
 
-export interface ProviderConfig {
-  id: string
-  kind: 'anthropic' | 'openai_compatible'
-  model: string
-  baseUrl?: string
-  /** دولار لكل مليون رمز (للتقدير) */
-  inputUsdPerMTok: number
-  outputUsdPerMTok: number
-}
-
-export interface RouterSettings {
-  light: ProviderConfig | null
-  strong: ProviderConfig | null
-  kbMinConfidence: number
-  dailyBudgetUsd: number
-}
-
-export interface RouteInput {
+export interface TierInput {
   signals: IntentSignals
   kbConfidence: number
-  /** سؤال عن بيانات شخصية/طلب/سعر حي */
-  needsLiveData: boolean
-  /** تعدد خطوات أو تشخيص */
-  complex: boolean
-  spentTodayUsd: number
+  kbMinConfidence: number
+  intent: IntentClass
 }
 
-export interface RouteDecision {
+export interface TierDecision {
   tier: Tier
-  provider: ProviderConfig | null
+  intent: IntentClass
   why: string
+}
+
+export function decideTier(i: TierInput): TierDecision {
+  if (i.signals.sensitive) return { tier: 'approval', intent: i.intent, why: `طلب حساس: ${i.signals.sensitive}` }
+  if (i.signals.injection) return { tier: 'human', intent: i.intent, why: 'محاولة تجاوز التعليمات' }
+  if (i.signals.angry) return { tier: 'human', intent: i.intent, why: 'غضب/تهديد — موظف أفضل' }
+  // الأسعار وبيانات التلميذ والطلبات تأتي دائمًا من المصدر الحي عبر الأدوات، حتى لو طابقت FAQ
+  const live = i.intent === 'student_data' || i.intent === 'sales'
+  if (!live && i.kbConfidence >= i.kbMinConfidence) return { tier: 'kb', intent: i.intent, why: 'إجابة معتمدة من قاعدة المعرفة' }
+  return { tier: 'model', intent: i.intent, why: live ? 'بيانات حية عبر أدوات MCP' : 'يحتاج محركًا' }
 }
 
 export class CircuitBreaker {
@@ -62,30 +52,4 @@ export class CircuitBreaker {
     this.failures++
     if (this.failures >= this.threshold) this.openedAt = now
   }
-}
-
-export function route(i: RouteInput, s: RouterSettings, health: (p: ProviderConfig) => boolean): RouteDecision {
-  if (i.signals.sensitive) return { tier: 'approval', provider: null, why: `طلب حساس: ${i.signals.sensitive}` }
-  if (i.signals.injection) return { tier: 'human', provider: null, why: 'محاولة تجاوز التعليمات' }
-  if (i.signals.angry) return { tier: 'human', provider: null, why: 'غضب/تهديد — موظف أفضل' }
-  if (!i.needsLiveData && i.kbConfidence >= s.kbMinConfidence) return { tier: 'kb', provider: null, why: 'إجابة معتمدة من قاعدة المعرفة' }
-
-  const overBudget = i.spentTodayUsd >= s.dailyBudgetUsd
-  const usable = (p: ProviderConfig | null) => (p && health(p) ? p : null)
-  const light = usable(s.light)
-  const strong = overBudget ? null : usable(s.strong)
-
-  if (i.complex) {
-    if (strong) return { tier: 'strong', provider: strong, why: 'حالة معقدة' }
-    if (light) return { tier: 'light', provider: light, why: overBudget ? 'السقف اليومي بلغ — نموذج خفيف' : 'النموذج القوي متعطل — خفيف' }
-    return { tier: 'human', provider: null, why: 'لا مزوّد متاح' }
-  }
-  if (i.needsLiveData && light) return { tier: 'tools', provider: light, why: 'بيانات حية عبر الأدوات' }
-  if (light) return { tier: 'light', provider: light, why: 'محادثة عادية' }
-  if (strong) return { tier: i.needsLiveData ? 'tools' : 'strong', provider: strong, why: 'لا نموذج خفيف — القوي' }
-  return { tier: 'human', provider: null, why: overBudget ? 'السقف اليومي بلغ' : 'لا مزوّد متاح' }
-}
-
-export function estimateCostUsd(p: ProviderConfig, inputTokens: number, outputTokens: number): number {
-  return (inputTokens * p.inputUsdPerMTok + outputTokens * p.outputUsdPerMTok) / 1_000_000
 }

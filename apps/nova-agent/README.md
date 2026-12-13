@@ -7,6 +7,7 @@
 | [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) | نتيجة الفحص، العوائق، المراحل |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | البنية والمحرك الهجين |
 | [docs/MCP_TOOLS.md](docs/MCP_TOOLS.md) | الأدوات الـ44 (مولَّد من الشيفرة: `npm run docs:tools`) |
+| [docs/AI_ENGINES.md](docs/AI_ENGINES.md) | المحركات الستة، الأولوية، قواعد المدفوع |
 | [docs/SECURITY_POLICY.md](docs/SECURITY_POLICY.md) | الصلاحيات، التحقق، الحقن، الأسرار |
 | [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | قاعدة `nova_agent` |
 | [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) | ما أُنجز وما بقي |
