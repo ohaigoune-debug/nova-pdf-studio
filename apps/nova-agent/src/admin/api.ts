@@ -10,6 +10,7 @@ import { applyEngineSettings, AdminError, enginesView, testConnection, type Admi
 import type { EngineDeps } from '../ai/engine.js'
 import type { Db } from '../db/index.js'
 import { addDocument, type KbInput } from '../kb/index.js'
+import { extractText, fileTypeOf, MAX_KB_FILE_BYTES } from '../kb/extract.js'
 import { report, staffReply } from '../mcp/backend.js'
 import { claudeMcpLastSeen } from '../mcp/server.js'
 import type { PlatformClient } from '../platform/client.js'
@@ -216,6 +217,24 @@ export function createAdminApi(deps: AdminDeps) {
       const id = await addDocument(db, input, 'owner')
       await audit('kb_add', { id, title: input.title })
       return { ok: true, id }
+    }],
+    ['POST', /^kb\/upload$/, async (_a, b) => {
+      const name = String(b.fileName ?? '').slice(0, 200)
+      if (!fileTypeOf(name)) throw new HttpError(400, 'unsupported', 'الأنواع المقبولة: PDF، DOCX، TXT، Markdown، CSV')
+      const data = Buffer.from(String(b.base64 ?? ''), 'base64')
+      if (!data.length) throw new HttpError(400, 'empty', 'الملف فارغ')
+      if (data.length > MAX_KB_FILE_BYTES) throw new HttpError(413, 'too_large', 'الملف أكبر من 15 ميغا')
+      let text: string
+      try {
+        text = (await extractText(name, data)).replace(/\u0000/g, '').trim()
+      } catch {
+        throw new HttpError(400, 'unreadable', 'تعذّر قراءة النص من الملف')
+      }
+      if (text.length < 20) throw new HttpError(400, 'no_text', 'لم يُعثر على نص في الملف (هل هو صور ممسوحة؟)')
+      const title = (typeof b.title === 'string' && b.title.trim()) || name.replace(/\.[^.]+$/, '')
+      const id = await addDocument(db, { kind: 'file', title, body: text.slice(0, 500_000), status: b.status === 'draft' ? 'draft' : 'approved', sourceName: name }, 'owner')
+      await audit('kb_upload', { id, name, chars: text.length })
+      return { ok: true, id, chars: text.length }
     }],
     ['DELETE', /^kb\/([0-9a-f-]{36})$/, async (_a, _b, [id]) => {
       await db.query(`DELETE FROM kb_documents WHERE id=$1`, [id])

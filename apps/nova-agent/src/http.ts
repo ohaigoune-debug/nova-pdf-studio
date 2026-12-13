@@ -93,7 +93,8 @@ export function createHttpServer(deps: HttpDeps): Server {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:" })
         return res.end(deps.adminPage)
       }
-      const raw = ['POST', 'PUT', 'DELETE'].includes(req.method ?? '') ? (await readBody(req, 512_000)).toString('utf8') : ''
+      const maxBody = url.pathname === '/admin/api/kb/upload' ? 21_000_000 : 512_000
+      const raw = ['POST', 'PUT', 'DELETE'].includes(req.method ?? '') ? (await readBody(req, maxBody)).toString('utf8') : ''
       if (deps.admin && (await deps.admin(req, res, url, raw))) return
       if (await deps.mcp(req, res, url, raw)) return
       json(404, { error: 'not_found' })
