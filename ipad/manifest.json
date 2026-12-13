@@ -1,0 +1,95 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5E16571E-2A89-4AE3-B9BE-177879F4FA77",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "245FDC90-8D11-4482-B874-8AAF837CEAFF.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "06-teleprompter-settings_0_7B57BE6B-7D6A-4080-86DA-4A45DB81F22A.png",
+        "timestamp" : 1797160624.568
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5E16571E-2A89-4AE3-B9BE-177879F4FA77",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "ADACF622-D9DA-4A4A-A7E1-1A4370BB872E.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "05-teleprompter-scrolling_0_3A5AC7AB-F0E6-49B5-A9A9-B4A411EB8580.png",
+        "timestamp" : 1797160620.02
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5E16571E-2A89-4AE3-B9BE-177879F4FA77",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "92765DCD-E264-4434-AC00-8217717F9782.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "04-teleprompter_0_63203EF4-5992-4A69-8B1A-E9A523787A8B.png",
+        "timestamp" : 1797160611.99
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5E16571E-2A89-4AE3-B9BE-177879F4FA77",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "D965FA53-4205-449B-ABF9-FF3A221B55B9.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "03-editor_0_4A4AA391-66F4-4BAF-92D6-D23B3D55F874.png",
+        "timestamp" : 1797160609.308
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5E16571E-2A89-4AE3-B9BE-177879F4FA77",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "5630C3CE-EDEA-4768-AED3-AA7C063BC139.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02-scripts_0_9D8B94F5-4B00-47F0-9C90-C616421CD3E0.png",
+        "timestamp" : 1797160604.595
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5E16571E-2A89-4AE3-B9BE-177879F4FA77",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "1CDF1F90-EBE2-4406-A528-731C005DB2C8.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "01-home_0_637F2ACC-58F7-4F20-95CD-E3C6CC29C151.png",
+        "timestamp" : 1797160594.667
+      }
+    ],
+    "testIdentifier" : "NovaStudioUITests/testMainScreens()",
+    "testIdentifierURL" : "test://com.apple.xcode/NovaStudio/NovaStudioUITests/NovaStudioUITests/testMainScreens"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5E16571E-2A89-4AE3-B9BE-177879F4FA77",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "AE6A76F8-D0F5-4EF2-8BBC-BED1BECF42C4.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "09-settings_0_A6F3253D-EB11-4EF5-956B-08E03905A051.png",
+        "timestamp" : 1797160663.257
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5E16571E-2A89-4AE3-B9BE-177879F4FA77",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "63DB8EAA-AC43-48BB-84FA-9E3BCF6577C9.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "08-projects_0_B35AF1CA-BA02-4D59-B4F3-5F1CA62F8CF8.png",
+        "timestamp" : 1797160655.724
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5E16571E-2A89-4AE3-B9BE-177879F4FA77",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "6E37AF95-5742-4FA2-8208-EF2B7F6BD102.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "07-recordings_0_3CD25D08-CBFC-452A-9D3B-CE6E8EA4C73D.png",
+        "timestamp" : 1797160648.728
+      }
+    ],
+    "testIdentifier" : "NovaStudioUITests/testOtherTabs()",
+    "testIdentifierURL" : "test://com.apple.xcode/NovaStudio/NovaStudioUITests/NovaStudioUITests/testOtherTabs"
+  }
+]

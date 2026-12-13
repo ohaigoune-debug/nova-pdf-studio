@@ -1,0 +1,95 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+        "deviceName" : "iPhone SE (3rd generation)",
+        "exportedFileName" : "C8AEC972-C207-4D4A-8ECA-42672F3017DD.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "06-teleprompter-settings_0_CB6BA106-C954-4527-AA40-DB68BBC12AAC.png",
+        "timestamp" : 1797160287.737
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+        "deviceName" : "iPhone SE (3rd generation)",
+        "exportedFileName" : "BDD09471-69FB-40C7-96B3-BC8514B7D2FD.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "05-teleprompter-scrolling_0_8E0ED80C-FE89-407C-B376-8B427ABC915E.png",
+        "timestamp" : 1797160284.103
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+        "deviceName" : "iPhone SE (3rd generation)",
+        "exportedFileName" : "A01AF84E-3277-4F7C-AD21-299D3A56EB5A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "04-teleprompter_0_27936A44-BF03-41C5-835F-14193C64D023.png",
+        "timestamp" : 1797160276.694
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+        "deviceName" : "iPhone SE (3rd generation)",
+        "exportedFileName" : "3DD59F93-6179-4D65-836C-DD4BD75CEE11.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "03-editor_0_F499E3D9-C7E8-47B4-BC42-258A7FD4A148.png",
+        "timestamp" : 1797160274.405
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+        "deviceName" : "iPhone SE (3rd generation)",
+        "exportedFileName" : "D5908FC6-002F-4702-B4B8-05BE0688A366.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02-scripts_0_F281CB88-B2F3-49BD-9A05-C6A6E0F400F2.png",
+        "timestamp" : 1797160271.313
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+        "deviceName" : "iPhone SE (3rd generation)",
+        "exportedFileName" : "24F9B720-80C0-404F-913D-ACFBC659948C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "01-home_0_6DE0759B-335B-491A-A28F-2B3008384EA4.png",
+        "timestamp" : 1797160264.71
+      }
+    ],
+    "testIdentifier" : "NovaStudioUITests/testMainScreens()",
+    "testIdentifierURL" : "test://com.apple.xcode/NovaStudio/NovaStudioUITests/NovaStudioUITests/testMainScreens"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+        "deviceName" : "iPhone SE (3rd generation)",
+        "exportedFileName" : "4D2BEB90-D5A2-4918-B68F-65232706CED6.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "09-settings_0_9268F333-6303-4E13-A273-EEB7E01F8D14.png",
+        "timestamp" : 1797160315.936
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+        "deviceName" : "iPhone SE (3rd generation)",
+        "exportedFileName" : "52A024B2-8E40-41E8-BF2D-012B6C333D78.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "08-projects_0_A1992FAC-B2AA-4723-923F-2EB75A13CA94.png",
+        "timestamp" : 1797160310.981
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+        "deviceName" : "iPhone SE (3rd generation)",
+        "exportedFileName" : "34282CCC-4926-4CEA-B45C-830D9201FD05.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "07-recordings_0_D9560B92-871B-4A05-B227-876AD1BFB2F7.png",
+        "timestamp" : 1797160306.656
+      }
+    ],
+    "testIdentifier" : "NovaStudioUITests/testOtherTabs()",
+    "testIdentifierURL" : "test://com.apple.xcode/NovaStudio/NovaStudioUITests/NovaStudioUITests/testOtherTabs"
+  }
+]
