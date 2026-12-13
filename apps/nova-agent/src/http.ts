@@ -13,6 +13,9 @@ import { parseWebhook, verifyMetaSignature, verifySubscription } from './meta/we
 export interface HttpDeps {
   db: Db
   mcp: (req: IncomingMessage, res: import('node:http').ServerResponse, url: URL, body: string) => Promise<boolean>
+  admin?: (req: IncomingMessage, res: import('node:http').ServerResponse, url: URL, body: string) => Promise<boolean>
+  adminPage?: string
+  platformHealth?: () => Promise<{ ok: boolean; message: string }>
   meta: { appId: string; appSecret: string; verifyToken: string }
   maxBodyBytes?: number
 }
@@ -60,7 +63,9 @@ export function createHttpServer(deps: HttpDeps): Server {
 
       if (url.pathname === '/health') {
         const db = await deps.db.query<{ n: number }>(`SELECT count(*)::int n FROM jobs WHERE status='queued'`).then((r) => r.rows[0]!.n).catch(() => null)
-        return json(db === null ? 503 : 200, { ok: db !== null, db: db !== null, queued: db })
+        const platform = deps.platformHealth ? await deps.platformHealth().catch(() => ({ ok: false, message: 'error' })) : undefined
+        // لا يكشف أي سرّ: حالة القاعدة والطابور، وحالة الاتصال بالمنصة برمز الخطأ فقط
+        return json(db === null ? 503 : 200, { ok: db !== null, db: db !== null, queued: db, platform: platform ? { ok: platform.ok, detail: platform.ok ? 'ok' : (/\(([A-Z_]+[^)]*)\)/.exec(platform.message)?.[1] ?? 'error') } : undefined })
       }
 
       if (url.pathname === '/webhooks/meta') {
@@ -84,7 +89,12 @@ export function createHttpServer(deps: HttpDeps): Server {
         }
       }
 
-      const raw = req.method === 'POST' ? (await readBody(req, 256_000)).toString('utf8') : ''
+      if ((url.pathname === '/admin' || url.pathname === '/admin/') && req.method === 'GET' && deps.adminPage) {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:" })
+        return res.end(deps.adminPage)
+      }
+      const raw = ['POST', 'PUT', 'DELETE'].includes(req.method ?? '') ? (await readBody(req, 512_000)).toString('utf8') : ''
+      if (deps.admin && (await deps.admin(req, res, url, raw))) return
       if (await deps.mcp(req, res, url, raw)) return
       json(404, { error: 'not_found' })
     } catch (e) {

@@ -1,0 +1,289 @@
+/**
+ * واجهة الإدارة /admin/api/* — تخدم تطبيق الآيفون ولوحة الويب معًا.
+ * الدخول بكلمة سر المالك (نفسها كلمة موصل Claude) ⇒ رمز جلسة 30 يومًا (مخزَّن مُجزَّأ).
+ * العمليات الحساسة (اعتماد محرك مدفوع، تفعيل المدفوع، البتّ في الموافقات) تتطلب إعادة إرسال كلمة السر
+ * في الطلب نفسه — التطبيق لا يرسلها إلا بعد بصمة الوجه. التحقق في الخادم، لا في التطبيق.
+ */
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { applyEngineSettings, AdminError, enginesView, testConnection, type AdminActor, type SettingsPatch } from '../ai/admin.js'
+import type { EngineDeps } from '../ai/engine.js'
+import type { Db } from '../db/index.js'
+import { addDocument, type KbInput } from '../kb/index.js'
+import { report, staffReply } from '../mcp/backend.js'
+import { claudeMcpLastSeen } from '../mcp/server.js'
+import type { PlatformClient } from '../platform/client.js'
+import { redact } from '../policy/redact.js'
+import { loadEngineSettings } from '../worker.js'
+import { SENSITIVE_ACTIONS, type SensitiveAction } from '../policy/catalog.js'
+
+const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+const SESSION_TTL = 30 * 86_400_000
+export const ACTION_AR: Record<SensitiveAction, string> = {
+  ACTIVATE_SUBSCRIPTION: 'تفعيل اشتراك',
+  EXTEND_SUBSCRIPTION: 'تمديد اشتراك',
+  CHANGE_PRICE: 'تغيير سعر',
+  GRANT_DISCOUNT: 'تخفيض',
+  CANCEL_ORDER: 'إلغاء طلب',
+  REFUND: 'استرجاع مبلغ',
+  DELETE_ACCOUNT: 'حذف حساب',
+  EDIT_EXAM_RESULT: 'تعديل نتيجة',
+  CHANGE_PAYMENT_DATA: 'تغيير بيانات الدفع',
+  CHANGE_USER_ROLE: 'تغيير صلاحيات'
+}
+
+export interface AdminDeps {
+  db: Db
+  platform: PlatformClient
+  ownerPassword: string
+  engine: Pick<EngineDeps, 'ledger' | 'keyFor' | 'breakers' | 'fetchImpl'>
+}
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string
+  ) {
+    super(message)
+  }
+}
+
+function safeEqual(a: string, b: string) {
+  const x = Buffer.from(a)
+  const y = Buffer.from(b)
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+
+export async function platformHealth(platform: PlatformClient): Promise<{ ok: boolean; message: string }> {
+  try {
+    await platform.call('list_available_courses', 'health', {})
+    return { ok: true, message: 'متصلة' }
+  } catch (e) {
+    const code = (e as { code?: string }).code ?? (e as Error).name
+    const status = (e as { status?: number }).status
+    const hint: Record<string, string> = { GATEWAY_DISABLED: 'البوابة مطفأة في المنصة (المفتاح غير مضبوط)', UNAUTHORIZED: 'المفتاح لا يطابق بين الخادمين', UNKNOWN_TOOL: 'نسخة المنصة لا تحوي البوابة بعد', HTTP_ERROR: 'المنصة لا تستجيب كما يجب' }
+    return { ok: false, message: `${hint[code] ?? 'تعذّر الاتصال'} (${code}${status ? ` ${status}` : ''})` }
+  }
+}
+
+export function createAdminApi(deps: AdminDeps) {
+  const { db } = deps
+  const failures: number[] = []
+  const locked = () => {
+    const t = Date.now()
+    while (failures.length && t - failures[0]! > 15 * 60_000) failures.shift()
+    return failures.length >= 10
+  }
+  const passwordOk = (p: unknown) => typeof p === 'string' && deps.ownerPassword.length >= 8 && safeEqual(p, deps.ownerPassword)
+
+  async function actor(req: IncomingMessage, body: Record<string, unknown>): Promise<AdminActor> {
+    const m = /^Bearer (nad_[\w-]{20,80})$/.exec(req.headers.authorization ?? '')
+    if (!m) throw new HttpError(401, 'unauthorized', 'سجّل الدخول')
+    const r = await db.query(`UPDATE admin_sessions SET last_used_at=now() WHERE token_hash=$1 AND expires_at > now() RETURNING token_hash`, [sha(m[1]!)])
+    if (!r.rows.length) throw new HttpError(401, 'unauthorized', 'انتهت الجلسة')
+    let reauthAt: Date | undefined
+    if (body.password !== undefined) {
+      if (locked()) throw new HttpError(429, 'locked', 'محاولات خاطئة كثيرة — انتظر 15 دقيقة')
+      if (!passwordOk(body.password)) {
+        failures.push(Date.now())
+        throw new HttpError(403, 'bad_password', 'كلمة السر غير صحيحة')
+      }
+      reauthAt = new Date()
+    }
+    return { id: 'owner', role: 'admin', reauthAt }
+  }
+
+  const audit = (action: string, details: unknown) => db.query(`INSERT INTO audit_log (actor, action, details) VALUES ('owner',$1,$2)`, [action, JSON.stringify(details)])
+  const setting = async (key: string, value: unknown) => db.query(`INSERT INTO settings (key, value, updated_by) VALUES ($1,$2,'owner') ON CONFLICT (key) DO UPDATE SET value=$2, updated_by='owner', updated_at=now()`, [key, JSON.stringify(value)])
+
+  async function engines() {
+    const s = await loadEngineSettings(db)
+    const ledger = deps.engine.ledger as { refresh?: () => Promise<void> }
+    if (typeof ledger.refresh === 'function') await ledger.refresh()
+    return { s, view: enginesView(s, { ...deps.engine, settings: s }, { claudeMcpLastSeenAt: await claudeMcpLastSeen(db) }) }
+  }
+
+  const convSelect = `SELECT c.id, c.channel, c.display_name, c.needs_human, c.needs_human_reason, c.auto_reply_paused, c.awaiting_claude_since IS NOT NULL awaiting, c.status,
+      (SELECT text FROM messages m WHERE m.conversation_id=c.id ORDER BY created_at DESC LIMIT 1) last_text,
+      (SELECT max(created_at) FROM messages m WHERE m.conversation_id=c.id) last_at
+    FROM conversations c`
+  const convOut = (r: any) => ({ id: r.id, channel: r.channel, displayName: r.display_name, lastText: r.last_text ? redact(r.last_text).slice(0, 200) : null, lastAt: r.last_at ? new Date(r.last_at).toISOString() : null, needsHuman: r.needs_human, needsHumanReason: r.needs_human_reason, autoReplyPaused: r.auto_reply_paused, awaitingClaude: r.awaiting, status: r.status })
+
+  type Handler = (a: AdminActor, body: any, params: string[], q: URLSearchParams) => Promise<unknown>
+  const routes: [string, RegExp, Handler][] = [
+    ['GET', /^dashboard$/, async () => {
+      const today = `(m.created_at AT TIME ZONE 'Africa/Algiers')::date = (now() AT TIME ZONE 'Africa/Algiers')::date`
+      const one = async (sql: string, params: unknown[] = []) => Number(Object.values((await db.query<Record<string, unknown>>(sql, params)).rows[0] ?? { v: 0 })[0] ?? 0)
+      const messages = await one(`SELECT count(*) FROM messages m WHERE m.direction='in' AND ${today}`)
+      const conversations = await one(`SELECT count(DISTINCT m.conversation_id) FROM messages m WHERE m.direction='in' AND ${today}`)
+      const autoReplies = await one(`SELECT count(*) FROM messages m WHERE m.author='bot' AND ${today}`)
+      const solved = await one(`SELECT count(DISTINCT m.conversation_id) FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE m.author='bot' AND NOT c.needs_human AND ${today}`)
+      const avg = await one(`SELECT coalesce(avg(extract(epoch FROM (o.created_at - m.created_at))),0)::int FROM messages m JOIN LATERAL (SELECT created_at FROM messages o WHERE o.conversation_id=m.conversation_id AND o.direction='out' AND o.created_at > m.created_at ORDER BY created_at LIMIT 1) o ON true WHERE m.direction='in' AND ${today}`)
+      const needsHuman = await one(`SELECT count(*) FROM conversations WHERE needs_human`)
+      const pendingApprovals = await one(`SELECT count(*) FROM approvals WHERE status='PENDING'`)
+      const cost = await one(`SELECT coalesce(sum(cost_usd),0)::float FROM ai_usage WHERE day=(now() AT TIME ZONE 'Africa/Algiers')::date`)
+      const kill = (await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key='kill_switch'`)).rows[0]?.value === true
+      const week = (await db.query<{ day: string; n: number }>(`SELECT to_char(d, 'MM-DD') AS day, (SELECT count(*)::int FROM messages m WHERE m.direction='in' AND (m.created_at AT TIME ZONE 'Africa/Algiers')::date = d) AS n FROM generate_series((now() AT TIME ZONE 'Africa/Algiers')::date - 6, (now() AT TIME ZONE 'Africa/Algiers')::date, interval '1 day') AS d ORDER BY d`)).rows
+      const { s } = await engines()
+      return {
+        today: { messages, conversations, autoReplies, autoResolvedPct: conversations ? Math.round((100 * solved) / conversations) : 0, avgFirstReplySec: avg, needsHuman, pendingApprovals, aiCostUsd: cost },
+        killSwitch: kill,
+        platform: await platformHealth(deps.platform),
+        engines: { primary: s.primary, primaryLabel: s.providers.find((p) => p.id === s.primary)?.label ?? s.primary, paidEnabled: s.paidEnabled },
+        week: week.map((w) => ({ day: w.day, messages: w.n }))
+      }
+    }],
+    ['GET', /^conversations$/, async (_a, _b, _p, q) => {
+      const where: string[] = []
+      const params: unknown[] = []
+      const f = q.get('filter') ?? 'all'
+      if (f === 'human') where.push('c.needs_human')
+      if (f === 'claude') where.push('c.awaiting_claude_since IS NOT NULL')
+      const ch = q.get('channel')
+      if (ch && ['facebook', 'instagram', 'platform'].includes(ch)) where.push(`c.channel=$${params.push(ch)}`)
+      const s = (q.get('q') ?? '').trim()
+      if (s) where.push(`EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.text ILIKE $${params.push(`%${s.slice(0, 80)}%`)})`)
+      const rows = (await db.query(`${convSelect} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.updated_at DESC LIMIT 100`, params)).rows
+      return { conversations: rows.map(convOut) }
+    }],
+    ['GET', /^conversations\/([0-9a-f-]{36})$/, async (_a, _b, [id]) => {
+      const c = (await db.query(`${convSelect} WHERE c.id=$1`, [id])).rows[0]
+      if (!c) throw new HttpError(404, 'not_found', 'محادثة غير موجودة')
+      const msgs = (await db.query<any>(`SELECT id, author, text, created_at, provider FROM messages WHERE conversation_id=$1 ORDER BY created_at ASC LIMIT 300`, [id])).rows
+      return { conversation: convOut(c), messages: msgs.map((m) => ({ id: m.id, author: m.author, text: m.text, at: new Date(m.created_at).toISOString(), provider: m.provider })) }
+    }],
+    ['POST', /^conversations\/([0-9a-f-]{36})\/reply$/, async (_a, b, [id]) => {
+      const text = String(b.text ?? '').trim()
+      if (!text || text.length > 2000) throw new HttpError(400, 'invalid', 'نص الرد فارغ أو طويل')
+      await staffReply(db, id!, text, 'owner')
+      await audit('reply', { conversationId: id })
+      return { ok: true }
+    }],
+    ['POST', /^conversations\/([0-9a-f-]{36})\/pause$/, async (_a, b, [id]) => {
+      await db.query(`UPDATE conversations SET auto_reply_paused=$2, updated_at=now() WHERE id=$1`, [id, Boolean(b.paused)])
+      await audit(b.paused ? 'pause_conversation' : 'resume_conversation', { conversationId: id })
+      return { ok: true }
+    }],
+    ['GET', /^approvals$/, async (_a, _b, _p, q) => {
+      const pending = (q.get('status') ?? 'PENDING') === 'PENDING'
+      const rows = (await db.query<any>(`SELECT * FROM approvals WHERE ${pending ? `status='PENDING'` : `status <> 'PENDING'`} ORDER BY created_at DESC LIMIT 100`)).rows
+      return { approvals: rows.map((r) => ({ id: r.id, action: r.action, actionLabel: ACTION_AR[r.action as SensitiveAction] ?? r.action, reason: r.reason, conversationId: r.conversation_id, status: r.status, createdAt: new Date(r.created_at).toISOString(), decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null })) }
+    }],
+    ['POST', /^approvals\/([0-9a-f-]{36})\/decide$/, async (a, b, [id]) => {
+      if (!a.reauthAt) throw new HttpError(403, 'reauth_required', 'تأكيد الهوية مطلوب')
+      const decision = b.decision === 'APPROVED' ? 'APPROVED' : b.decision === 'REJECTED' ? 'REJECTED' : null
+      if (!decision) throw new HttpError(400, 'invalid', 'قرار غير صالح')
+      const r = await db.query(`UPDATE approvals SET status=$2, decided_by='owner', decided_at=now() WHERE id=$1 AND status='PENDING' RETURNING id`, [id, decision])
+      if (!r.rows.length) throw new HttpError(409, 'already_decided', 'الطلب حُسم من قبل')
+      await audit(`approval_${decision.toLowerCase()}`, { approvalId: id })
+      return { ok: true }
+    }],
+    ['GET', /^engines$/, async () => (await engines()).view],
+    ['PUT', /^engines$/, async (a, b) => {
+      const { password: _pw, ...patch } = b ?? {}
+      // تفعيل المدفوع أو اعتماد محرك مدفوع = عملية حساسة
+      if ((patch.paidEnabled === true || (Array.isArray(patch.approvePaid) && patch.approvePaid.length)) && !a.reauthAt) throw new HttpError(403, 'reauth_required', 'تأكيد الهوية مطلوب')
+      const { s } = await engines()
+      try {
+        const r = applyEngineSettings(s, patch as SettingsPatch, a)
+        await setting('ai.engines', r.settings)
+        for (const e of r.audit) await audit(e.action, e.details)
+      } catch (e) {
+        if (e instanceof AdminError) throw new HttpError(e.code === 'FORBIDDEN' ? 403 : e.code === 'REAUTH_REQUIRED' ? 403 : 400, e.code.toLowerCase(), e.message)
+        throw e
+      }
+      return (await engines()).view
+    }],
+    ['POST', /^engines\/([a-z0-9_-]{2,32})\/test$/, async (a, _b, [id]) => {
+      const { s } = await engines()
+      return testConnection(s, id!, { keyFor: deps.engine.keyFor, fetchImpl: deps.engine.fetchImpl, ledger: deps.engine.ledger, claudeMcpLastSeenAt: await claudeMcpLastSeen(db) }, a)
+    }],
+    ['POST', /^killswitch$/, async (_a, b) => {
+      await setting('kill_switch', Boolean(b.on))
+      await audit(b.on ? 'kill_switch_on' : 'kill_switch_off', {})
+      return { ok: true }
+    }],
+    ['GET', /^kb$/, async () => {
+      const rows = (await db.query<any>(`SELECT d.id, d.title, d.kind, d.status, d.updated_at, (SELECT count(*)::int FROM kb_chunks c WHERE c.document_id=d.id) chunks FROM kb_documents d WHERE d.status <> 'archived' ORDER BY d.updated_at DESC LIMIT 500`)).rows
+      return { documents: rows.map((r) => ({ id: r.id, title: r.title, kind: r.kind, status: r.status, chunks: r.chunks, updatedAt: new Date(r.updated_at).toISOString() })) }
+    }],
+    ['POST', /^kb$/, async (_a, b) => {
+      const kinds = ['faq', 'policy', 'guide', 'lesson', 'url', 'file']
+      if (!kinds.includes(b.kind) || typeof b.title !== 'string' || b.title.trim().length < 2) throw new HttpError(400, 'invalid', 'عنوان أو نوع غير صالح')
+      if (b.kind === 'faq' && (typeof b.answer !== 'string' || b.answer.trim().length < 2)) throw new HttpError(400, 'invalid', 'الجواب مطلوب')
+      const input: KbInput = { kind: b.kind, title: b.title.trim(), questions: typeof b.questions === 'string' ? b.questions.slice(0, 4000) : undefined, answer: typeof b.answer === 'string' ? b.answer.slice(0, 4000) : undefined, body: typeof b.body === 'string' ? b.body.slice(0, 200_000) : undefined, status: b.status === 'approved' ? 'approved' : 'draft', sourceName: typeof b.sourceName === 'string' ? b.sourceName.slice(0, 200) : undefined }
+      const id = await addDocument(db, input, 'owner')
+      await audit('kb_add', { id, title: input.title })
+      return { ok: true, id }
+    }],
+    ['DELETE', /^kb\/([0-9a-f-]{36})$/, async (_a, _b, [id]) => {
+      await db.query(`DELETE FROM kb_documents WHERE id=$1`, [id])
+      await audit('kb_delete', { id })
+      return { ok: true }
+    }],
+    ['GET', /^reports\/(daily|weekly)$/, async (_a, _b, [kind], q) => report(db, q.get('date') ?? undefined, kind === 'weekly' ? 7 : 1)],
+    ['GET', /^audit$/, async () => {
+      const a = (await db.query<any>(`SELECT actor, action, details, created_at FROM audit_log ORDER BY id DESC LIMIT 100`)).rows
+      const m = (await db.query<any>(`SELECT tool, caller, provider_id, outcome, deny_reason, duration_ms, created_at FROM mcp_calls ORDER BY id DESC LIMIT 100`)).rows
+      return { audit: a.map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })), mcpCalls: m.map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })) }
+    }],
+    ['GET', /^persona$/, async () => ({ persona: (await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key='persona'`)).rows[0]?.value ?? '' })],
+    ['PUT', /^persona$/, async (_a, b) => {
+      const p = String(b.persona ?? '').slice(0, 2000)
+      await setting('persona', p)
+      await audit('persona', { length: p.length })
+      return { ok: true }
+    }],
+    ['POST', /^devices$/, async (_a, b) => {
+      if (typeof b.apnsToken !== 'string' || !/^[0-9a-f]{32,200}$/i.test(b.apnsToken)) throw new HttpError(400, 'invalid', 'رمز غير صالح')
+      await db.query(`INSERT INTO devices (apns_token) VALUES ($1) ON CONFLICT DO NOTHING`, [b.apnsToken])
+      return { ok: true }
+    }]
+  ]
+
+  return async function handle(req: IncomingMessage, res: ServerResponse, url: URL, rawBody: string): Promise<boolean> {
+    if (!url.pathname.startsWith('/admin/api/')) return false
+    const send = (status: number, data: unknown) => {
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+      res.end(JSON.stringify(data))
+    }
+    const path = url.pathname.slice('/admin/api/'.length)
+    let body: Record<string, any> = {}
+    try {
+      body = rawBody ? JSON.parse(rawBody) : {}
+    } catch {
+      return send(400, { error: 'bad_json', message: 'طلب غير صالح' }), true
+    }
+    try {
+      if (!deps.ownerPassword || deps.ownerPassword.length < 8) throw new HttpError(503, 'disabled', 'الإدارة غير مفعّلة على الخادم')
+      if (req.method === 'POST' && path === 'login') {
+        if (locked()) throw new HttpError(429, 'locked', 'محاولات خاطئة كثيرة — انتظر 15 دقيقة')
+        if (!passwordOk(body.password)) {
+          failures.push(Date.now())
+          throw new HttpError(401, 'bad_password', 'كلمة السر غير صحيحة')
+        }
+        const token = `nad_${randomBytes(30).toString('base64url')}`
+        const expiresAt = new Date(Date.now() + SESSION_TTL)
+        await db.query(`INSERT INTO admin_sessions (token_hash, expires_at) VALUES ($1,$2)`, [sha(token), expiresAt])
+        await db.query(`DELETE FROM admin_sessions WHERE expires_at < now()`)
+        await audit('login', {})
+        return send(200, { token, expiresAt: expiresAt.toISOString() }), true
+      }
+      for (const [method, re, h] of routes) {
+        const m = re.exec(path)
+        if (m && req.method === method) {
+          const a = await actor(req, body)
+          return send(200, await h(a, body, m.slice(1), url.searchParams)), true
+        }
+      }
+      throw new HttpError(404, 'not_found', 'غير موجود')
+    } catch (e) {
+      if (e instanceof HttpError) return send(e.status, { error: e.code, message: e.message }), true
+      console.error('[admin]', (e as Error).message)
+      return send(500, { error: 'internal', message: 'خطأ في الخادم' }), true
+    }
+  }
+}
+
+export { SENSITIVE_ACTIONS }

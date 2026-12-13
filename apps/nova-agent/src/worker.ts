@@ -16,6 +16,8 @@ import { detectSignals } from './policy/intent.js'
 import type { PlatformClient } from './platform/client.js'
 import { DEFAULT_GUARDS, guard } from './queue/guards.js'
 import { decideTier } from './router/router.js'
+import { searchChunks, searchFaq } from './kb/index.js'
+import type { DbLedger } from './ai/ledger.js'
 
 /** تصنيف أولي بالكلمات (يكفي لاختيار المحرك؛ الفهم الحقيقي للمحرك نفسه) */
 export function classifyIntent(text: string): IntentClass {
@@ -39,6 +41,11 @@ export async function loadEngineSettings(db: Db): Promise<EngineSettings> {
   const r = await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key='ai.engines'`)
   const parsed = engineSettingsSchema.safeParse(r.rows[0]?.value)
   return parsed.success ? parsed.data : DEFAULT_ENGINE_SETTINGS
+}
+
+export async function settingNumber(db: Db, key: string, dflt: number): Promise<number> {
+  const v = (await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key=$1`, [key])).rows[0]?.value
+  return typeof v === 'number' && Number.isFinite(v) ? v : dflt
 }
 
 async function killSwitch(db: Db) {
@@ -93,7 +100,13 @@ export async function processReply(payload: { conversationId: string; idempotenc
 
   const signals = detectSignals(msg.text)
   const intent = classifyIntent(msg.text)
-  const tier = decideTier({ signals, kbConfidence: 0, kbMinConfidence: 0.82, intent })
+  const kbHit = await searchFaq(db, msg.text)
+  const kbMin = await settingNumber(db, 'kb.minConfidence', 0.82)
+  const tier = decideTier({ signals, kbConfidence: kbHit?.score ?? 0, kbMinConfidence: kbMin, intent })
+  if (tier.tier === 'kb' && kbHit) {
+    await botReply(db, conv.id, payload.idempotencyKey, kbHit.answer, { tier: 'kb', provider: 'kb' })
+    return 'kb'
+  }
   if (tier.tier === 'approval') {
     await db.query(`INSERT INTO approvals (conversation_id, action, reason, details, requested_by) VALUES ($1,$2,$3,'{}','agent_auto')`, [conv.id, signals.sensitive, msg.text.slice(0, 500)])
     await escalate(db, conv.id, `طلب موافقة: ${signals.sensitive}`)
@@ -116,7 +129,14 @@ export async function processReply(payload: { conversationId: string; idempotenc
     // المنصة غير متاحة: يكمل دون منحة (أدوات التلميذ ستُرفض وتُقترح إعادة المحاولة)
   }
   const settings = await loadEngineSettings(db)
-  const out = await respond({ turns, intent, ctx: { caller: 'agent_auto', conversationId: conv.id, grant, now }, claudeMcpPendingSince: conv.awaiting_claude_since ? new Date(conv.awaiting_claude_since) : null }, { ...deps.engine, settings, now: () => now })
+  const ledger = deps.engine.ledger as Partial<DbLedger>
+  if (typeof ledger.refresh === 'function') await ledger.refresh()
+  const persona = (await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key='persona'`)).rows[0]?.value
+  const reference = (await searchChunks(db, msg.text)).map((c) => `${c.title}: ${c.text}`)
+  const out = await respond(
+    { turns, intent, ctx: { caller: 'agent_auto', conversationId: conv.id, grant, now }, claudeMcpPendingSince: conv.awaiting_claude_since ? new Date(conv.awaiting_claude_since) : null, persona: typeof persona === 'string' ? persona : undefined, reference },
+    { ...deps.engine, settings, now: () => now }
+  )
 
   if (out.type === 'deferred_to_claude_mcp') {
     await db.query(`UPDATE conversations SET awaiting_claude_since=coalesce(awaiting_claude_since, $2), updated_at=now() WHERE id=$1`, [conv.id, now])
@@ -129,7 +149,6 @@ export async function processReply(payload: { conversationId: string; idempotenc
     return 'human'
   }
   await botReply(db, conv.id, payload.idempotencyKey, out.text, { provider: out.providerId, tier: 'model', costUsd: out.costUsd })
-  await db.query(`INSERT INTO ai_usage (day, provider, calls, cost_usd) VALUES ((now() AT TIME ZONE 'Africa/Algiers')::date, $1, 1, $2) ON CONFLICT (day, provider) DO UPDATE SET calls=ai_usage.calls+1, cost_usd=ai_usage.cost_usd+$2`, [out.providerId, out.costUsd])
   return 'replied'
 }
 

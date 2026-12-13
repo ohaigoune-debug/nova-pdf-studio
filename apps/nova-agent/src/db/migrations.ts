@@ -168,5 +168,39 @@ export const MIGRATIONS: string[] = [
     last_used_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now()
   )
+  `,
+  `
+  CREATE TABLE admin_sessions (
+    token_hash text PRIMARY KEY,
+    expires_at timestamptz NOT NULL,
+    last_used_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+
+  CREATE TABLE kb_documents (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    kind text NOT NULL DEFAULT 'faq' CHECK (kind IN ('faq','policy','guide','lesson','url','file')),
+    title text NOT NULL,
+    questions text,
+    answer text,
+    status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','approved','archived')),
+    source_name text,
+    updated_by text,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE kb_chunks (
+    id bigserial PRIMARY KEY,
+    document_id uuid NOT NULL REFERENCES kb_documents(id) ON DELETE CASCADE,
+    ordinal integer NOT NULL,
+    text text NOT NULL,
+    norm text NOT NULL
+  );
+  CREATE INDEX kb_chunks_doc_idx ON kb_chunks (document_id);
+
+  CREATE TABLE devices (
+    apns_token text PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )
   `
 ]

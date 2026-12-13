@@ -52,7 +52,7 @@ function dayRange(dateStr: string | undefined, days: number) {
   return { from, to }
 }
 
-async function report(db: Db, dateStr: string | undefined, days: number) {
+export async function report(db: Db, dateStr: string | undefined, days: number) {
   const { from, to } = dayRange(dateStr, days)
   const q = async <T,>(sql: string) => (await db.query<T>(sql, [from, to])).rows
   const [c] = await q<{ n: number }>(`SELECT count(DISTINCT conversation_id)::int n FROM messages WHERE direction='in' AND created_at >= $1 AND created_at < $2`)
