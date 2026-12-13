@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject var session: Session
@@ -170,10 +171,13 @@ struct KnowledgeScreen: View {
     @State private var docs: [KbDocument] = []
     @State private var error: String?
     @State private var adding = false
+    @State private var importing = false
+    @State private var uploadNote: String?
 
     var body: some View {
         List {
             if let error { ErrorBanner(message: error).listRowBackground(Color.clear) }
+            if let uploadNote { Text(uploadNote).font(Theme.font(13)).foregroundStyle(Theme.success).listRowBackground(Color.clear) }
             if docs.isEmpty && error == nil {
                 Text("لا توجد مستندات بعد. أضف سؤالًا متكررًا وجوابه المعتمد.").font(Theme.font(14)).foregroundStyle(Theme.secondaryText).listRowBackground(Color.clear)
             }
@@ -194,7 +198,17 @@ struct KnowledgeScreen: View {
         }
         .screenBackground()
         .navigationTitle("قاعدة المعرفة")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { adding = true } label: { Image(systemName: "plus") } } }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { adding = true } label: { Label("سؤال متكرر", systemImage: "questionmark.bubble") }
+                    Button { importing = true } label: { Label("رفع ملف (PDF، Word، CSV، نص)", systemImage: "doc.badge.plus") }
+                } label: { Image(systemName: "plus") }
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: KnowledgeScreen.fileTypes) { result in
+            if case .success(let url) = result { Task { await upload(url) } }
+        }
         .sheet(isPresented: $adding) { AddFaqSheet { await load() }.environmentObject(session) }
         .refreshable { await load() }
         .task { await load() }
@@ -206,6 +220,30 @@ struct KnowledgeScreen: View {
             docs = r.documents
             error = nil
         } catch {
+            self.error = session.handle(error)
+        }
+    }
+
+    static let fileTypes: [UTType] = [UTType.pdf, UTType.plainText, UTType.commaSeparatedText] + [UTType(filenameExtension: "docx"), UTType(filenameExtension: "md")].compactMap { $0 }
+
+    private func upload(_ url: URL) async {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else {
+            error = "تعذّر قراءة الملف"
+            return
+        }
+        guard data.count <= 15 * 1024 * 1024 else {
+            error = "الملف أكبر من 15 ميغا"
+            return
+        }
+        uploadNote = "جارٍ الرفع…"
+        do {
+            let _: OkResponse = try await session.api.request("POST", "kb/upload", body: ["fileName": url.lastPathComponent, "base64": data.base64EncodedString()])
+            uploadNote = "✓ رُفع «\(url.lastPathComponent)» واعتُمد"
+            await load()
+        } catch {
+            uploadNote = nil
             self.error = session.handle(error)
         }
     }

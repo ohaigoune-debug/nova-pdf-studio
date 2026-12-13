@@ -202,5 +202,6 @@ export const MIGRATIONS: string[] = [
     apns_token text PRIMARY KEY,
     created_at timestamptz NOT NULL DEFAULT now()
   )
-  `
+  `,
+  `ALTER TABLE devices ADD COLUMN env text NOT NULL DEFAULT 'production'`
 ]

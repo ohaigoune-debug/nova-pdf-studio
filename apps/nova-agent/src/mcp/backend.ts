@@ -9,6 +9,7 @@ import type { CallContext } from '../policy/authorize.js'
 import { hasPersonalData, redact } from '../policy/redact.js'
 import type { PlatformClient } from '../platform/client.js'
 import type { ToolBackend } from './executor.js'
+import { notifyAdmin } from '../notify/apns.js'
 
 type In = Record<string, any>
 
@@ -42,6 +43,7 @@ export async function staffReply(db: Db, conversationId: string, text: string, a
 
 export async function escalate(db: Db, conversationId: string, reason: string) {
   await db.query(`UPDATE conversations SET needs_human=true, needs_human_reason=$2, status='waiting_human', awaiting_claude_since=NULL, updated_at=now() WHERE id=$1`, [conversationId, reason.slice(0, 300)])
+  void notifyAdmin({ kind: reason.startsWith('طلب موافقة') ? 'approval' : 'human', title: reason.startsWith('طلب موافقة') ? 'طلب موافقة جديد' : 'محادثة تحتاج تدخلك', body: reason.slice(0, 120), dedupeKey: `conv:${conversationId}` }).catch(() => {})
 }
 
 function dayRange(dateStr: string | undefined, days: number) {

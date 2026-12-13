@@ -12,6 +12,7 @@ import { createMcp } from './mcp/server.js'
 import { platformClient } from './platform/client.js'
 import { CircuitBreaker } from './router/router.js'
 import { runOnce } from './worker.js'
+import { configureApns } from './notify/apns.js'
 
 const env = (k: string, d = '') => process.env[k] ?? d
 
@@ -21,6 +22,7 @@ async function main() {
   const backend = makeBackend(db, platform)
   const logger = dbCallLogger(db)
   const ownerPassword = env('ADMIN_PASSWORD') || env('MCP_OWNER_PASSWORD')
+  configureApns(db, { keyId: env('APNS_KEY_ID'), teamId: env('APNS_TEAM_ID'), keyP8: env('APNS_KEY_P8_BASE64') ? Buffer.from(env('APNS_KEY_P8_BASE64'), 'base64').toString('utf8') : '', bundleId: env('APNS_BUNDLE_ID', 'com.haigoune.novaagent') })
 
   // المحركات: المفاتيح من البيئة فقط؛ وجود مفتاح لا يفعّل المحرك (يلزم اعتماد المدير)
   const KEYS: Record<string, string> = { 'claude-api': env('ANTHROPIC_API_KEY'), openai: env('OPENAI_API_KEY'), gemini: env('GEMINI_API_KEY'), deepseek: env('DEEPSEEK_API_KEY') }

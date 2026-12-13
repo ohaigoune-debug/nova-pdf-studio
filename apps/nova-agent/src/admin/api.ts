@@ -256,7 +256,8 @@ export function createAdminApi(deps: AdminDeps) {
     }],
     ['POST', /^devices$/, async (_a, b) => {
       if (typeof b.apnsToken !== 'string' || !/^[0-9a-f]{32,200}$/i.test(b.apnsToken)) throw new HttpError(400, 'invalid', 'رمز غير صالح')
-      await db.query(`INSERT INTO devices (apns_token) VALUES ($1) ON CONFLICT DO NOTHING`, [b.apnsToken])
+      const env = b.env === 'sandbox' ? 'sandbox' : 'production'
+      await db.query(`INSERT INTO devices (apns_token, env) VALUES ($1,$2) ON CONFLICT (apns_token) DO UPDATE SET env=$2`, [b.apnsToken, env])
       return { ok: true }
     }]
   ]
