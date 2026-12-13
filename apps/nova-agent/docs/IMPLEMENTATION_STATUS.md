@@ -20,14 +20,22 @@
 - [x] خدمة قسم «محركات الذكاء الاصطناعي» (عرض، تعديل، اختبار اتصال) — الشاشات في المرحلة 6
 - [ ] حفظ الإعدادات والاستهلاك في القاعدة (المرحلة 2)
 
-## المرحلة 2 — Backend + MCP + أدوات القراءة ⏭️ التالية
+## المرحلة 2 — Backend + MCP + أدوات القراءة ✅ (13 ديسمبر، غير منشورة)
 
-- [ ] خادم HTTP (webhooks + `/mcp` + admin API) وقاعدة `nova_agent` بهجرات Drizzle
-- [ ] طابور Postgres (SKIP LOCKED) + retry + dead letter + outbox
-- [ ] **في المنصة (فرع `nova-agent-gateway` منفصل):** `/api/v1/agent/*` قراءة فقط + صفحة `agent-verify` + جدول `agent_verify_tokens` — بالاعتماد على خدمات المنصة الموجودة (`course-access`, `orders`, `support.service`)
-- [ ] OAuth للـMCP (نقل نمط `apps/nova-social/server/src/mcp.js`)
-- [ ] سجل `mcp_calls`
-- [ ] اختبار تكامل على PGlite (موجودة في المنصة) لكل أداة قراءة
+**2أ — في المنصة، فرع `nova-agent-gateway` (من `work`، غير مدموج):**
+- [x] `POST /api/v1/agent/{tool}` — توقيع HMAC + nonce لا يتكرر؛ مطفأة (503) دون `NOVA_AGENT_SERVICE_KEY`
+- [x] صفحة `/agent-verify/{token}`: التلميذ يؤكد هويته داخل المنصة، منحة 30 دقيقة لمحادثة واحدة
+- [x] 18 أداة تلميذ + 7 أدوات عامة من الكتالوج الحي؛ الكتابة الوحيدة فتح تذكرة دعم
+- [x] الترحيل 0066 (جدولان جديدان فقط) + down — 15 اختبارًا جديدًا + 170 قائمًا ناجحة
+
+**2ب — خادم Nova Agent (`apps/nova-agent`):**
+- [x] قاعدة `nova_agent` (pg في الإنتاج، PGlite للاختبار) بهجرات SQL مرقّمة
+- [x] خادم HTTP: `/health`، `/webhooks/meta` (توقيع + حفظ مرة واحدة + طابور)، موصل `/mcp` بـOAuth 2.1 + PKCE
+- [x] عامل الطابور (SKIP LOCKED، إعادة محاولة، dead) + مسار Claude عبر MCP ثم المحلي بعد المهلة
+- [x] أدوات محلية: الدفعة، الردود، الموافقات، الإيقاف، التقارير، التشخيص؛ سجل `mcp_calls`
+- [x] Dockerfile + docker-compose (حدود موارد، نفق Cloudflare، بلا منفذ عام)
+- [ ] الإرسال الفعلي إلى Meta من `outbox` (المرحلة 3)
+- [ ] حفظ الاستهلاك في القاعدة بدل الذاكرة (المرحلة 4)
 
 ## المرحلة 3–8
 

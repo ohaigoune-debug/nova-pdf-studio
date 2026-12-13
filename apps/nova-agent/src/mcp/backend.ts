@@ -1,0 +1,228 @@
+/**
+ * منفّذ الأدوات الفعلي خلف executeTool(): الأدوات المحلية (المحادثات، الدفعات، الموافقات، التقارير، التشخيص)
+ * تُنفَّذ على قاعدة nova_agent، وأدوات بيانات المنصة تذهب إلى البوابة الموقّعة.
+ * الصلاحيات حُسمت قبل الوصول إلى هنا (authorize)، والمخرجات تُنقّى بعده بمخطط zod.
+ */
+import type { Db } from '../db/index.js'
+import { diagnoseLogin, diagnoseVideo, type LoginSymptom, type VideoSymptom } from '../kb/diagnose.js'
+import type { CallContext } from '../policy/authorize.js'
+import { hasPersonalData, redact } from '../policy/redact.js'
+import type { PlatformClient } from '../platform/client.js'
+import type { ToolBackend } from './executor.js'
+
+type In = Record<string, any>
+
+export const LOCAL_TOOLS = new Set([
+  'diagnose_login_issue', 'diagnose_video_issue', 'escalate_to_human', 'request_admin_approval',
+  'list_pending_messages', 'get_conversation_history', 'get_review_batch', 'send_social_reply', 'send_replies_batch', 'reply_to_comment',
+  'assign_conversation', 'pause_auto_reply', 'resume_auto_reply',
+  'get_daily_report', 'get_weekly_report', 'get_common_questions', 'get_unresolved_issues', 'get_sales_statistics', 'get_agent_performance', 'get_pending_approvals'
+])
+
+const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : new Date(String(d)).toISOString())
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export class ToolError extends Error {}
+
+async function conversationChannel(db: Db, id: string): Promise<string | undefined> {
+  const r = await db.query<{ channel: string }>('SELECT channel FROM conversations WHERE id=$1', [id])
+  return r.rows[0]?.channel
+}
+
+/** ردّ موظف (أو Claude كمشرف): يُحفظ، يدخل صندوق الإرسال، ويُسكت الرد الآلي في المحادثة */
+export async function staffReply(db: Db, conversationId: string, text: string, actor: string) {
+  const conv = await db.query<{ id: string }>('SELECT id FROM conversations WHERE id=$1', [conversationId])
+  if (!conv.rows[0]) throw new ToolError('NOT_FOUND')
+  const key = `staff:${conversationId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`
+  const m = await db.query<{ id: string }>(`INSERT INTO messages (conversation_id, direction, author, idempotency_key, text) VALUES ($1,'out','staff',$2,$3) RETURNING id`, [conversationId, key, text])
+  await db.query(`INSERT INTO outbox (idempotency_key, conversation_id, kind, payload) VALUES ($1,$2,'message',$3)`, [key, conversationId, JSON.stringify({ text, actor })])
+  await db.query(`UPDATE conversations SET human_took_over_at=now(), needs_human=false, needs_human_reason=NULL, awaiting_claude_since=NULL, status='open', updated_at=now() WHERE id=$1`, [conversationId])
+  return m.rows[0]!.id
+}
+
+export async function escalate(db: Db, conversationId: string, reason: string) {
+  await db.query(`UPDATE conversations SET needs_human=true, needs_human_reason=$2, status='waiting_human', awaiting_claude_since=NULL, updated_at=now() WHERE id=$1`, [conversationId, reason.slice(0, 300)])
+}
+
+function dayRange(dateStr: string | undefined, days: number) {
+  // يوم الجزائر (UTC+1)
+  const base = dateStr ? new Date(`${dateStr}T00:00:00+01:00`) : new Date(new Date(Date.now() + 3_600_000).toISOString().slice(0, 10) + 'T00:00:00+01:00')
+  const to = new Date(base.getTime() + 86_400_000)
+  const from = new Date(to.getTime() - days * 86_400_000)
+  return { from, to }
+}
+
+async function report(db: Db, dateStr: string | undefined, days: number) {
+  const { from, to } = dayRange(dateStr, days)
+  const q = async <T,>(sql: string) => (await db.query<T>(sql, [from, to])).rows
+  const [c] = await q<{ n: number }>(`SELECT count(DISTINCT conversation_id)::int n FROM messages WHERE direction='in' AND created_at >= $1 AND created_at < $2`)
+  const [bot] = await q<{ n: number }>(`SELECT count(DISTINCT conversation_id)::int n FROM messages WHERE author='bot' AND created_at >= $1 AND created_at < $2`)
+  const top = await q<{ t: string; n: number }>(`SELECT lower(trim(text)) t, count(*)::int n FROM messages WHERE direction='in' AND text IS NOT NULL AND length(text) > 3 AND created_at >= $1 AND created_at < $2 GROUP BY 1 ORDER BY 2 DESC LIMIT 10`)
+  const [stuck] = await q<{ n: number }>(`SELECT count(*)::int n FROM conversations WHERE needs_human AND updated_at < $2 AND $1::timestamptz IS NOT NULL`)
+  const [cost] = await db.query<{ c: string }>(`SELECT coalesce(sum(cost_usd),0)::text c FROM ai_usage WHERE day >= ($1::timestamptz AT TIME ZONE 'Africa/Algiers')::date AND day < ($2::timestamptz AT TIME ZONE 'Africa/Algiers')::date`, [from, to]).then((r) => r.rows)
+  const tech = await q<{ r: string; n: number }>(`SELECT needs_human_reason r, count(*)::int n FROM conversations WHERE needs_human_reason IS NOT NULL AND updated_at >= $1 AND updated_at < $2 GROUP BY 1 ORDER BY 2 DESC LIMIT 5`)
+  const conversations = c?.n ?? 0
+  return {
+    conversations,
+    autoResolvedPct: conversations ? Math.round((100 * (bot?.n ?? 0)) / conversations) : 0,
+    topQuestions: top.map((x) => redact(x.t).slice(0, 120)),
+    techIssues: tech.map((x) => `${x.r} (${x.n})`),
+    topCourses: [],
+    stuck: stuck?.n ?? 0,
+    aiCostUsd: Number(cost?.c ?? 0),
+    kbSuggestions: top.filter((x) => x.n >= 3).map((x) => `أضف إجابة معتمدة لـ: ${redact(x.t).slice(0, 80)}`)
+  }
+}
+
+export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel?: (ctx: CallContext) => string } = {}): ToolBackend {
+  const actorOf = (ctx: CallContext) => opts.actorLabel?.(ctx) ?? ctx.caller
+  return {
+    async call(tool: string, input: unknown, meta: { studentId: string | null; ctx: CallContext }) {
+      const i = (input ?? {}) as In
+      const ctx = meta.ctx
+      if (!LOCAL_TOOLS.has(tool)) {
+        // أداة منصة: المرجع = معرّف المحادثة؛ المنصة تتحقق من المنحة بنفسها
+        const ref = ctx.conversationId ?? 'staff'
+        const channel = ctx.conversationId ? await conversationChannel(db, ctx.conversationId) : undefined
+        return platform.call(tool, ref, i, channel)
+      }
+      switch (tool) {
+        case 'diagnose_login_issue':
+          return diagnoseLogin(i.symptom as LoginSymptom)
+        case 'diagnose_video_issue':
+          return diagnoseVideo(i.platform, i.symptom as VideoSymptom)
+        case 'escalate_to_human': {
+          if (!ctx.conversationId) throw new ToolError('NO_CONVERSATION')
+          await escalate(db, ctx.conversationId, String(i.reason))
+          return { ok: true }
+        }
+        case 'request_admin_approval': {
+          const conv = ctx.conversationId && UUID.test(ctx.conversationId) ? ctx.conversationId : null
+          const r = await db.query<{ id: string }>(`INSERT INTO approvals (conversation_id, action, reason, details, requested_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [conv, i.action, redact(String(i.reason)), JSON.stringify(i.details ?? {}), actorOf(ctx)])
+          if (conv) await escalate(db, conv, `طلب موافقة: ${i.action}`)
+          return { approvalId: r.rows[0]!.id, status: 'PENDING' }
+        }
+        case 'list_pending_messages': {
+          const rows = (
+            await db.query<{ id: string; channel: string; last_text: string | null; since: Date; needs_human: boolean }>(
+              `SELECT c.id, c.channel, c.needs_human, coalesce(c.awaiting_claude_since, c.last_user_message_at, c.updated_at) since,
+                 (SELECT text FROM messages m WHERE m.conversation_id=c.id AND m.direction='in' ORDER BY created_at DESC LIMIT 1) last_text
+               FROM conversations c WHERE (c.needs_human OR c.awaiting_claude_since IS NOT NULL) AND ($1::text IS NULL OR c.channel=$1)
+               ORDER BY since ASC LIMIT $2`,
+              [i.channel ?? null, i.limit ?? 30]
+            )
+          ).rows
+          return { conversations: rows.map((r) => ({ id: r.id, channel: r.channel, lastText: redact(r.last_text ?? '(مرفق)'), waitingSince: iso(r.since), needsHuman: r.needs_human })) }
+        }
+        case 'get_conversation_history': {
+          const rows = (await db.query<{ author: string; text: string | null; created_at: Date }>(`SELECT author, text, created_at FROM (SELECT * FROM messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT $2) x ORDER BY created_at ASC`, [i.conversationId, i.limit ?? 50])).rows
+          return { messages: rows.map((r) => ({ from: r.author, text: redact(r.text ?? '(مرفق)'), at: iso(r.created_at) })) }
+        }
+        case 'get_review_batch': {
+          const convs = (
+            await db.query<{ id: string; channel: string; since: Date }>(
+              `SELECT id, channel, coalesce(awaiting_claude_since, last_user_message_at, updated_at) since FROM conversations
+               WHERE needs_human OR awaiting_claude_since IS NOT NULL ORDER BY since ASC LIMIT $1`,
+              [i.limit ?? 40]
+            )
+          ).rows
+          const out = []
+          for (const c of convs) {
+            const msgs = (await db.query<{ author: string; text: string | null }>(`SELECT author, text FROM (SELECT * FROM messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT $2) x ORDER BY created_at ASC`, [c.id, i.historyPerConversation ?? 4])).rows
+            let verified = false
+            let studentSummary: string | null = null
+            try {
+              verified = (await platform.grantStatus(c.id)).verified
+              if (verified) {
+                const sub = (await platform.call('get_student_subscription', c.id, {})) as { status?: string; endsAt?: string | null }
+                const prof = (await platform.call('get_student_profile', c.id, {})) as { firstName?: string; stream?: string | null }
+                studentSummary = `${prof.firstName ?? ''} — ${prof.stream ?? 'شعبة غير محددة'} — الاشتراك: ${sub.status ?? '؟'}${sub.endsAt ? ` حتى ${sub.endsAt.slice(0, 10)}` : ''}`
+              }
+            } catch {
+              // المنصة غير متاحة: نعرض المحادثة دون ملخص بدل إسقاطها
+            }
+            out.push({ id: c.id, channel: c.channel, waitingSince: iso(c.since), verified, studentSummary, messages: msgs.map((m) => ({ from: m.author, text: redact(m.text ?? '(مرفق)') })) })
+          }
+          return { conversations: out }
+        }
+        case 'send_social_reply':
+          return { messageId: await staffReply(db, i.conversationId, String(i.text), actorOf(ctx)) }
+        case 'send_replies_batch': {
+          let sent = 0
+          let escalated = 0
+          const failed: string[] = []
+          for (const r of i.replies as { conversationId: string; text?: string; escalate?: boolean }[]) {
+            try {
+              if (r.escalate) {
+                await escalate(db, r.conversationId, 'حوّلها Claude للمدير')
+                escalated++
+              } else if (r.text) {
+                await staffReply(db, r.conversationId, r.text, actorOf(ctx))
+                sent++
+              } else failed.push(r.conversationId)
+            } catch {
+              failed.push(r.conversationId)
+            }
+          }
+          return { sent, escalated, failed }
+        }
+        case 'reply_to_comment': {
+          if (hasPersonalData(String(i.text))) throw new ToolError('PERSONAL_DATA_IN_PUBLIC_REPLY')
+          const key = `comment:${i.commentId}`
+          await db.query(`INSERT INTO outbox (idempotency_key, kind, payload) VALUES ($1,'comment_reply',$2) ON CONFLICT (idempotency_key) DO NOTHING`, [key, JSON.stringify({ commentId: i.commentId, text: i.text, actor: actorOf(ctx) })])
+          return { replyId: key }
+        }
+        case 'assign_conversation':
+          await db.query(`UPDATE conversations SET assigned_staff=$2, updated_at=now() WHERE id=$1`, [i.conversationId, i.staffId])
+          return { ok: true }
+        case 'pause_auto_reply':
+        case 'resume_auto_reply': {
+          const pause = tool === 'pause_auto_reply'
+          if (i.scope === 'all') {
+            if (ctx.caller !== 'admin') throw new ToolError('ADMIN_ONLY')
+            await db.query(`INSERT INTO settings (key, value, updated_by) VALUES ('kill_switch', $1, $2) ON CONFLICT (key) DO UPDATE SET value=$1, updated_by=$2, updated_at=now()`, [JSON.stringify(pause), actorOf(ctx)])
+          } else {
+            if (!i.conversationId) throw new ToolError('NO_CONVERSATION')
+            await db.query(`UPDATE conversations SET auto_reply_paused=$2, updated_at=now() WHERE id=$1`, [i.conversationId, pause])
+          }
+          await db.query(`INSERT INTO audit_log (actor, action, details) VALUES ($1,$2,$3)`, [actorOf(ctx), tool, JSON.stringify(i)])
+          return { ok: true }
+        }
+        case 'get_daily_report':
+          return report(db, i.date, 1)
+        case 'get_weekly_report':
+          return report(db, i.date, 7)
+        case 'get_common_questions': {
+          const rows = (await db.query<{ t: string; n: number }>(`SELECT lower(trim(text)) t, count(*)::int n FROM messages WHERE direction='in' AND text IS NOT NULL AND created_at > now() - ($1 || ' days')::interval GROUP BY 1 ORDER BY 2 DESC LIMIT 20`, [String(i.days ?? 7)])).rows
+          return { items: rows.map((r) => ({ question: redact(r.t).slice(0, 160), count: r.n })) }
+        }
+        case 'get_unresolved_issues': {
+          const rows = (await db.query<{ id: string; reason: string | null; since: Date }>(`SELECT id, needs_human_reason reason, updated_at since FROM conversations WHERE needs_human ORDER BY updated_at ASC LIMIT 50`)).rows
+          return { items: rows.map((r) => ({ id: r.id, kind: r.reason ?? 'needs_human', since: iso(r.since) })) }
+        }
+        case 'get_sales_statistics':
+          return { leads: 0, attributedOrders: 0, attributionNote: 'النسبة إلى المحادثات غير مفعّلة بعد: تحتاج ربط رابط الطلب بمعرّف المحادثة (المرحلة 4).' }
+        case 'get_agent_performance': {
+          const rows = (await db.query<{ provider: string; c: string }>(`SELECT provider, sum(cost_usd)::text c FROM ai_usage WHERE day > (now() AT TIME ZONE 'Africa/Algiers')::date - $1::int GROUP BY 1`, [i.days ?? 7])).rows
+          const [rt] = (await db.query<{ s: number | null }>(`SELECT avg(extract(epoch FROM (o.created_at - m.created_at)))::float s FROM messages m JOIN LATERAL (SELECT created_at FROM messages o WHERE o.conversation_id=m.conversation_id AND o.direction='out' AND o.created_at > m.created_at ORDER BY created_at LIMIT 1) o ON true WHERE m.direction='in' AND m.created_at > now() - ($1 || ' days')::interval`, [String(i.days ?? 7)])).rows
+          const [res] = (await db.query<{ p: number | null }>(`SELECT (100.0 * count(*) FILTER (WHERE NOT needs_human) / nullif(count(*),0))::float p FROM conversations WHERE updated_at > now() - ($1 || ' days')::interval`, [String(i.days ?? 7)])).rows
+          return { avgFirstReplySec: Math.round(rt?.s ?? 0), resolvedPct: Math.round(res?.p ?? 0), costByTier: Object.fromEntries(rows.map((r) => [r.provider, Number(r.c)])) }
+        }
+        case 'get_pending_approvals': {
+          const rows = (await db.query<{ id: string; action: string; reason: string; created_at: Date }>(`SELECT id, action, reason, created_at FROM approvals WHERE status='PENDING' ORDER BY created_at ASC LIMIT 100`)).rows
+          return { approvals: rows.map((r) => ({ id: r.id, action: r.action, reason: r.reason, createdAt: iso(r.created_at) })) }
+        }
+      }
+      throw new ToolError('UNKNOWN_TOOL')
+    }
+  }
+}
+
+/** سجل نداءات MCP في القاعدة */
+export function dbCallLogger(db: Db) {
+  return {
+    async log(e: { tool: string; caller: string; conversationId: string | null; providerId: string | null; outcome: string; denyReason: string | null; inputRedacted: string; durationMs: number }) {
+      await db.query(`INSERT INTO mcp_calls (tool, caller, conversation_id, provider_id, input_redacted, outcome, deny_reason, duration_ms) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [e.tool, e.caller, e.conversationId, e.providerId, e.inputRedacted, e.outcome, e.denyReason, e.durationMs])
+    }
+  }
+}

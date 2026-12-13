@@ -1,6 +1,6 @@
 # NOVA AGENT — مخطط قاعدة البيانات
 
-قاعدة **منفصلة** `nova_agent` (PostgreSQL 16 + `pgvector` لقاعدة المعرفة)، Drizzle ORM. لا مفاتيح أجنبية نحو قاعدة المنصة: نخزّن معرّف التلميذ كنص مرجعي فقط بعد التحقق.
+قاعدة **منفصلة** `nova_agent` (PostgreSQL 16 + `pgvector` لقاعدة المعرفة)، استعلامات SQL مباشرة وهجرات مرقّمة في `src/db/migrations.ts` (المنفّذ فعلًا: conversations — تضم المراسِل —، messages، comments، inbound_events، jobs، outbox، approvals، mcp_calls، settings، audit_log، ai_usage، oauth_*). لا مفاتيح أجنبية نحو قاعدة المنصة: نخزّن معرّف التلميذ كنص مرجعي فقط بعد التحقق.
 
 ## الجداول
 

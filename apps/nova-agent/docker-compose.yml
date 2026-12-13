@@ -1,0 +1,35 @@
+# Nova Agent على خادم Contabo — في /opt/nova-agent، مستقل تمامًا عن /opt/madrasa/platform.
+# لا منفذ منشور على الإنترنت: الوصول عبر نفق Cloudflare فقط (agent.madrasadz.com).
+# لا يُشغَّل إلا بعد موافقة المالك (DEPLOYMENT_GUIDE.md).
+services:
+  nova-agent:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://nova_agent:${POSTGRES_PASSWORD}@nova-db:5432/nova_agent
+    depends_on:
+      nova-db:
+        condition: service_healthy
+    restart: unless-stopped
+    cpus: 2
+    mem_limit: 1g
+  nova-db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: nova_agent
+      POSTGRES_USER: nova_agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./data/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nova_agent']
+      interval: 10s
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 1g
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    restart: unless-stopped

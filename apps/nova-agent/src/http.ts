@@ -1,0 +1,96 @@
+/**
+ * خادم HTTP لـNova Agent (node:http بلا إطار):
+ *   GET  /health                 حالة الخدمة والقاعدة والطابور
+ *   GET  /webhooks/meta          مصافحة الاشتراك
+ *   POST /webhooks/meta          أحداث Meta (توقيع HMAC على الجسم الخام) ⇒ حفظ مرة واحدة + طابور
+ *   *    /mcp /oauth/* /.well-known/*   موصل Claude
+ */
+import { createServer, type IncomingMessage, type Server } from 'node:http'
+import type { Db } from './db/index.js'
+import { ingestEvents } from './ingest.js'
+import { parseWebhook, verifyMetaSignature, verifySubscription } from './meta/webhook.js'
+
+export interface HttpDeps {
+  db: Db
+  mcp: (req: IncomingMessage, res: import('node:http').ServerResponse, url: URL, body: string) => Promise<boolean>
+  meta: { appId: string; appSecret: string; verifyToken: string }
+  maxBodyBytes?: number
+}
+
+/** حد بسيط لكل IP (دقيقة) على المسارات العامة */
+function rateLimiter(perMinute: number) {
+  const hits = new Map<string, number[]>()
+  return (ip: string) => {
+    const t = Date.now()
+    const arr = (hits.get(ip) ?? []).filter((x) => t - x < 60_000)
+    arr.push(t)
+    hits.set(ip, arr)
+    if (hits.size > 10_000) hits.clear()
+    return arr.length <= perMinute
+  }
+}
+
+function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    req.on('data', (c: Buffer) => {
+      size += c.length
+      if (size > max) {
+        reject(Object.assign(new Error('too large'), { status: 413 }))
+        req.destroy()
+      } else chunks.push(c)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks)))
+    req.on('error', reject)
+  })
+}
+
+export function createHttpServer(deps: HttpDeps): Server {
+  const limit = rateLimiter(300)
+  return createServer(async (req, res) => {
+    const json = (status: number, data: unknown) => {
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+      res.end(JSON.stringify(data))
+    }
+    try {
+      const url = new URL(req.url ?? '/', 'http://local')
+      const ip = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? '')
+      if (url.pathname !== '/health' && !limit(ip)) return json(429, { error: 'rate_limited' })
+
+      if (url.pathname === '/health') {
+        const db = await deps.db.query<{ n: number }>(`SELECT count(*)::int n FROM jobs WHERE status='queued'`).then((r) => r.rows[0]!.n).catch(() => null)
+        return json(db === null ? 503 : 200, { ok: db !== null, db: db !== null, queued: db })
+      }
+
+      if (url.pathname === '/webhooks/meta') {
+        if (req.method === 'GET') {
+          const challenge = verifySubscription(Object.fromEntries(url.searchParams), deps.meta.verifyToken)
+          if (!challenge) return json(403, { error: 'forbidden' })
+          res.writeHead(200, { 'content-type': 'text/plain' })
+          return res.end(challenge)
+        }
+        if (req.method === 'POST') {
+          const raw = await readBody(req, deps.maxBodyBytes ?? 1_000_000)
+          if (!verifyMetaSignature(raw, req.headers['x-hub-signature-256'] as string | undefined, deps.meta.appSecret)) return json(401, { error: 'bad_signature' })
+          let body: unknown
+          try {
+            body = JSON.parse(raw.toString('utf8'))
+          } catch {
+            return json(400, { error: 'bad_json' })
+          }
+          const r = await ingestEvents(deps.db, parseWebhook(body, deps.meta.appId))
+          return json(200, { ok: true, ...r })
+        }
+      }
+
+      const raw = req.method === 'POST' ? (await readBody(req, 256_000)).toString('utf8') : ''
+      if (await deps.mcp(req, res, url, raw)) return
+      json(404, { error: 'not_found' })
+    } catch (e) {
+      const status = (e as { status?: number }).status ?? 500
+      if (status >= 500) console.error('[http]', (e as Error).message)
+      if (!res.headersSent) json(status, { error: status === 413 ? 'too_large' : 'internal' })
+    }
+  })
+}

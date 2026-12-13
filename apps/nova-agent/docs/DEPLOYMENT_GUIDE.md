@@ -21,7 +21,7 @@
 2. أمر تثبيت واحد يعمل في الخلفية ويصمد أمام انقطاع الاتصال (سيصلك بالبريد كالعادة):
    `nohup bash /opt/nova-agent/setup.sh > /opt/nova-agent/install.log 2>&1 &`
 3. تطبيق Meta «Nova Agent»: Webhook URL `https://agent.madrasadz.com/webhooks/meta`، الحقول: `messages`, `messaging_postbacks`, `message_echoes`, `feed` (فيسبوك)، `messages`, `comments` (إنستغرام).
-4. في المنصة (بعد دمج فرع البوابة بموافقتك): `NOVA_AGENT_SERVICE_KEY` في `.env` ثم إعادة تشغيل التطبيق بالأمر المعتاد.
+4. في المنصة: دمج فرع `nova-agent-gateway` **بموافقتك** (يضيف الترحيل 0066: جدولان جديدان فقط)، ثم `NOVA_AGENT_SERVICE_KEY` في `.env` المنصة (القيمة نفسها `PLATFORM_SERVICE_KEY` في Nova Agent) وإعادة تشغيل التطبيق بالأمر المعتاد. دون المفتاح تبقى البوابة مطفأة (503).
 5. إضافة الموصل المخصص في Claude: `https://agent.madrasadz.com/mcp`.
 6. التحقق: `curl https://agent.madrasadz.com/health` ⇒ `{"ok":true,"db":true,"queue":…}`.
 

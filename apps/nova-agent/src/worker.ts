@@ -1,0 +1,158 @@
+/**
+ * العامل: يلتقط مهام «reply» من الطابور (FOR UPDATE SKIP LOCKED) ويقرّر لكل رسالة:
+ *   حراس ← إشارات (حساس/حقن/غضب) ← طبقة (معرفة/موافقة/موظف/محرك) ← سلسلة المحركات.
+ * - محرك Claude عبر MCP ⇒ تُعلَّم المحادثة awaiting_claude_since، وتُجدول إعادة فحص بعد المهلة:
+ *   إن لم يرد Claude (أو موظف) خلالها يكمل المحرك التالي (المحلي) تلقائيًا.
+ * - الرد يُكتب في messages + outbox (الإرسال الفعلي إلى Meta في المرحلة 3).
+ * - خطأ ⇒ إعادة محاولة بتأخير متزايد، ثم dead (يظهر في اللوحة) — الرسالة لا تضيع.
+ */
+import { respond, type EngineDeps } from './ai/engine.js'
+import { DEFAULT_ENGINE_SETTINGS, engineSettingsSchema, type EngineSettings, type IntentClass } from './ai/settings.js'
+import type { Turn } from './ai/types.js'
+import type { Db } from './db/index.js'
+import { escalate } from './mcp/backend.js'
+import type { CallContext } from './policy/authorize.js'
+import { detectSignals } from './policy/intent.js'
+import type { PlatformClient } from './platform/client.js'
+import { DEFAULT_GUARDS, guard } from './queue/guards.js'
+import { decideTier } from './router/router.js'
+
+/** تصنيف أولي بالكلمات (يكفي لاختيار المحرك؛ الفهم الحقيقي للمحرك نفسه) */
+export function classifyIntent(text: string): IntentClass {
+  const t = text.toLowerCase()
+  if (/(سعر|سوم|شحال|بكم|prix|combien|عرض|offre|كيفاش نطلب|commander|الدورة|cours|اشتراك سنوي)/.test(t) && !/(تاعي|ديالي|mon |ma )/.test(t)) return 'sales'
+  if (/(اشتراك|طلبي|طلبية|الطلبية|commande|abonnement|الكتب ماوصلو|ليفرور|livraison|حسابي|دورتي)/.test(t)) return 'student_data'
+  if (/(فيديو|vidéo|video|الكود|code|كلمة السر|mot de passe|connect|نسيت|شاشة|ما يخدمش|مايخدمش|bug|تطبيق)/.test(t)) return 'tech_support'
+  if (/(نراجع|مراجعة|درس|بلاغة|إعراب|اعراب|تشبيه|استعارة|التقويم النقدي|révision|برنامج)/.test(t)) return 'pedagogy'
+  return 'general'
+}
+
+export interface WorkerDeps {
+  db: Db
+  platform: PlatformClient
+  engine: Omit<EngineDeps, 'settings'>
+  workerId?: string
+  now?: () => Date
+}
+
+export async function loadEngineSettings(db: Db): Promise<EngineSettings> {
+  const r = await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key='ai.engines'`)
+  const parsed = engineSettingsSchema.safeParse(r.rows[0]?.value)
+  return parsed.success ? parsed.data : DEFAULT_ENGINE_SETTINGS
+}
+
+async function killSwitch(db: Db) {
+  const r = await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key='kill_switch'`)
+  return r.rows[0]?.value === true
+}
+
+async function botReply(db: Db, conversationId: string, replyTo: string, text: string, meta: { provider?: string; tier: string; costUsd?: number }) {
+  const key = `bot:${replyTo}`
+  const ins = await db.query(`INSERT INTO messages (conversation_id, direction, author, idempotency_key, text, provider, tier, cost_usd) VALUES ($1,'out','bot',$2,$3,$4,$5,$6) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`, [conversationId, key, text, meta.provider ?? null, meta.tier, meta.costUsd ?? 0])
+  if (!ins.rows.length) return false // رددنا عليها من قبل: لا رد مكرر
+  await db.query(`INSERT INTO outbox (idempotency_key, conversation_id, kind, payload) VALUES ($1,$2,'message',$3) ON CONFLICT (idempotency_key) DO NOTHING`, [key, conversationId, JSON.stringify({ text })])
+  await db.query(`UPDATE conversations SET last_bot_reply_at=now(), awaiting_claude_since=NULL, updated_at=now() WHERE id=$1`, [conversationId])
+  return true
+}
+
+export type ReplyOutcome = 'replied' | 'kb' | 'approval' | 'human' | 'deferred_to_claude' | `skipped:${string}`
+
+export async function processReply(payload: { conversationId: string; idempotencyKey: string }, deps: WorkerDeps): Promise<ReplyOutcome> {
+  const { db } = deps
+  const now = deps.now?.() ?? new Date()
+  const conv = (await db.query<any>(`SELECT * FROM conversations WHERE id=$1`, [payload.conversationId])).rows[0]
+  if (!conv) return 'skipped:no_conversation'
+  const msg = (await db.query<{ text: string | null; attachments: unknown[]; created_at: Date }>(`SELECT text, attachments, created_at FROM messages WHERE idempotency_key=$1`, [payload.idempotencyKey])).rows[0]
+  if (!msg) return 'skipped:no_message'
+
+  // حالة الحراس من القاعدة
+  const answered = (await db.query(`SELECT 1 FROM messages WHERE idempotency_key=$1`, [`bot:${payload.idempotencyKey}`])).rows.length > 0
+  const recent = (await db.query<{ author: string; text: string | null; created_at: Date }>(`SELECT author, text, created_at FROM messages WHERE conversation_id=$1 AND created_at > $2::timestamptz - interval '10 minutes' AND idempotency_key <> $3 ORDER BY created_at`, [conv.id, now, payload.idempotencyKey])).rows
+  const g = guard(
+    { idempotencyKey: payload.idempotencyKey, text: msg.text, hasAttachments: Array.isArray(msg.attachments) && msg.attachments.length > 0, now },
+    {
+      recentUserTexts: recent.filter((r) => r.author === 'user' && r.text).map((r) => ({ text: r.text!, at: new Date(r.created_at) })),
+      recentBotReplies: recent.filter((r) => r.author === 'bot').map((r) => ({ at: new Date(r.created_at) })),
+      humanTookOverAt: conv.human_took_over_at ? new Date(conv.human_took_over_at) : null,
+      autoReplyPaused: conv.auto_reply_paused,
+      lastUserMessageAt: new Date(msg.created_at),
+      processedKeys: new Set(answered ? [payload.idempotencyKey] : [])
+    },
+    { ...DEFAULT_GUARDS, killSwitch: await killSwitch(db) }
+  )
+  if (g.action === 'skip') return `skipped:${g.reason}`
+  if (g.action === 'to_human') {
+    await escalate(db, conv.id, g.reason)
+    return 'human'
+  }
+  if (!msg.text?.trim()) {
+    // صوت/صورة دون نص: التفريغ الصوتي في المرحلة 3؛ حتى ذلك الحين لموظف
+    await escalate(db, conv.id, 'مرفق دون نص')
+    return 'human'
+  }
+
+  const signals = detectSignals(msg.text)
+  const intent = classifyIntent(msg.text)
+  const tier = decideTier({ signals, kbConfidence: 0, kbMinConfidence: 0.82, intent })
+  if (tier.tier === 'approval') {
+    await db.query(`INSERT INTO approvals (conversation_id, action, reason, details, requested_by) VALUES ($1,$2,$3,'{}','agent_auto')`, [conv.id, signals.sensitive, msg.text.slice(0, 500)])
+    await escalate(db, conv.id, `طلب موافقة: ${signals.sensitive}`)
+    await botReply(db, conv.id, payload.idempotencyKey, 'وصلنا طلبك، وسيراجعه فريق الإدارة ويرد عليك هنا في أقرب وقت 🙏', { tier: 'approval' })
+    return 'approval'
+  }
+  if (tier.tier === 'human') {
+    await escalate(db, conv.id, tier.why)
+    return 'human'
+  }
+
+  // المحرك: سياق المحادثة (آخر 12 رسالة) بصيغة محايدة
+  const history = (await db.query<{ author: string; text: string | null }>(`SELECT author, text FROM (SELECT * FROM messages WHERE conversation_id=$1 AND created_at <= $2 ORDER BY created_at DESC LIMIT 12) x ORDER BY created_at`, [conv.id, msg.created_at])).rows
+  const turns: Turn[] = history.filter((h) => h.text).map((h) => (h.author === 'user' ? { role: 'user', text: h.text! } : { role: 'assistant', text: h.text! }))
+  let grant: CallContext['grant'] = null
+  try {
+    const gs = await deps.platform.grantStatus(conv.id)
+    if (gs.verified) grant = { grantId: 'platform', studentId: 'held-by-platform', conversationId: conv.id, expiresAt: gs.expiresAt ? new Date(gs.expiresAt) : new Date(now.getTime() + 60_000) }
+  } catch {
+    // المنصة غير متاحة: يكمل دون منحة (أدوات التلميذ ستُرفض وتُقترح إعادة المحاولة)
+  }
+  const settings = await loadEngineSettings(db)
+  const out = await respond({ turns, intent, ctx: { caller: 'agent_auto', conversationId: conv.id, grant, now }, claudeMcpPendingSince: conv.awaiting_claude_since ? new Date(conv.awaiting_claude_since) : null }, { ...deps.engine, settings, now: () => now })
+
+  if (out.type === 'deferred_to_claude_mcp') {
+    await db.query(`UPDATE conversations SET awaiting_claude_since=coalesce(awaiting_claude_since, $2), updated_at=now() WHERE id=$1`, [conv.id, now])
+    // إعادة فحص بعد المهلة: إن بقيت دون رد ينتقل المحرك للتالي
+    await db.query(`INSERT INTO jobs (type, payload, run_after) VALUES ('reply', $1, $2)`, [JSON.stringify(payload), new Date(now.getTime() + settings.claudeMcpTimeoutMinutes * 60_000 + 5_000)])
+    return 'deferred_to_claude'
+  }
+  if (out.type === 'human') {
+    await escalate(db, conv.id, out.reason)
+    return 'human'
+  }
+  await botReply(db, conv.id, payload.idempotencyKey, out.text, { provider: out.providerId, tier: 'model', costUsd: out.costUsd })
+  await db.query(`INSERT INTO ai_usage (day, provider, calls, cost_usd) VALUES ((now() AT TIME ZONE 'Africa/Algiers')::date, $1, 1, $2) ON CONFLICT (day, provider) DO UPDATE SET calls=ai_usage.calls+1, cost_usd=ai_usage.cost_usd+$2`, [out.providerId, out.costUsd])
+  return 'replied'
+}
+
+/** يلتقط مهمة واحدة وينفّذها؛ يعيد false إن كان الطابور فارغًا */
+export async function runOnce(deps: WorkerDeps): Promise<boolean> {
+  const { db } = deps
+  const id = deps.workerId ?? 'w1'
+  const job = (
+    await db.query<{ id: number; type: string; payload: any; attempts: number; max_attempts: number }>(
+      `UPDATE jobs SET status='running', locked_at=now(), locked_by=$1, attempts=attempts+1
+       WHERE id = (SELECT id FROM jobs WHERE status='queued' AND run_after <= now() ORDER BY run_after, id FOR UPDATE SKIP LOCKED LIMIT 1)
+       RETURNING id, type, payload, attempts, max_attempts`,
+      [id]
+    )
+  ).rows[0]
+  if (!job) return false
+  try {
+    if (job.type === 'reply') await processReply(typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload, deps)
+    await db.query(`UPDATE jobs SET status='done', locked_at=NULL WHERE id=$1`, [job.id])
+  } catch (e) {
+    const dead = job.attempts >= job.max_attempts
+    const backoffSec = Math.min(600, 2 ** job.attempts * 5)
+    await db.query(`UPDATE jobs SET status=$2, locked_at=NULL, last_error=$3, run_after=now() + ($4 || ' seconds')::interval WHERE id=$1`, [job.id, dead ? 'dead' : 'queued', (e as Error).message.slice(0, 300), String(backoffSec)])
+  }
+  return true
+}
