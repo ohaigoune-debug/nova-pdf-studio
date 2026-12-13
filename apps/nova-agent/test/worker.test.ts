@@ -9,6 +9,7 @@ import { classifyIntent, processReply, runOnce, type WorkerDeps } from '../src/w
 
 let db: Db
 let ollamaCalls = 0
+let fakeAnswer = 'الاشتراك السنوي 6900 دج (مع الكتب والتوصيل).'
 const platform: PlatformClient = {
   call: async (tool) => (tool === 'get_course_price' ? { offers: [{ productId: 'p', label: 'سنوي', amountDzd: 6900, includesBook: true, source: 'live' }] } : {}),
   grantStatus: async () => ({ verified: false, expiresAt: null })
@@ -19,7 +20,7 @@ const ollama = (async (_u: string, init: RequestInit) => {
   const b = JSON.parse(String(init.body))
   const hasTool = b.messages.some((m: any) => m.role === 'tool')
   const json = hasTool
-    ? { choices: [{ message: { content: 'الاشتراك السنوي 6900 دج (مع الكتب والتوصيل).' } }], usage: { prompt_tokens: 900, completion_tokens: 20 } }
+    ? { choices: [{ message: { content: fakeAnswer } }], usage: { prompt_tokens: 900, completion_tokens: 20 } }
     : { choices: [{ message: { content: null, tool_calls: [{ id: 'c1', function: { name: 'get_course_price', arguments: '{"slug":"arabe-3as"}' } }] } }], usage: { prompt_tokens: 800, completion_tokens: 10 } }
   return new Response(JSON.stringify(json))
 }) as unknown as typeof fetch
@@ -41,6 +42,7 @@ beforeAll(async () => {
 afterAll(async () => db.close())
 beforeEach(async () => {
   ollamaCalls = 0
+  fakeAnswer = 'الاشتراك السنوي 6900 دج (مع الكتب والتوصيل).'
   await db.exec(`TRUNCATE conversations, messages, jobs, outbox, approvals, settings, inbound_events, mcp_calls, ai_usage CASCADE`)
 })
 
@@ -54,17 +56,43 @@ describe('مسار الاشتراك: Claude عبر MCP أولًا ثم المح�
     expect(await processReply(p, deps(new Date(Date.now() + 31 * 60_000)))).toBe('skipped:HUMAN_ACTIVE')
     expect(ollamaCalls).toBe(0)
   })
-  it('لم يرد Claude خلال المهلة ⇒ Qwen المحلي يرد بالسعر الحي من المنصة', async () => {
+  it('وضع المسودة: سؤال سعر ⇒ Qwen يرد فورًا بالسعر الحي من المنصة (دون انتظار Claude)', async () => {
     await enableLocal()
     const p = await incoming('m2', 'شحال سعر الدورة السنوية؟')
-    expect(await processReply(p, deps())).toBe('deferred_to_claude')
-    expect(await processReply(p, deps(new Date(Date.now() + 31 * 60_000)))).toBe('replied')
+    expect(await processReply(p, deps())).toBe('replied')
     const out = (await db.query<any>(`SELECT payload FROM outbox`)).rows
     expect(out).toHaveLength(1)
     expect(out[0].payload.text).toContain('6900')
     expect((await db.query<any>(`SELECT provider FROM messages WHERE author='bot'`)).rows[0].provider).toBe('ollama-qwen')
     expect((await db.query<any>(`SELECT awaiting_claude_since FROM conversations`)).rows[0].awaiting_claude_since).toBeNull()
     expect((await db.query<any>(`SELECT tool, outcome FROM mcp_calls`)).rows[0]).toEqual({ tool: 'get_course_price', outcome: 'ok' })
+  })
+  it('وضع المسودة: سعر مخترع لا يطابق المنصة ⇒ مسودة لا تُرسل', async () => {
+    await enableLocal()
+    fakeAnswer = 'الاشتراك السنوي 4500 دج فقط اليوم!'
+    const p = await incoming('m2b', 'شحال سعر الدورة السنوية؟')
+    expect(await processReply(p, deps())).toBe('deferred_to_claude')
+    expect((await db.query(`SELECT * FROM outbox`)).rows).toHaveLength(0)
+    const c = (await db.query<any>(`SELECT draft_text, awaiting_claude_since FROM conversations`)).rows[0]
+    expect(c.draft_text).toContain('4500')
+    expect(c.awaiting_claude_since).not.toBeNull()
+  })
+  it('وضع المسودة: سؤال غير الأسعار ⇒ مسودة لـClaude، وبعد المهلة دون مراجعة ⇒ للمدير لا إرسال', async () => {
+    await enableLocal()
+    fakeAnswer = 'التشبيه البليغ هو ما حُذف منه وجه الشبه والأداة.'
+    const p = await incoming('m2c', 'واش هو التشبيه البليغ؟')
+    expect(await processReply(p, deps())).toBe('deferred_to_claude')
+    const batch = (await makeBackend(db, platform).call('get_review_batch', {}, { studentId: null, ctx: { caller: 'claude_mcp', conversationId: null, grant: null, now: new Date() } as any })) as any
+    expect(batch.conversations[0].localDraft.text).toContain('التشبيه')
+    expect(await processReply(p, deps(new Date(Date.now() + 31 * 60_000)))).toBe('human')
+    expect((await db.query(`SELECT * FROM outbox`)).rows).toHaveLength(0)
+    expect((await db.query<any>(`SELECT needs_human FROM conversations`)).rows[0].needs_human).toBe(true)
+  })
+  it('تحية مجردة ⇒ قالب ثابت فورًا دون أي نموذج', async () => {
+    const p = await incoming('m2d', 'السلام عليكم')
+    expect(await processReply(p, deps())).toBe('template')
+    expect(ollamaCalls).toBe(0)
+    expect((await db.query<any>(`SELECT payload FROM outbox`)).rows[0].payload.text).toContain('وعليكم السلام')
   })
   it('معالجة المهمة مرتين لا تنتج ردين', async () => {
     await enableLocal()

@@ -3,7 +3,9 @@
  *   حراس ← إشارات (حساس/حقن/غضب) ← طبقة (معرفة/موافقة/موظف/محرك) ← سلسلة المحركات.
  * - محرك Claude عبر MCP ⇒ تُعلَّم المحادثة awaiting_claude_since، وتُجدول إعادة فحص بعد المهلة:
  *   إن لم يرد Claude (أو موظف) خلالها يكمل المحرك التالي (المحلي) تلقائيًا.
- * - الرد يُكتب في messages + outbox (الإرسال الفعلي إلى Meta في المرحلة 3).
+ * - الرد يُكتب في messages + outbox، ويرسله meta/sender.ts إلى Graph API.
+ * - وضع المسودة (الافتراضي): النموذج المحلي يكتب فورًا، لكنه لا يُرسل إلا التحية الثابتة
+ *   وأجوبة الأسعار المطابقة للمنصة؛ الباقي مسودة يراجعها Claude، وإن لم يراجعها في المهلة تُحوَّل للمدير.
  * - خطأ ⇒ إعادة محاولة بتأخير متزايد، ثم dead (يظهر في اللوحة) — الرسالة لا تضيع.
  */
 import { respond, type EngineDeps } from './ai/engine.js'
@@ -18,6 +20,7 @@ import { DEFAULT_GUARDS, guard } from './queue/guards.js'
 import { decideTier } from './router/router.js'
 import { searchChunks, searchFaq } from './kb/index.js'
 import type { DbLedger } from './ai/ledger.js'
+import { DEFAULT_LOCAL_MODE, GREETING_REPLY, isPureGreeting, judgeLocalReply, type LocalMode } from './ai/grounding.js'
 
 /** تصنيف أولي بالكلمات (يكفي لاختيار المحرك؛ الفهم الحقيقي للمحرك نفسه) */
 export function classifyIntent(text: string): IntentClass {
@@ -58,11 +61,20 @@ async function botReply(db: Db, conversationId: string, replyTo: string, text: s
   const ins = await db.query(`INSERT INTO messages (conversation_id, direction, author, idempotency_key, text, provider, tier, cost_usd) VALUES ($1,'out','bot',$2,$3,$4,$5,$6) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`, [conversationId, key, text, meta.provider ?? null, meta.tier, meta.costUsd ?? 0])
   if (!ins.rows.length) return false // رددنا عليها من قبل: لا رد مكرر
   await db.query(`INSERT INTO outbox (idempotency_key, conversation_id, kind, payload) VALUES ($1,$2,'message',$3) ON CONFLICT (idempotency_key) DO NOTHING`, [key, conversationId, JSON.stringify({ text })])
-  await db.query(`UPDATE conversations SET last_bot_reply_at=now(), awaiting_claude_since=NULL, updated_at=now() WHERE id=$1`, [conversationId])
+  await db.query(`UPDATE conversations SET last_bot_reply_at=now(), awaiting_claude_since=NULL, draft_text=NULL, draft_provider=NULL, draft_at=NULL, updated_at=now() WHERE id=$1`, [conversationId])
   return true
 }
 
-export type ReplyOutcome = 'replied' | 'kb' | 'approval' | 'human' | 'deferred_to_claude' | `skipped:${string}`
+export async function loadLocalMode(db: Db): Promise<LocalMode> {
+  const v = (await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key='ai.localMode'`)).rows[0]?.value
+  return v === 'auto' || v === 'draft' ? v : DEFAULT_LOCAL_MODE
+}
+
+async function saveDraft(db: Db, conversationId: string, text: string, provider: string, now: Date) {
+  await db.query(`UPDATE conversations SET draft_text=$2, draft_provider=$3, draft_at=$4, awaiting_claude_since=coalesce(awaiting_claude_since, $4), updated_at=now() WHERE id=$1`, [conversationId, text.slice(0, 4000), provider, now])
+}
+
+export type ReplyOutcome = 'replied' | 'kb' | 'template' | 'draft' | 'approval' | 'human' | 'deferred_to_claude' | `skipped:${string}`
 
 export async function processReply(payload: { conversationId: string; idempotencyKey: string }, deps: WorkerDeps): Promise<ReplyOutcome> {
   const { db } = deps
@@ -98,6 +110,11 @@ export async function processReply(payload: { conversationId: string; idempotenc
     return 'human'
   }
 
+  if (isPureGreeting(msg.text)) {
+    await botReply(db, conv.id, payload.idempotencyKey, GREETING_REPLY, { tier: 'template', provider: 'template' })
+    return 'template'
+  }
+
   const signals = detectSignals(msg.text)
   const intent = classifyIntent(msg.text)
   const kbHit = await searchFaq(db, msg.text)
@@ -129,16 +146,41 @@ export async function processReply(payload: { conversationId: string; idempotenc
     // المنصة غير متاحة: يكمل دون منحة (أدوات التلميذ ستُرفض وتُقترح إعادة المحاولة)
   }
   const settings = await loadEngineSettings(db)
+  const localMode = await loadLocalMode(db)
+  const isLocal = (id: string) => settings.providers.find((p) => p.id === id)?.kind === 'ollama'
+  // وضع المسودة: انتهت مهلة مراجعة Claude دون رد ⇒ للمدير (لا إرسال آلي لمسودة غير مراجعة)
+  if (localMode === 'draft' && conv.awaiting_claude_since && now.getTime() - new Date(conv.awaiting_claude_since).getTime() >= settings.claudeMcpTimeoutMinutes * 60_000) {
+    await escalate(db, conv.id, conv.draft_text ? 'مسودة النموذج المحلي لم تُراجع في المهلة' : 'لم يرد Claude في المهلة')
+    return 'human'
+  }
   const ledger = deps.engine.ledger as Partial<DbLedger>
   if (typeof ledger.refresh === 'function') await ledger.refresh()
   const persona = (await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key='persona'`)).rows[0]?.value
   const reference = (await searchChunks(db, msg.text)).map((c) => `${c.title}: ${c.text}`)
-  const out = await respond(
-    { turns, intent, ctx: { caller: 'agent_auto', conversationId: conv.id, grant, now }, claudeMcpPendingSince: conv.awaiting_claude_since ? new Date(conv.awaiting_claude_since) : null, persona: typeof persona === 'string' ? persona : undefined, reference },
-    { ...deps.engine, settings, now: () => now }
-  )
+  const baseInput = { turns, intent, ctx: { caller: 'agent_auto' as const, conversationId: conv.id, grant, now }, persona: typeof persona === 'string' ? persona : undefined, reference }
+  const engineDeps = { ...deps.engine, settings, now: () => now }
+  const out = await respond({ ...baseInput, claudeMcpPendingSince: conv.awaiting_claude_since ? new Date(conv.awaiting_claude_since) : null }, engineDeps)
+
+  /** رد نموذج محلي: يُرسل إن كان له سند، وإلا يُحفظ مسودة لمراجعة Claude */
+  const handleLocal = async (o: { text: string; providerId: string; turns: Turn[]; costUsd: number }): Promise<ReplyOutcome> => {
+    const v = judgeLocalReply({ mode: localMode, intent, text: o.text, turns: o.turns })
+    if (v.send) {
+      await botReply(db, conv.id, payload.idempotencyKey, o.text, { provider: o.providerId, tier: 'model', costUsd: o.costUsd })
+      return 'replied'
+    }
+    await saveDraft(db, conv.id, o.text, o.providerId, now)
+    return 'draft'
+  }
 
   if (out.type === 'deferred_to_claude_mcp') {
+    // وضع المسودة: المحلي يكتب الآن (يتخطى انتظار Claude) — يُرسل الموثَّق فورًا، والباقي مسودة جاهزة للمراجعة
+    if (localMode === 'draft' && !conv.draft_text) {
+      const local = await respond({ ...baseInput, claudeMcpPendingSince: new Date(0) }, engineDeps).catch(() => null)
+      if (local?.type === 'reply' && isLocal(local.providerId)) {
+        const r = await handleLocal(local)
+        if (r === 'replied') return r
+      }
+    }
     await db.query(`UPDATE conversations SET awaiting_claude_since=coalesce(awaiting_claude_since, $2), updated_at=now() WHERE id=$1`, [conv.id, now])
     // إعادة فحص بعد المهلة: إن بقيت دون رد ينتقل المحرك للتالي
     await db.query(`INSERT INTO jobs (type, payload, run_after) VALUES ('reply', $1, $2)`, [JSON.stringify(payload), new Date(now.getTime() + settings.claudeMcpTimeoutMinutes * 60_000 + 5_000)])
@@ -147,6 +189,11 @@ export async function processReply(payload: { conversationId: string; idempotenc
   if (out.type === 'human') {
     await escalate(db, conv.id, out.reason)
     return 'human'
+  }
+  if (isLocal(out.providerId) && localMode === 'draft') {
+    const r = await handleLocal(out)
+    if (r === 'draft') await escalate(db, conv.id, 'مسودة النموذج المحلي تنتظر المراجعة')
+    return r
   }
   await botReply(db, conv.id, payload.idempotencyKey, out.text, { provider: out.providerId, tier: 'model', costUsd: out.costUsd })
   return 'replied'

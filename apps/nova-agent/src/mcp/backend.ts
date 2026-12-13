@@ -37,7 +37,7 @@ export async function staffReply(db: Db, conversationId: string, text: string, a
   const key = `staff:${conversationId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`
   const m = await db.query<{ id: string }>(`INSERT INTO messages (conversation_id, direction, author, idempotency_key, text) VALUES ($1,'out','staff',$2,$3) RETURNING id`, [conversationId, key, text])
   await db.query(`INSERT INTO outbox (idempotency_key, conversation_id, kind, payload) VALUES ($1,$2,'message',$3)`, [key, conversationId, JSON.stringify({ text, actor })])
-  await db.query(`UPDATE conversations SET human_took_over_at=now(), needs_human=false, needs_human_reason=NULL, awaiting_claude_since=NULL, status='open', updated_at=now() WHERE id=$1`, [conversationId])
+  await db.query(`UPDATE conversations SET human_took_over_at=now(), needs_human=false, needs_human_reason=NULL, awaiting_claude_since=NULL, draft_text=NULL, draft_provider=NULL, draft_at=NULL, status='open', updated_at=now() WHERE id=$1`, [conversationId])
   return m.rows[0]!.id
 }
 
@@ -106,15 +106,15 @@ export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel
         }
         case 'list_pending_messages': {
           const rows = (
-            await db.query<{ id: string; channel: string; last_text: string | null; since: Date; needs_human: boolean }>(
-              `SELECT c.id, c.channel, c.needs_human, coalesce(c.awaiting_claude_since, c.last_user_message_at, c.updated_at) since,
+            await db.query<{ id: string; channel: string; last_text: string | null; since: Date; needs_human: boolean; draft_text: string | null }>(
+              `SELECT c.id, c.channel, c.needs_human, c.draft_text, coalesce(c.awaiting_claude_since, c.last_user_message_at, c.updated_at) since,
                  (SELECT text FROM messages m WHERE m.conversation_id=c.id AND m.direction='in' ORDER BY created_at DESC LIMIT 1) last_text
                FROM conversations c WHERE (c.needs_human OR c.awaiting_claude_since IS NOT NULL) AND ($1::text IS NULL OR c.channel=$1)
                ORDER BY since ASC LIMIT $2`,
               [i.channel ?? null, i.limit ?? 30]
             )
           ).rows
-          return { conversations: rows.map((r) => ({ id: r.id, channel: r.channel, lastText: redact(r.last_text ?? '(مرفق)'), waitingSince: iso(r.since), needsHuman: r.needs_human })) }
+          return { conversations: rows.map((r) => ({ id: r.id, channel: r.channel, lastText: redact(r.last_text ?? '(مرفق)'), waitingSince: iso(r.since), needsHuman: r.needs_human, ...(r.draft_text ? { localDraft: r.draft_text } : {}) })) }
         }
         case 'get_conversation_history': {
           const rows = (await db.query<{ author: string; text: string | null; created_at: Date }>(`SELECT author, text, created_at FROM (SELECT * FROM messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT $2) x ORDER BY created_at ASC`, [i.conversationId, i.limit ?? 50])).rows
@@ -122,8 +122,8 @@ export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel
         }
         case 'get_review_batch': {
           const convs = (
-            await db.query<{ id: string; channel: string; since: Date }>(
-              `SELECT id, channel, coalesce(awaiting_claude_since, last_user_message_at, updated_at) since FROM conversations
+            await db.query<{ id: string; channel: string; since: Date; draft_text: string | null; draft_provider: string | null }>(
+              `SELECT id, channel, draft_text, draft_provider, coalesce(awaiting_claude_since, last_user_message_at, updated_at) since FROM conversations
                WHERE needs_human OR awaiting_claude_since IS NOT NULL ORDER BY since ASC LIMIT $1`,
               [i.limit ?? 40]
             )
@@ -143,7 +143,7 @@ export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel
             } catch {
               // المنصة غير متاحة: نعرض المحادثة دون ملخص بدل إسقاطها
             }
-            out.push({ id: c.id, channel: c.channel, waitingSince: iso(c.since), verified, studentSummary, messages: msgs.map((m) => ({ from: m.author, text: redact(m.text ?? '(مرفق)') })) })
+            out.push({ id: c.id, channel: c.channel, waitingSince: iso(c.since), verified, studentSummary, messages: msgs.map((m) => ({ from: m.author, text: redact(m.text ?? '(مرفق)') })), ...(c.draft_text ? { localDraft: { text: c.draft_text, by: c.draft_provider, note: 'مسودة النموذج المحلي — لم تُرسل. أرسلها كما هي أو صحّحها.' } } : {}) })
           }
           return { conversations: out }
         }

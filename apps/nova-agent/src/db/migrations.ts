@@ -203,5 +203,19 @@ export const MIGRATIONS: string[] = [
     created_at timestamptz NOT NULL DEFAULT now()
   )
   `,
-  `ALTER TABLE devices ADD COLUMN env text NOT NULL DEFAULT 'production'`
+  `ALTER TABLE devices ADD COLUMN env text NOT NULL DEFAULT 'production'`,
+  `
+  CREATE TABLE page_tokens (
+    page_id text PRIMARY KEY,
+    page_name text,
+    ig_user_id text UNIQUE,
+    token_enc text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  ALTER TABLE outbox ADD COLUMN last_attempt_at timestamptz;
+  CREATE INDEX outbox_pending_idx ON outbox (status, created_at);
+  ALTER TABLE conversations ADD COLUMN draft_text text;
+  ALTER TABLE conversations ADD COLUMN draft_provider text;
+  ALTER TABLE conversations ADD COLUMN draft_at timestamptz
+  `
 ]

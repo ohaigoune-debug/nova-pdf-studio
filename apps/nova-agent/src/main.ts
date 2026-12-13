@@ -13,6 +13,8 @@ import { platformClient } from './platform/client.js'
 import { CircuitBreaker } from './router/router.js'
 import { runOnce } from './worker.js'
 import { configureApns } from './notify/apns.js'
+import { sendPending } from './meta/sender.js'
+import { keyFromEnv } from './meta/tokens.js'
 
 const env = (k: string, d = '') => process.env[k] ?? d
 
@@ -56,10 +58,28 @@ async function main() {
     }
   }, 1000)
 
+  // المرسل: صندوق الصادر ⇒ Meta Graph API (كل ثانيتين)
+  const senderDeps = { db, key: keyFromEnv(env('TOKEN_ENCRYPTION_KEY')), graphVersion: env('META_GRAPH_VERSION', 'v23.0') }
+  if (!senderDeps.key) console.warn('[sender] TOKEN_ENCRYPTION_KEY غير مضبوط: الردود تبقى في الصادر ولا تُرسل')
+  let sending = false
+  const sendTick = setInterval(async () => {
+    if (sending) return
+    sending = true
+    try {
+      const r = await sendPending(senderDeps)
+      if (r.sent || r.failed) console.log(`[sender] sent=${r.sent} failed=${r.failed} retry=${r.retried}`)
+    } catch (e) {
+      console.error('[sender]', (e as Error).message)
+    } finally {
+      sending = false
+    }
+  }, 2000)
+
   const port = Number(env('PORT', '8790'))
   server.listen(port, () => console.log(`nova-agent listening on :${port} (${db.kind})`))
   const stop = async () => {
     clearInterval(tick)
+    clearInterval(sendTick)
     server.close()
     await db.close()
     process.exit(0)

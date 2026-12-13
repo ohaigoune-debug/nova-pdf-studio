@@ -5,6 +5,7 @@
  *   POST /webhooks/meta          أحداث Meta (توقيع HMAC على الجسم الخام) ⇒ حفظ مرة واحدة + طابور
  *   *    /mcp /oauth/* /.well-known/*   موصل Claude
  */
+import { outboxStatus } from './meta/sender.js'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { Db } from './db/index.js'
 import { ingestEvents } from './ingest.js'
@@ -65,7 +66,9 @@ export function createHttpServer(deps: HttpDeps): Server {
         const db = await deps.db.query<{ n: number }>(`SELECT count(*)::int n FROM jobs WHERE status='queued'`).then((r) => r.rows[0]!.n).catch(() => null)
         const platform = deps.platformHealth ? await deps.platformHealth().catch(() => ({ ok: false, message: 'error' })) : undefined
         // لا يكشف أي سرّ: حالة القاعدة والطابور، وحالة الاتصال بالمنصة برمز الخطأ فقط
-        return json(db === null ? 503 : 200, { ok: db !== null, db: db !== null, queued: db, platform: platform ? { ok: platform.ok, detail: platform.ok ? 'ok' : (/\(([A-Z_]+[^)]*)\)/.exec(platform.message)?.[1] ?? 'error') } : undefined })
+        const pages = await deps.db.query<{ n: number }>(`SELECT count(*)::int n FROM page_tokens`).then((r) => r.rows[0]!.n).catch(() => null)
+        const outbox = await outboxStatus(deps.db).catch(() => null)
+        return json(db === null ? 503 : 200, { ok: db !== null, db: db !== null, queued: db, pages, outbox: outbox ? { pending: outbox.pending ?? 0, sent: outbox.sent ?? 0, failed: outbox.failed ?? 0 } : null, platform: platform ? { ok: platform.ok, detail: platform.ok ? 'ok' : (/\(([A-Z_]+[^)]*)\)/.exec(platform.message)?.[1] ?? 'error') } : undefined })
       }
 
       if (url.pathname === '/webhooks/meta') {
