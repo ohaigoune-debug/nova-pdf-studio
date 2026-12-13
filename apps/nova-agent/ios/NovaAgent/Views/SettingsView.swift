@@ -10,6 +10,7 @@ struct SettingsView: View {
                 Section("الذكاء الاصطناعي") {
                     NavigationLink { EnginesScreen() } label: { Label("محركات الذكاء الاصطناعي", systemImage: "cpu") }
                     NavigationLink { KnowledgeScreen() } label: { Label("قاعدة المعرفة", systemImage: "books.vertical") }
+                    NavigationLink { ReportsScreen() } label: { Label("التقارير", systemImage: "chart.bar.doc.horizontal") }
                 }
                 .listRowBackground(Theme.card)
                 Section("الحساب") {
