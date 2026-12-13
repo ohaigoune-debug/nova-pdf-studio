@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS oauth_states (
 // ترقيات المخطط (آمنة للتشغيل عدة مرات)
 const postCols = db.prepare('PRAGMA table_info(posts)').all().map(c => c.name);
 if (!postCols.includes('format')) db.exec(`ALTER TABLE posts ADD COLUMN format TEXT NOT NULL DEFAULT 'feed'`); // feed | story
+if (!postCols.includes('media_ids')) db.exec(`ALTER TABLE posts ADD COLUMN media_ids TEXT`); // كاروسيل: مصفوفة JSON بكل الصور بالترتيب
 if (!postCols.includes('source')) db.exec(`ALTER TABLE posts ADD COLUMN source TEXT NOT NULL DEFAULT 'app'`); // app | claude
 
 db.exec(`

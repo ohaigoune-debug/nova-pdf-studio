@@ -96,6 +96,19 @@ function startMock() {
         <div class="flip-entry" id="entry-NOTES_FILE_ID_1234567890"><a href="https://docs.google.com/document/d/NOTES_FILE_ID_1234567890/edit"><div class="flip-entry-title">طلبات التصميم</div></a></div>
       </div></html>`);
     }
+    if (p === 'P1/feed') {
+      const att = JSON.parse(params.attached_media || '[]');
+      if (att.length < 2 || att.some(a => !a.media_fbid)) return send(400, { error: { code: 100, message: 'attached_media' } });
+      return send(200, { id: 'P1_ALBUM1' });
+    }
+    if (p === 'P1_ALBUM1') return send(200, { permalink_url: 'https://facebook.com/P1/posts/album1' });
+    if (p === 'IG1/media' && params.media_type === 'CAROUSEL') {
+      const kids = String(params.children || '').split(',').filter(Boolean);
+      if (kids.length < 2 || kids.some(k => !(k in containerChecks))) return send(400, { error: { code: 100, message: 'bad children' } });
+      const id = `C${Object.keys(containerChecks).length + 1}`;
+      containerChecks[id] = 0;
+      return send(200, { id });
+    }
     if (p === 'IG1/media') {
       const u = params.video_url || params.image_url;
       const ct = await fetchable(u);
@@ -295,6 +308,43 @@ test('ستوري: صورة وفيديو على صفحة فيسبوك وإنست�
   assert.equal(calls.filter(c => c.path === 'IG1/media' && c.params.media_type === 'STORIES').length, 2);
   const bad = await api('POST', '/api/posts', { mediaId: img.id, accountIds: ['fb:P1'], format: 'carousel', publishNow: true });
   assert.equal(bad.status, 400);
+});
+
+test('كاروسيل: 3 صور ألبومًا في إنستغرام ومنشورًا متعدد الصور في فيسبوك', async () => {
+  const a = await upload('photo.png', 'image/png');
+  const b = await upload('photo.png', 'image/png');
+  const c = await upload('photo.png', 'image/png');
+  const vid = await upload('reel.mp4', 'video/mp4');
+  const one = await api('POST', '/api/posts', { caption: 'x', mediaIds: [a.id], accountIds: ['fb:P1'], publishNow: true });
+  assert.equal(one.status, 400);
+  const withVideo = await api('POST', '/api/posts', { caption: 'x', mediaIds: [a.id, vid.id], accountIds: ['fb:P1'], publishNow: true });
+  assert.equal(withVideo.status, 400);
+  const story = await api('POST', '/api/posts', { mediaIds: [a.id, b.id], accountIds: ['fb:P1'], format: 'story', publishNow: true });
+  assert.equal(story.status, 400);
+  const before = calls.length;
+  const r = await api('POST', '/api/posts', { caption: 'ملخّص الدرس في 3 صور', mediaIds: [a.id, b.id, c.id], accountIds: ['fb:P1', 'ig:IG1'], publishNow: true });
+  assert.equal(r.status, 201);
+  assert.deepEqual(r.body.items.map(i => i.id), [a.id, b.id, c.id]);
+  const done = await waitFor(async () => { const p = (await api('GET', `/api/posts/${r.body.id}`)).body; return ['published', 'failed', 'partial'].includes(p.status) && p; }, 20000);
+  assert.equal(done.status, 'published', JSON.stringify(done.targets));
+  const mine = calls.slice(before);
+  assert.equal(mine.filter(x => x.path === 'IG1/media' && x.params.is_carousel_item === 'true').length, 3);
+  const parent = mine.find(x => x.path === 'IG1/media' && x.params.media_type === 'CAROUSEL');
+  assert.equal(parent.params.caption, 'ملخّص الدرس في 3 صور');
+  assert.equal(parent.params.children.split(',').length, 3);
+  const feed = mine.find(x => x.path === 'P1/feed');
+  assert.equal(JSON.parse(feed.params.attached_media).length, 3);
+  assert.equal(done.targets.find(t => t.platform === 'facebook').permalink, 'https://facebook.com/P1/posts/album1');
+  // تعديل: كاروسيل جديد ثم الرجوع إلى صورة واحدة
+  const at = new Date(Date.now() + 3600_000).toISOString();
+  const s = await api('POST', '/api/posts', { caption: 'لاحقًا', mediaIds: [b.id, c.id], accountIds: ['ig:IG1'], publishAt: at });
+  const single = await api('PATCH', `/api/posts/${s.body.id}`, { mediaId: a.id });
+  assert.equal(single.body.items.length, 0);
+  const again = await api('PATCH', `/api/posts/${s.body.id}`, { mediaIds: [c.id, b.id] });
+  assert.deepEqual(again.body.items.map(i => i.id), [c.id, b.id]);
+  // حذفه لا يحذف صورًا يستعملها المنشور المنشور سابقًا قبل انتهاء الاحتفاظ؟ نحذف فقط غير المستعملة
+  await api('DELETE', `/api/posts/${s.body.id}`);
+  assert.equal((await fetch(b.url)).status, 200);
 });
 
 // ———————— موصل Claude (MCP + OAuth) ————————

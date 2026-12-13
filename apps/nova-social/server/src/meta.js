@@ -149,6 +149,17 @@ export async function fbPublishVideoStory({ pageId, token, videoUrl }) {
   return { remoteId: fin.post_id || start.video_id };
 }
 
+// منشور صفحة فيسبوك بعدة صور: رفع كل صورة غير منشورة ثم منشور واحد يجمعها بالترتيب
+export async function fbPublishCarousel({ pageId, token, imageUrls, caption }) {
+  const ids = [];
+  for (const url of imageUrls) {
+    const ph = await graph('POST', `${pageId}/photos`, { url, published: false }, token);
+    ids.push(ph.id);
+  }
+  const r = await graph('POST', `${pageId}/feed`, { message: caption, attached_media: ids.map(id => ({ media_fbid: id })) }, token);
+  return { remoteId: r.id };
+}
+
 export async function fbPermalink({ remoteId, token, isVideo }) {
   if (isVideo) return `https://www.facebook.com/${remoteId}`;
   try {
@@ -172,6 +183,17 @@ export async function igCreateContainer({ igId, token, kind, mediaUrl, caption, 
       : { image_url: mediaUrl, caption };
   }
   const r = await graph('POST', `${igId}/media`, params, token);
+  return r.id;
+}
+
+// كاروسيل إنستغرام: حاوية لكل صورة (is_carousel_item) ثم حاوية أم من نوع CAROUSEL
+export async function igCreateCarouselContainer({ igId, token, imageUrls, caption }) {
+  const children = [];
+  for (const url of imageUrls) {
+    const c = await graph('POST', `${igId}/media`, { image_url: url, is_carousel_item: true }, token);
+    children.push(c.id);
+  }
+  const r = await graph('POST', `${igId}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption }, token);
   return r.id;
 }
 

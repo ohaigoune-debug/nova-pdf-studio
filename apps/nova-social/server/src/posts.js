@@ -5,6 +5,14 @@ import { serializeMedia, removeMediaFiles } from './media.js';
 
 export const FORMATS = ['feed', 'story'];
 export const STORY_MAX_VIDEO_SECONDS = 60;
+export const CAROUSEL_MIN = 2;
+export const CAROUSEL_MAX = 10;
+
+// عناصر الكاروسيل (null إن لم يكن المنشور كاروسيل)
+export function carouselIds(p) {
+  if (!p?.media_ids) return null;
+  try { const a = JSON.parse(p.media_ids); return Array.isArray(a) && a.length >= CAROUSEL_MIN ? a : null; } catch { return null; }
+}
 
 export function serializePost(p) {
   const media = p.media_id ? db.prepare('SELECT * FROM media WHERE id=?').get(p.media_id) : null;
@@ -16,6 +24,7 @@ export function serializePost(p) {
     createdAt: new Date(p.created_at).toISOString(),
     finishedAt: p.finished_at ? new Date(p.finished_at).toISOString() : null,
     media: media ? serializeMedia(media) : null,
+    items: (carouselIds(p) || []).map(id => db.prepare('SELECT * FROM media WHERE id=?').get(id)).filter(Boolean).map(serializeMedia),
     targets: targets.map(t => ({
       id: t.id, accountId: t.account_id, platform: t.platform || (t.account_id.startsWith('ig:') ? 'instagram' : 'facebook'),
       accountName: t.platform === 'instagram' && t.username ? `@${t.username}` : (t.name || 'حساب محذوف'),
@@ -39,10 +48,24 @@ export function validatePostInput(body, { partial = false, existing = null } = {
     if ((caption.match(/#[^\s#]+/g) || []).length > 30) throw new Error('إنستغرام يسمح بـ 30 وسمًا (هاشتاغ) على الأكثر');
     out.caption = caption;
   }
-  if (!partial || body.mediaId !== undefined) {
+  if (body.mediaIds !== undefined && body.mediaIds !== null) {
+    // كاروسيل: من 2 إلى 10 صور، بالترتيب
+    if (!Array.isArray(body.mediaIds)) throw new Error('mediaIds يجب أن تكون قائمة');
+    const ids = body.mediaIds.map(String);
+    if (ids.length < CAROUSEL_MIN || ids.length > CAROUSEL_MAX) throw new Error(`الكاروسيل من ${CAROUSEL_MIN} إلى ${CAROUSEL_MAX} صور`);
+    if (new Set(ids).size !== ids.length) throw new Error('صورة مكرّرة في الكاروسيل');
+    for (const id of ids) {
+      const m = db.prepare('SELECT id, file, kind FROM media WHERE id=?').get(id);
+      if (!m || !m.file) throw new Error(`الصورة ${id} غير موجودة على الخادم`);
+      if (m.kind !== 'image') throw new Error('الكاروسيل صور فقط (فيسبوك لا يجمع الفيديو مع الصور في منشور واحد)');
+    }
+    out.mediaIds = ids;
+    out.mediaId = ids[0];
+  } else if (!partial || body.mediaId !== undefined) {
     const m = db.prepare('SELECT id, file FROM media WHERE id=?').get(String(body.mediaId || ''));
     if (!m || !m.file) throw new Error('أرفق صورة أو فيديو');
     out.mediaId = m.id;
+    if (partial) out.mediaIds = null; // وسيط واحد يلغي الكاروسيل السابق
   }
   if (!partial || body.accountIds !== undefined) {
     const ids = Array.isArray(body.accountIds) ? [...new Set(body.accountIds.map(String))] : [];
@@ -63,6 +86,8 @@ export function validatePostInput(body, { partial = false, existing = null } = {
   }
   // قيود الستوري: فيديو حتى 60 ثانية
   const format = out.format ?? existing?.format ?? 'feed';
+  const isCarousel = out.mediaIds !== undefined ? !!out.mediaIds : !!carouselIds(existing);
+  if (format === 'story' && isCarousel) throw new Error('الستوري لا تكون كاروسيل — انشر كل صورة ستوري مستقلة');
   const mediaId = out.mediaId ?? existing?.media_id;
   if (format === 'story' && mediaId) {
     const m = db.prepare('SELECT kind, duration FROM media WHERE id=?').get(mediaId);
@@ -82,8 +107,8 @@ export function setTargets(postId, accountIds) {
 export function createPost(v, source = 'app') {
   const id = randomId(12);
   tx(() => {
-    db.prepare(`INSERT INTO posts (id, caption, media_id, publish_at, status, format, source, created_at, updated_at)
-      VALUES (?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)`).run(id, v.caption, v.mediaId, v.publishAt, v.format || 'feed', source, now(), now());
+    db.prepare(`INSERT INTO posts (id, caption, media_id, media_ids, publish_at, status, format, source, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)`).run(id, v.caption, v.mediaId, v.mediaIds ? JSON.stringify(v.mediaIds) : null, v.publishAt, v.format || 'feed', source, now(), now());
     setTargets(id, v.accountIds);
   });
   return getPostRow(id);
@@ -91,6 +116,7 @@ export function createPost(v, source = 'app') {
 
 export function updatePost(p, v) {
   tx(() => {
+    if (v.mediaIds !== undefined) db.prepare('UPDATE posts SET media_ids=? WHERE id=?').run(v.mediaIds ? JSON.stringify(v.mediaIds) : null, p.id);
     db.prepare(`UPDATE posts SET caption=COALESCE(?, caption), media_id=COALESCE(?, media_id),
       publish_at=COALESCE(?, publish_at), format=COALESCE(?, format), status='scheduled', finished_at=NULL, notified=0, updated_at=? WHERE id=?`)
       .run(v.caption ?? null, v.mediaId ?? null, v.publishAt ?? null, v.format ?? null, now(), p.id);
@@ -103,8 +129,16 @@ export function updatePost(p, v) {
 // يحذف من الجدولة فقط، لا من فيسبوك/إنستغرام
 export async function deletePost(p) {
   db.prepare('DELETE FROM posts WHERE id=?').run(p.id);
-  const m = p.media_id ? db.prepare('SELECT * FROM media WHERE id=?').get(p.media_id) : null;
-  const stillUsed = m && (db.prepare('SELECT 1 FROM posts WHERE media_id=?').get(m.id)
-    || db.prepare('SELECT 1 FROM designs WHERE media_id=?').get(m.id));
-  if (m && !stillUsed) { await removeMediaFiles(m); db.prepare('DELETE FROM media WHERE id=?').run(m.id); }
+  const ids = [...new Set([p.media_id, ...(carouselIds(p) || [])].filter(Boolean))];
+  for (const id of ids) {
+    const m = db.prepare('SELECT * FROM media WHERE id=?').get(id);
+    if (!m || mediaStillUsed(m.id)) continue;
+    await removeMediaFiles(m); db.prepare('DELETE FROM media WHERE id=?').run(m.id);
+  }
+}
+
+// هل يحتاج منشور آخر أو تصميم هذا الوسيط؟ (وسيطًا رئيسيًا أو صورة داخل كاروسيل)
+export function mediaStillUsed(id) {
+  return !!(db.prepare(`SELECT 1 FROM posts WHERE media_id=? OR instr(COALESCE(media_ids,''), ?) > 0`).get(id, `"${id}"`)
+    || db.prepare('SELECT 1 FROM designs WHERE media_id=?').get(id));
 }

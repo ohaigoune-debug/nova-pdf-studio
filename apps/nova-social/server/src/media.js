@@ -110,12 +110,13 @@ async function removeMediaFiles(m) {
 export async function cleanupOldMedia() {
   const cutoff = now() - config.mediaRetentionDays * 86400_000;
   // نفس الملف قد يُستعمل في أكثر من منشور (ريل + ستوري): لا يُحذف ما دام منشور آخر ينتظره
-  const done = db.prepare(`SELECT DISTINCT m.* FROM media m JOIN posts p ON p.media_id = m.id
+  const uses = (alias) => `(${alias}.media_id = m.id OR instr(COALESCE(${alias}.media_ids,''), '"' || m.id || '"') > 0)`;
+  const done = db.prepare(`SELECT DISTINCT m.* FROM media m JOIN posts p ON ${uses('p')}
     WHERE p.status IN ('published','failed','partial') AND p.finished_at < ? AND m.file != ''
-    AND NOT EXISTS (SELECT 1 FROM posts q WHERE q.media_id = m.id AND q.status IN ('scheduled','publishing'))`).all(cutoff);
+    AND NOT EXISTS (SELECT 1 FROM posts q WHERE ${uses('q')} AND q.status IN ('scheduled','publishing'))`).all(cutoff);
   // وسائط بلا منشور: تُحذف بعد 3 أيام، إلا إن كانت تصميمًا في الصندوق ينتظر المراجعة أو معتمدًا (يُحتفظ به 60 يومًا)
   const orphans = db.prepare(`SELECT m.* FROM media m
-    WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.media_id = m.id)
+    WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE ${uses('p')})
     AND m.created_at < ?
     AND NOT EXISTS (SELECT 1 FROM designs d WHERE d.media_id = m.id AND (d.status IN ('pending','approved') OR d.updated_at > ?))`)
     .all(now() - 3 * 86400_000, now() - 3 * 86400_000);

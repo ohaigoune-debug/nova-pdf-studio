@@ -5,6 +5,7 @@ import { decrypt } from './crypto.js';
 import * as meta from './meta.js';
 import { notify } from './apns.js';
 import { mediaPublicUrl, cleanupOldMedia } from './media.js';
+import { carouselIds } from './posts.js';
 
 const MAX_ATTEMPTS = 4;
 const IG_PROCESS_TIMEOUT = 20 * 60 * 1000; // مهلة معالجة الفيديو في إنستغرام
@@ -43,7 +44,7 @@ export async function tick() {
 
     // 2) تنفيذ الأهداف الجاهزة
     const targets = db.prepare(`
-      SELECT t.*, p.caption, p.media_id, p.format FROM post_targets t JOIN posts p ON p.id = t.post_id
+      SELECT t.*, p.caption, p.media_id, p.media_ids, p.format FROM post_targets t JOIN posts p ON p.id = t.post_id
       WHERE p.status='publishing' AND t.status IN ('pending','processing') AND t.next_check_at <= ?
       ORDER BY p.publish_at LIMIT 20`).all(now());
     await Promise.all(targets.map(t => step(t).catch(e => log('step error', t.id, e))));
@@ -70,6 +71,15 @@ async function step(t) {
   if (!media) return setTarget(t.id, { status: 'failed', error: 'لا توجد وسائط مرفقة' });
   if (!media.file) return setTarget(t.id, { status: 'failed', error: 'حُذف الملف من الخادم بعد انتهاء مدة الاحتفاظ — ارفعه من جديد' });
 
+  // كاروسيل: كل الصور يجب أن تبقى على الخادم حتى النشر
+  const itemIds = carouselIds(t);
+  let imageUrls = null;
+  if (itemIds) {
+    const items = itemIds.map(id => db.prepare('SELECT * FROM media WHERE id=?').get(id));
+    if (items.some(m => !m || !m.file)) return setTarget(t.id, { status: 'failed', error: 'صورة من صور الكاروسيل حُذفت من الخادم — ارفعها من جديد' });
+    imageUrls = items.map(m => mediaPublicUrl(m.file));
+  }
+
   const token = decrypt(account.token_enc);
   const mediaUrl = mediaPublicUrl(media.file);
   const caption = t.caption || '';
@@ -84,6 +94,8 @@ async function step(t) {
         ({ remoteId } = isVideo
           ? await meta.fbPublishVideoStory({ pageId: account.remote_id, token, videoUrl: mediaUrl })
           : await meta.fbPublishPhotoStory({ pageId: account.remote_id, token, imageUrl: mediaUrl }));
+      } else if (imageUrls) {
+        ({ remoteId } = await meta.fbPublishCarousel({ pageId: account.remote_id, token, imageUrls, caption }));
       } else {
         ({ remoteId } = isVideo
           ? await meta.fbPublishVideo({ pageId: account.remote_id, token, videoUrl: mediaUrl, caption })
@@ -98,7 +110,9 @@ async function step(t) {
     // إنستغرام
     if (t.status === 'pending') {
       setTarget(t.id, { status: 'sending', started_at: now(), attempts: t.attempts + 1 });
-      const containerId = await meta.igCreateContainer({ igId: account.remote_id, token, kind: media.kind, mediaUrl, caption, format });
+      const containerId = imageUrls
+        ? await meta.igCreateCarouselContainer({ igId: account.remote_id, token, imageUrls, caption })
+        : await meta.igCreateContainer({ igId: account.remote_id, token, kind: media.kind, mediaUrl, caption, format });
       setTarget(t.id, {
         status: 'processing', container_id: containerId,
         started_at: now(), next_check_at: now() + (media.kind === 'video' ? config.igPollMs : Math.min(3000, config.igPollMs)),

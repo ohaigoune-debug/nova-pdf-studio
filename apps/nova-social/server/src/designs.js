@@ -119,7 +119,7 @@ export function reviewDesign(d, { status, note, name }) {
 
 export async function deleteDesign(d) {
   db.prepare('DELETE FROM designs WHERE id=?').run(d.id);
-  const used = db.prepare('SELECT 1 FROM posts WHERE media_id=?').get(d.media_id)
+  const used = db.prepare(`SELECT 1 FROM posts WHERE media_id=? OR instr(COALESCE(media_ids,''), ?) > 0`).get(d.media_id, `"${d.media_id}"`)
     || db.prepare('SELECT 1 FROM designs WHERE media_id=?').get(d.media_id);
   if (!used) {
     const m = db.prepare('SELECT * FROM media WHERE id=?').get(d.media_id);

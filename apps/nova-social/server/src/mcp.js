@@ -97,6 +97,7 @@ const postView = (p) => {
     post_id: s.id, status: s.status, format: s.format, publish_at: algiers(p.publish_at),
     caption: s.caption.length > 160 ? `${s.caption.slice(0, 160)}…` : s.caption,
     media: s.media ? { media_id: s.media.id, kind: s.media.kind, duration: s.media.duration || undefined } : null,
+    carousel: s.items.length ? s.items.map(m => m.id) : undefined,
     targets: s.targets.map(t => ({ account_id: t.accountId, account: t.accountName, status: t.status, permalink: t.permalink || undefined, error: t.error || undefined })),
     source: s.source,
   };
@@ -141,6 +142,7 @@ const TOOLS = [
     name: 'schedule_posts',
     description: `يجدول منشورًا أو عدة منشورات (حتى 60 في كل نداء). لا تستعمله إلا بعد أن يوافق المالك على الخطة المعروضة عليه.
 - format: "feed" (صورة أو ريل للفيديو) أو "story" (ستوري؛ فيديو حتى 60 ثانية، والوصف لا يظهر في الستوري).
+- كاروسيل: ضع media_ids (من 2 إلى 10 صور بالترتيب) بدل media_id، مع format="feed". يُنشر ألبومًا في إنستغرام ومنشورًا متعدد الصور في فيسبوك. صور فقط.
 - publish_at: بصيغة ISO مع المنطقة الزمنية، والمالك في الجزائر (+01:00)، مثل 2027-01-05T19:00:00+01:00. أو publish_now=true للنشر فورًا.
 - account_ids من list_accounts. يرجع لكل عنصر post_id أو سبب الخطأ.`,
     inputSchema: {
@@ -151,7 +153,8 @@ const TOOLS = [
           items: {
             type: 'object', required: ['account_ids'], additionalProperties: false,
             properties: {
-              media_id: { type: 'string', description: 'معرّف الوسيط، أو استعمل design_id' },
+              media_id: { type: 'string', description: 'معرّف الوسيط، أو استعمل design_id أو media_ids' },
+              media_ids: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 10, description: 'كاروسيل: صور بالترتيب (2–10)' },
               design_id: { type: 'string', description: 'بديل عن media_id: تصميم معتمد من الصندوق' },
               account_ids: { type: 'array', items: { type: 'string' }, minItems: 1 },
               format: { type: 'string', enum: FORMATS, default: 'feed' },
@@ -182,13 +185,14 @@ const TOOLS = [
   },
   {
     name: 'update_post',
-    description: 'يعدّل منشورًا مجدولًا أو فاشلًا (النص، الموعد، الحسابات، النوع، الوسيط). المنشور الفاشل يعود مجدولًا.',
+    description: 'يعدّل منشورًا مجدولًا أو فاشلًا (النص، الموعد، الحسابات، النوع، الوسيط، أو صور الكاروسيل media_ids). المنشور الفاشل يعود مجدولًا.',
     inputSchema: {
       type: 'object', required: ['post_id'], additionalProperties: false,
       properties: {
         post_id: { type: 'string' }, caption: { type: 'string' }, publish_at: { type: 'string' },
         account_ids: { type: 'array', items: { type: 'string' } }, format: { type: 'string', enum: FORMATS },
         media_id: { type: 'string' },
+        media_ids: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 10, description: 'يحوّل المنشور إلى كاروسيل (صور بالترتيب)' },
       },
     },
     annotations: { readOnlyHint: false, destructiveHint: false, title: 'تعديل منشور' },
@@ -297,7 +301,7 @@ const HANDLERS = {
           mediaId = design.media_id;
         }
         const v = validatePostInput({
-          mediaId, accountIds: it.account_ids, caption: it.caption ?? '',
+          mediaId, mediaIds: it.media_ids, accountIds: it.account_ids, caption: it.caption ?? '',
           format: it.format ?? 'feed', publishAt: it.publish_at, publishNow: !!it.publish_now,
         });
         const row = createPost(v, 'claude');
@@ -324,7 +328,7 @@ const HANDLERS = {
       .all(...args, Math.min(Math.max(Number(limit) || 100, 1), 300));
     return { count: rows.length, posts: rows.map(postView) };
   },
-  async update_post({ post_id, caption, publish_at, account_ids, format, media_id }) {
+  async update_post({ post_id, caption, publish_at, account_ids, format, media_id, media_ids }) {
     const p = getPostRow(post_id);
     if (!p) throw new Error('المنشور غير موجود');
     if (!['scheduled', 'failed'].includes(p.status)) throw new Error('لا يمكن تعديل منشور قيد النشر أو منشور فعلًا');
@@ -334,6 +338,7 @@ const HANDLERS = {
     if (account_ids !== undefined) body.accountIds = account_ids;
     if (format !== undefined) body.format = format;
     if (media_id !== undefined) body.mediaId = media_id;
+    if (media_ids !== undefined) body.mediaIds = media_ids;
     const v = validatePostInput(body, { partial: true, existing: p });
     return { ok: true, post: postView(updatePost(p, v)) };
   },
