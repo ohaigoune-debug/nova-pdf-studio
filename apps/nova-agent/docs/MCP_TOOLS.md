@@ -1,6 +1,6 @@
 # NOVA AGENT — أدوات MCP
 
-> مولَّد آليًّا من `src/policy/catalog.ts` (44 أداة). لا تعدّله يدويًا.
+> مولَّد آليًّا من `src/policy/catalog.ts` (46 أداة). لا تعدّله يدويًا.
 
 **العنوان:** `https://agent.madrasadz.com/mcp` — OAuth 2.0 (Authorization Code + PKCE، تسجيل عميل ديناميكي) كما في Nova Social.
 
@@ -66,6 +66,8 @@
 |---|---|---|---|---|---|---|
 | `list_pending_messages`<br>المحادثات التي تنتظر ردًّا أو تدخلًا. | قراءة | staff, admin | — | نعم | `{ channel: 'facebook' \| 'instagram' \| 'platform'?, limit: int = 30 }` | `{ conversations: { id: uuid, channel: string, lastText: string, waitingSince: ISO-date, needsHuman: boolean }[] }` |
 | `get_conversation_history`<br>رسائل محادثة واحدة. | قراءة | staff, admin | — | نعم | `{ conversationId: uuid, limit: int = 50 }` | `{ messages: { from: 'user' \| 'bot' \| 'staff', text: string, at: ISO-date }[] }` |
+| `get_review_batch`<br>دفعة واحدة لإشراف Claude: كل المحادثات المنتظرة مع آخر رسائلها ومعطيات التلميذ المتحقَّق منه (مقنّعة) — نداء واحد بدل ثلاثة لكل محادثة. | قراءة | staff, admin | — | نعم | `{ limit: int = 40, historyPerConversation: int = 4 }` | `{ conversations: { id: uuid, channel: string, waitingSince: ISO-date, verified: boolean, studentSummary: string \| null, messages: { from: 'user' \| 'bot' \| 'staff', text: string }[] }[] }` |
+| `send_replies_batch`<br>إرسال عدة ردود يدوية دفعة واحدة (كل رد يوقف الرد الآلي في محادثته ويمر بالتنقية). تحويل محادثة للمدير بدل الرد: escalate=true. | كتابة آمنة | staff, admin | — | — | `{ replies: { conversationId: uuid, text: string?, escalate: boolean = false }[] }` | `{ sent: int, escalated: int, failed: string[] }` |
 | `send_social_reply`<br>ردّ يدوي (يوقف الرد الآلي في المحادثة تلقائيًا). | كتابة آمنة | staff, admin | — | — | `{ conversationId: uuid, text: string }` | `{ messageId: string }` |
 | `reply_to_comment`<br>رد عام على تعليق — يُرفض إن حوى معطيات شخصية. | كتابة آمنة | staff, admin | — | — | `{ commentId: string, text: string }` | `{ replyId: string }` |
 | `assign_conversation`<br>إسناد محادثة لموظف. | كتابة آمنة | staff, admin | — | — | `{ conversationId: uuid, staffId: uuid }` | `{ ok: true }` |
