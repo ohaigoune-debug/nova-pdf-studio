@@ -42,6 +42,18 @@ export function similarity(a: string, b: string): number {
   return inter / Math.max(ta.size, tb.size)
 }
 
+/** تغطية: كل كلمات الصيغة المعتمدة (كلمتان فأكثر) موجودة في سؤال التلميذ، مهما زاد عليها (تحية، تفاصيل) */
+export function coverage(question: string, variant: string): number {
+  const tv = new Set(tokens(variant))
+  if (tv.size < 2) return 0
+  const tq = new Set(tokens(question))
+  let inter = 0
+  for (const t of tv) if (tq.has(t)) inter++
+  // سؤال طويل جدًّا فيه الصيغة عرضًا لا يُعدّ تطابقًا تامًّا
+  const dilution = Math.min(1, (tv.size * 3) / Math.max(tq.size, 1))
+  return (inter / tv.size) * dilution
+}
+
 export interface KbHit {
   documentId: string
   title: string
@@ -56,7 +68,7 @@ export async function searchFaq(db: Db, question: string): Promise<KbHit | null>
   for (const r of rows) {
     const variants = [r.title, ...(r.questions ?? '').split('\n')].map((x) => x.trim()).filter(Boolean)
     for (const v of variants) {
-      const score = similarity(question, v)
+      const score = Math.max(similarity(question, v), coverage(question, v))
       if (!best || score > best.score) best = { documentId: r.id, title: r.title, answer: r.answer!, score }
     }
   }
