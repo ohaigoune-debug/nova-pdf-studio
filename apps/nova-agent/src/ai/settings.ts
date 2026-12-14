@@ -68,7 +68,7 @@ export type EngineSettings = z.infer<typeof engineSettingsSchema>
 export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   providers: [
     { id: 'claude-mcp', kind: 'claude_mcp', label: 'Claude (الاشتراك عبر MCP)', model: '', enabled: true, paid: false, paidApprovedAt: null, inputUsdPerMTok: 0, outputUsdPerMTok: 0 },
-    { id: 'ollama-qwen', kind: 'ollama', label: 'Qwen محليًا (Ollama)', model: 'qwen2.5:7b-instruct', baseUrl: 'http://ollama:11434/v1', enabled: false, paid: false, paidApprovedAt: null, inputUsdPerMTok: 0, outputUsdPerMTok: 0 },
+    { id: 'ollama-qwen', kind: 'ollama', label: 'Qwen محليًا (Ollama)', model: 'qwen2.5:3b-instruct', baseUrl: 'http://ollama:11434/v1', enabled: false, paid: false, paidApprovedAt: null, inputUsdPerMTok: 0, outputUsdPerMTok: 0 },
     { id: 'ollama-llama', kind: 'ollama', label: 'Llama محليًا (Ollama)', model: 'llama3.1:8b-instruct', baseUrl: 'http://ollama:11434/v1', enabled: false, paid: false, paidApprovedAt: null, inputUsdPerMTok: 0, outputUsdPerMTok: 0 },
     { id: 'claude-api', kind: 'anthropic', label: 'Claude API', model: 'claude-sonnet-5-5', enabled: false, paid: true, paidApprovedAt: null, inputUsdPerMTok: 0, outputUsdPerMTok: 0 },
     { id: 'openai', kind: 'openai', label: 'OpenAI API', model: 'set-in-dashboard', enabled: false, paid: true, paidApprovedAt: null, inputUsdPerMTok: 0, outputUsdPerMTok: 0 },

@@ -39,6 +39,8 @@ services:
       - ./data/ollama:/root/.ollama
     restart: unless-stopped
     cpuset: '10-15'
+    # مهم: Ollama يتجاهل cpuset في عدد الخيوط ⇒ النموذج يُنشأ بـ «PARAMETER num_thread 6» (انظر DEPLOYMENT_GUIDE).
+    # قياس 14 ديسمبر على Contabo: 7B ≈ 2 كلمة/ث (بطيء جدًّا)، 3B ≈ 10 كلمات/ث وقراءة 36/ث ⇒ النموذج المعتمد qwen2.5:3b-instruct
     mem_limit: 10g
   cloudflared:
     image: cloudflare/cloudflared:latest
