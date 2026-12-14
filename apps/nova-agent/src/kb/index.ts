@@ -54,6 +54,13 @@ export function coverage(question: string, variant: string): number {
   return (inter / tv.size) * dilution
 }
 
+export function keywordHit(question: string, keyword: string): number {
+  const k = tokens(keyword)[0]
+  if (!k) return 0
+  const tq = tokens(question)
+  return tq.length <= 12 && tq.some((t) => t === k || (k.length >= 3 && t.startsWith(k))) ? 0.9 : 0
+}
+
 export interface KbHit {
   documentId: string
   title: string
@@ -68,7 +75,8 @@ export async function searchFaq(db: Db, question: string): Promise<KbHit | null>
   for (const r of rows) {
     const variants = [r.title, ...(r.questions ?? '').split('\n')].map((x) => x.trim()).filter(Boolean)
     for (const v of variants) {
-      const score = Math.max(similarity(question, v), coverage(question, v))
+      // «*كلمة»: كلمة مفتاحية وحدها تكفي (zoom، زووم…) في رسالة قصيرة
+      const score = v.startsWith('*') ? keywordHit(question, v.slice(1)) : Math.max(similarity(question, v), coverage(question, v))
       if (!best || score > best.score) best = { documentId: r.id, title: r.title, answer: r.answer!, score }
     }
   }
