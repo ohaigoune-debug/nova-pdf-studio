@@ -28,8 +28,8 @@ const ADDRESS = new Set(['يا', 'استاذ', 'استاد', 'استاذي', 'ا
 
 export function isPureGreeting(text: string): boolean {
   const words = norm(text).split(' ')
-  while (words.length > 1 && ADDRESS.has(words[words.length - 1])) words.pop()
-  while (words.length > 1 && ADDRESS.has(words[0])) words.shift()
+  while (words.length > 1 && ADDRESS.has(words[words.length - 1]!)) words.pop()
+  while (words.length > 1 && ADDRESS.has(words[0]!)) words.shift()
   const t = words.join(' ')
   return t.length <= 45 && GREETINGS.includes(t)
 }
