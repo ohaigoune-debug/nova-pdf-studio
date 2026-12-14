@@ -13,7 +13,7 @@ type Opt = { id: string; name: string }
  * passwordless (زائر صفحة الهبوط، 18 نوفمبر 2026): بلا كلمة سر ولا بريد — يُولَّد رمز دخول من 6 أرقام صالح 7 أيام،
  * ويُطلب إنشاء كلمة السر لاحقًا من داخل الحساب.
  */
-export function RegisterForm({ wilayas, levels, streams, passwordless = false }: { wilayas: Opt[]; levels: (Opt & { secondary?: boolean; streamIds?: string[] })[]; streams: Opt[]; passwordless?: boolean }) {
+export function RegisterForm({ wilayas, levels, streams, passwordless = false, next }: { wilayas: Opt[]; levels: (Opt & { secondary?: boolean; streamIds?: string[] })[]; streams: Opt[]; passwordless?: boolean; next?: string }) {
   const t = useT()
   const [state, action] = useActionState(registerAction, null)
   const [levelId, setLevelId] = useState('')
@@ -24,6 +24,7 @@ export function RegisterForm({ wilayas, levels, streams, passwordless = false }:
   const [streamId, setStreamId] = useState('')
   return (
     <form action={action} className="space-y-4">
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       <Field label={t('auth.fullName')} htmlFor="fullName" error={fieldError(state, 'fullName')}>
         <Input id="fullName" name="fullName" autoComplete="name" required />
       </Field>

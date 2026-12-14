@@ -75,6 +75,8 @@ const registerSchema = z
     wilayaId: z.string().uuid('اختر الولاية'),
     levelId: z.string().uuid('اختر المستوى'),
     streamId: z.string().uuid().optional().or(z.literal('')),
+    // الصفحة التي جاء منها (رابط دورة من رسائل فيسبوك/إنستغرام): يعود إليها بعد إنشاء الحساب
+    next: z.string().max(500).optional(),
   })
   .superRefine((v, ctx) => {
     if (!v.passwordless && (v.password ?? '').length < 8) ctx.addIssue({ code: 'custom', path: ['password'], message: 'كلمة السر 8 أحرف على الأقل' })
@@ -120,7 +122,7 @@ export async function registerAction(_prev: ActionResult | null, formData: FormD
   // تأكيد الهاتف بعد التسجيل مباشرة (رمز SMS أو مكالمة فائتة مجانية): الحسابات الجديدة لا تدخل قبله
   // كتب كوده قبل أن يكون له حساب ⇒ صفحة الكود مباشرة والكود مكتوب (21 نوفمبر 2026)
   if (await readPendingCode()) redirect('/student/code')
-  redirect(resume?.href ?? '/student?verify=1')
+  redirect(resume?.href ?? safeNextPath(d.next) ?? '/student?verify=1')
 }
 
 export async function logoutAction(): Promise<void> {

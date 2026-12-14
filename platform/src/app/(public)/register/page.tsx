@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { safeNextPath } from '@/server/lib/safe-next'
 import { AuthCard } from '@/components/domain/auth-card'
 import { getT } from '@/i18n/server'
 import { getCurrentActor, homeFor } from '@/server/auth/current-user'
@@ -15,7 +16,7 @@ export async function generateMetadata() {
 }
 export const dynamic = 'force-dynamic'
 
-export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ ref?: string; from?: string }> }) {
+export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ ref?: string; from?: string; next?: string }> }) {
   const { t, locale } = await getT()
   const actor = await getCurrentActor()
   if (actor) redirect(homeFor(actor.role))
@@ -35,7 +36,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
       footer={
         <>
           {t('auth.haveAccount')}{' '}
-          <Link href="/login" className="font-bold text-primary hover:underline">
+          <Link href={safeNextPath(sp.next) ? `/login?next=${encodeURIComponent(sp.next!)}` : '/login'} className="font-bold text-primary hover:underline">
             {t('nav.login')}
           </Link>
           <span className="mt-2 block text-xs">
@@ -52,6 +53,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
         levels={levels.map((l) => ({ id: l.id, name: l.nameAr, secondary: /AS$/i.test(l.code), streamIds: levelStreams.get(l.id) ?? [] }))}
         streams={streams.map((s) => ({ id: s.id, name: s.nameAr }))}
         passwordless={fromAd}
+        next={safeNextPath(sp.next) ?? undefined}
       />
     </AuthCard>
   )

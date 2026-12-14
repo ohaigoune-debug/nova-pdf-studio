@@ -111,6 +111,12 @@ describe('التسجيل دون بريد — نموذج الموقع', () => {
     expect(actor).toMatchObject({ userId: row!.id, role: 'STUDENT', email: '', fullName: 'ياسين بن علي' })
   })
 
+  it('القادم من رابط دورة (?next=) يعود إليها بعد إنشاء الحساب، والوجهة الخارجية تُرفض', async () => {
+    const course = '/student/courses/%D8%A7%D9%84%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83'
+    expect(await redirected(registerAction(null, form(webFields({ next: course }))))).toBe(course)
+    expect(await redirected(registerAction(null, form(webFields({ next: '//evil.example/x' }))))).toBe('/student?verify=1')
+  })
+
   it('حقل البريد الغائب تمامًا من النموذج مقبول أيضًا', async () => {
     const { email: _omit, ...f } = webFields()
     expect(await redirected(registerAction(null, form(f)))).toBe('/student?verify=1')
