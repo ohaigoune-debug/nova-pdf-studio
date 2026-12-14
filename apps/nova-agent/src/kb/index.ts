@@ -58,7 +58,8 @@ export function keywordHit(question: string, keyword: string): number {
   const k = tokens(keyword)[0]
   if (!k) return 0
   const tq = tokens(question)
-  return tq.length <= 12 && tq.some((t) => t === k || (k.length >= 3 && t.startsWith(k))) ? 0.9 : 0
+  const bare = (t: string) => t.replace(/^(وال|فال|بال|لل|ال|و|ف|ب|ل)(?=...)/, '')
+  return tq.length <= 12 && tq.some((t) => [t, bare(t)].some((x) => x === k || (k.length >= 3 && x.startsWith(k)))) ? 0.9 : 0
 }
 
 export interface KbHit {
