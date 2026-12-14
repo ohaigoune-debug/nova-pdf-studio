@@ -113,6 +113,9 @@ describe('حارس الهلوسة (وضع المسودة)', () => {
     expect(isPureGreeting('السلام عليكم')).toBe(true)
     expect(isPureGreeting('Bonjour !')).toBe(true)
     expect(isPureGreeting('السلام عليكم بكم الاشتراك السنوي')).toBe(false)
+    expect(isPureGreeting('سلام عليكم استاد')).toBe(true)
+    expect(isPureGreeting('السلام عليكم ورحمة الله يا أستاذ')).toBe(true)
+    expect(isPureGreeting('استاذ')).toBe(false)
   })
   it('الأرقام: صيغ عربية وفواصل', () => {
     expect(priceLikeNumbers('السعر ٦٩٠٠ دج أو 5 900 دج')).toEqual([6900, 5900])

@@ -16,14 +16,21 @@ const norm = (t: string) =>
     .toLowerCase()
     .replace(/[ً-ْـ]/g, '')
     .replace(/[إأآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
     .replace(/[!?.،,؟\s]+/g, ' ')
     .trim()
 
 const GREETINGS = ['السلام عليكم', 'السلام', 'سلام', 'سلام عليكم', 'السلام عليكم ورحمه الله', 'السلام عليكم ورحمه الله وبركاته', 'مرحبا', 'اهلا', 'صباح الخير', 'مساء الخير', 'bonjour', 'salam', 'slm', 'cc', 'bonsoir', 'salut', 'hello', 'hi']
 
 /** تحية مجردة دون سؤال (لا تُعامل «السلام عليكم بكم الاشتراك» كتحية) */
+/** مخاطبة تُحذف من آخر التحية: «سلام عليكم استاذ»، «السلام عليكم يا دكتور» */
+const ADDRESS = new Set(['يا', 'استاذ', 'استاد', 'استاذي', 'استادي', 'الاستاذ', 'الاستاد', 'استاذنا', 'دكتور', 'الدكتور', 'دكتورنا', 'شيخ', 'خويا', 'اخي', 'prof', 'professeur', 'monsieur', 'mr', 'docteur'])
+
 export function isPureGreeting(text: string): boolean {
-  const t = norm(text)
+  const words = norm(text).split(' ')
+  while (words.length > 1 && ADDRESS.has(words[words.length - 1])) words.pop()
+  while (words.length > 1 && ADDRESS.has(words[0])) words.shift()
+  const t = words.join(' ')
   return t.length <= 45 && GREETINGS.includes(t)
 }
 
