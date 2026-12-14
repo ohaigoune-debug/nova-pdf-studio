@@ -104,6 +104,15 @@ export default async function PublicLayout({ children }: { children: ReactNode }
             <p>
               © {new Date().getFullYear()} {t('app.name')} — {t('app.tagline')}
             </p>
+            {/* هوية صاحب النشاط كما في الوثائق الرسمية — مطلوبة لتوثيق النشاط التجاري لدى Meta */}
+            <p dir="ltr" className="leading-relaxed">
+              Madrasa DZ — HAIGOUNE Oussama, auto-entrepreneur (Professeur en ligne)
+              <br />
+              Cité CADAT, Bou-Sâada 28001, M&apos;sila, Algérie —{' '}
+              <a href="mailto:contact@madrasadz.com" className="hover:text-foreground">
+                contact@madrasadz.com
+              </a>
+            </p>
           </div>
           <nav className="flex flex-wrap justify-center gap-4">
             {[...links, ...FOOTER_EXTRA.filter((l) => !publicHidden.includes(l.href)), ...legal].map((l) => (
