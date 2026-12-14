@@ -28,7 +28,7 @@ services:
     cpus: 1
     mem_limit: 1g
   # النموذج المحلي (وضع المسودة): داخل الشبكة الداخلية فقط، بلا منفذ منشور.
-  # حدود صارمة كي لا يزاحم المنصة: 6 أنوية و10 GB كحد أقصى (Qwen 7B يحتاج نحو 5 GB).
+  # حدود صارمة كي لا يزاحم المنصة: 6 أنوية مثبّتة (cpuset، لا cpus: الحصّة تجعل llama.cpp يشغّل 16 خيطًا على 6 فيختنق) و10 GB.
   ollama:
     image: ollama/ollama:latest
     environment:
@@ -38,7 +38,7 @@ services:
     volumes:
       - ./data/ollama:/root/.ollama
     restart: unless-stopped
-    cpus: 6
+    cpuset: '10-15'
     mem_limit: 10g
   cloudflared:
     image: cloudflare/cloudflared:latest
