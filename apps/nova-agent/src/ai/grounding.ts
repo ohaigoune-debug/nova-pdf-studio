@@ -42,6 +42,8 @@ function toolNumbers(turns: Turn[]): Set<number> {
   return out
 }
 
+const NEGATIVE = /(لا توجد|لا يوجد|غير متاح|غير متوفر|لا تتوفر|عذرا|للاسف|ماكانش|ما كاينش|pas disponible|aucun)/
+
 export type LocalVerdict = { send: true; why: string } | { send: false; why: string }
 
 export function judgeLocalReply(p: { mode: LocalMode; intent: IntentClass; text: string; turns: Turn[] }): LocalVerdict {
@@ -50,7 +52,11 @@ export function judgeLocalReply(p: { mode: LocalMode; intent: IntentClass; text:
   if (p.intent !== 'sales') return { send: false, why: 'ليس سؤال أسعار/دورات: مسودة للمراجعة' }
   if (!usedTools) return { send: false, why: 'لم يستعمل أدوات المنصة: مسودة للمراجعة' }
   const known = toolNumbers(p.turns)
-  const unknown = priceLikeNumbers(p.text).filter((n) => !known.has(n))
+  const nums = priceLikeNumbers(p.text)
+  const unknown = nums.filter((n) => !known.has(n))
   if (unknown.length) return { send: false, why: `أرقام لا تطابق المنصة (${unknown.join('، ')}): مسودة للمراجعة` }
+  // لا يُرسل آليًّا إلا رد فيه سعر واحد على الأقل مأخوذ من المنصة؛ النفي («لا توجد دورات») أو الرد بلا سعر ⇒ مسودة
+  if (!nums.some((n) => known.has(n))) return { send: false, why: 'لا سعر من المنصة في الرد: مسودة للمراجعة' }
+  if (NEGATIVE.test(norm(p.text))) return { send: false, why: 'نفي/اعتذار: مسودة للمراجعة' }
   return { send: true, why: 'أسعار من المنصة ومطابقة' }
 }

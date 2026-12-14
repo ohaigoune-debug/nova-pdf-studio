@@ -122,6 +122,8 @@ describe('حارس الهلوسة (وضع المسودة)', () => {
     expect(judgeLocalReply({ mode: 'draft', intent: 'sales', text: 'العرض اليوم 4900 دج', turns: tool }).send).toBe(false)
     expect(judgeLocalReply({ mode: 'draft', intent: 'sales', text: 'السعر 6900 دج', turns: [] }).send).toBe(false)
     expect(judgeLocalReply({ mode: 'draft', intent: 'pedagogy', text: 'شرح', turns: tool }).send).toBe(false)
+    expect(judgeLocalReply({ mode: 'draft', intent: 'sales', text: 'عذرًا، لا توجد دورات متاحة للشعب العلمية', turns: tool }).send).toBe(false)
+    expect(judgeLocalReply({ mode: 'draft', intent: 'sales', text: 'يمكنك التسجيل من الموقع', turns: tool }).send).toBe(false)
     expect(judgeLocalReply({ mode: 'auto', intent: 'general', text: 'أي شيء', turns: [] }).send).toBe(true)
   })
 })
