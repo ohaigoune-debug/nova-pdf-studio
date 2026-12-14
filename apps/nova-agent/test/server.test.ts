@@ -160,7 +160,7 @@ describe('أدوات MCP عبر الموصل', () => {
     expect(sent.data).toEqual({ sent: 1, escalated: 0, failed: [] })
     const c = (await db.query<any>(`SELECT * FROM conversations WHERE id=$1`, [conv.id])).rows[0]
     expect(c.awaiting_claude_since).toBeNull()
-    expect(c.human_took_over_at).not.toBeNull()
+    expect(c.human_took_over_at).toBeNull() // ردّ Claude لا يُسكت الرد الآلي (14 ديسمبر)
     expect((await db.query(`SELECT * FROM outbox WHERE conversation_id=$1 AND status='pending'`, [conv.id])).rows).toHaveLength(1)
     expect((await call('get_review_batch', {})).data.conversations).toHaveLength(0)
 

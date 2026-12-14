@@ -62,7 +62,9 @@ describe('مسار الاشتراك: Claude عبر MCP أولًا ثم المح�
     expect((await db.query<any>(`SELECT awaiting_claude_since FROM conversations`)).rows[0].awaiting_claude_since).not.toBeNull()
     expect((await db.query(`SELECT * FROM jobs WHERE run_after > now() + interval '29 minutes'`)).rows).toHaveLength(1)
     await staffReply(db, p.conversationId, 'السنوي 6900 دج', 'claude')
-    expect(await processReply(p, deps(new Date(Date.now() + 31 * 60_000)))).toBe('skipped:HUMAN_ACTIVE')
+    expect(await processReply(p, deps(new Date(Date.now() + 31 * 60_000)))).toBe('skipped:ANSWERED')
+    // ردّ Claude لا يُسكت الرد الآلي في الرسائل التالية
+    expect((await db.query<any>(`SELECT human_took_over_at FROM conversations`)).rows[0].human_took_over_at).toBeNull()
     expect(ollamaCalls).toBe(0)
   })
   it('وضع المسودة: سؤال سعر ⇒ Qwen يرد فورًا بالسعر الحي من المنصة (دون انتظار Claude)', async () => {

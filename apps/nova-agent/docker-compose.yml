@@ -30,6 +30,8 @@ services:
   # النموذج المحلي (وضع المسودة): داخل الشبكة الداخلية فقط، بلا منفذ منشور.
   # حدود صارمة كي لا يزاحم المنصة: 6 أنوية مثبّتة (cpuset، لا cpus: الحصّة تجعل llama.cpp يشغّل 16 خيطًا على 6 فيختنق) و10 GB.
   ollama:
+    # متوقف افتراضيًّا (14 ديسمبر): بطيء على هذا الخادم ⇒ لا يعمل إلا بـ --profile local-ai
+    profiles: ['local-ai']
     image: ollama/ollama:latest
     environment:
       OLLAMA_KEEP_ALIVE: 24h

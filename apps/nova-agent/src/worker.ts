@@ -85,6 +85,9 @@ export async function processReply(payload: { conversationId: string; idempotenc
   const msg = (await db.query<{ text: string | null; attachments: unknown[]; created_at: Date }>(`SELECT text, attachments, created_at FROM messages WHERE idempotency_key=$1`, [payload.idempotencyKey])).rows[0]
   if (!msg) return 'skipped:no_message'
 
+  // أجاب عنها Claude أو الموظف بعد وصولها (مثلًا في إعادة الفحص) ⇒ لا رد ثانٍ
+  if ((await db.query(`SELECT 1 FROM messages WHERE conversation_id=$1 AND author='staff' AND created_at > $2`, [conv.id, msg.created_at])).rows.length) return 'skipped:ANSWERED'
+
   // حالة الحراس من القاعدة
   const answered = (await db.query(`SELECT 1 FROM messages WHERE idempotency_key=$1`, [`bot:${payload.idempotencyKey}`])).rows.length > 0
   const recent = (await db.query<{ author: string; text: string | null; created_at: Date }>(`SELECT author, text, created_at FROM messages WHERE conversation_id=$1 AND created_at > $2::timestamptz - interval '10 minutes' AND idempotency_key <> $3 ORDER BY created_at`, [conv.id, now, payload.idempotencyKey])).rows

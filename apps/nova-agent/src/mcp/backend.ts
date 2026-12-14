@@ -37,7 +37,9 @@ export async function staffReply(db: Db, conversationId: string, text: string, a
   const key = `staff:${conversationId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`
   const m = await db.query<{ id: string }>(`INSERT INTO messages (conversation_id, direction, author, idempotency_key, text) VALUES ($1,'out','staff',$2,$3) RETURNING id`, [conversationId, key, text])
   await db.query(`INSERT INTO outbox (idempotency_key, conversation_id, kind, payload) VALUES ($1,$2,'message',$3)`, [key, conversationId, JSON.stringify({ text, actor })])
-  await db.query(`UPDATE conversations SET human_took_over_at=now(), needs_human=false, needs_human_reason=NULL, awaiting_claude_since=NULL, draft_text=NULL, draft_provider=NULL, draft_at=NULL, status='open', updated_at=now() WHERE id=$1`, [conversationId])
+  // ردّ Claude (عبر MCP) لا يُسكت الرد الآلي؛ وحده ردّ المدير من التطبيق (owner) يُعدّ تدخّلًا بشريًا
+  const human = actor === 'owner'
+  await db.query(`UPDATE conversations SET human_took_over_at=${human ? 'now()' : 'human_took_over_at'}, needs_human=false, needs_human_reason=NULL, awaiting_claude_since=NULL, draft_text=NULL, draft_provider=NULL, draft_at=NULL, status='open', updated_at=now() WHERE id=$1`, [conversationId])
   return m.rows[0]!.id
 }
 

@@ -31,7 +31,7 @@ export interface GuardConfig {
   maxUserMsgsPerMinute: number
 }
 
-export const DEFAULT_GUARDS: GuardConfig = { killSwitch: false, humanPauseMinutes: 720, messagingWindowHours: 24, maxBotRepliesPer2Min: 4, maxUserMsgsPerMinute: 8 }
+export const DEFAULT_GUARDS: GuardConfig = { killSwitch: false, humanPauseMinutes: 60, messagingWindowHours: 24, maxBotRepliesPer2Min: 4, maxUserMsgsPerMinute: 8 }
 
 export type GuardDecision =
   | { action: 'reply' }
