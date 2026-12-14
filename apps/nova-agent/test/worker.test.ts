@@ -90,14 +90,21 @@ describe('مسار الاشتراك: Claude عبر MCP أولًا ثم المح�
   })
   it('وضع المسودة: سؤال غير الأسعار ⇒ مسودة لـClaude، وبعد المهلة دون مراجعة ⇒ للمدير لا إرسال', async () => {
     await enableLocal()
-    fakeAnswer = 'التشبيه البليغ هو ما حُذف منه وجه الشبه والأداة.'
-    const p = await incoming('m2c', 'واش هو التشبيه البليغ؟')
+    fakeAnswer = 'الحصة القادمة يوم السبت.'
+    const p = await incoming('m2c', 'متى تبدأ الدروس القادمة؟')
     expect(await processReply(p, deps())).toBe('deferred_to_claude')
     const batch = (await makeBackend(db, platform).call('get_review_batch', {}, { studentId: null, ctx: { caller: 'claude_mcp', conversationId: null, grant: null, now: new Date() } as any })) as any
-    expect(batch.conversations[0].localDraft.text).toContain('التشبيه')
+    expect(batch.conversations[0].localDraft.text).toContain('السبت')
     expect(await processReply(p, deps(new Date(Date.now() + 31 * 60_000)))).toBe('human')
     expect((await db.query(`SELECT * FROM outbox`)).rows).toHaveLength(0)
     expect((await db.query<any>(`SELECT needs_human FROM conversations`)).rows[0].needs_human).toBe(true)
+  })
+  it('سؤال عن محتوى الدروس ⇒ ردّ ثابت يوجّه إلى الدورة، دون أي نموذج', async () => {
+    await enableLocal()
+    const p = await incoming('m2e', 'واش هي الكناية؟ اشرحلي')
+    expect(await processReply(p, deps())).toBe('template')
+    expect(ollamaCalls).toBe(0)
+    expect((await db.query<any>(`SELECT payload FROM outbox`)).rows[0].payload.text).toContain('القسم الافتراضي')
   })
   it('تحية مجردة ⇒ قالب ثابت فورًا دون أي نموذج', async () => {
     const p = await incoming('m2d', 'السلام عليكم')

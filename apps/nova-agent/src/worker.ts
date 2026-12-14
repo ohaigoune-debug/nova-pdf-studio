@@ -24,12 +24,21 @@ import { isPriceQuestion, priceReply, streamOf } from './ai/prices.js'
 import { DEFAULT_LOCAL_MODE, GREETING_REPLY, isPureGreeting, judgeLocalReply, type LocalMode } from './ai/grounding.js'
 
 /** تصنيف أولي بالكلمات (يكفي لاختيار المحرك؛ الفهم الحقيقي للمحرك نفسه) */
+/** أسئلة محتوى الدروس — بالكلمة كاملة (بعد نزع ال/و/ف/ب/ل)، حتى لا تُطابق «مدرسة» أو «منصة» */
+const PEDAGOGY_STEMS = ['مراجع', 'نعرب', 'اعرب', 'أعرب', 'يعرب', 'نراجع', 'بلاغ', 'اعراب', 'إعراب', 'تشبيه', 'استعار', 'كناي', 'مجاز', 'جناس', 'طباق', 'مقابل', 'سجع', 'محسن', 'بياني', 'اسلوب', 'أسلوب', 'نعت', 'تمييز', 'مفعول', 'فاعل', 'مبتدأ', 'مبتدا', 'عروض', 'قافي', 'قصيد', 'شاعر', 'تقويم', 'فكري', 'لغوي', 'تعبير', 'مقال', 'اشرح', 'اشرحلي', 'شرحلي', 'تحليل', 'تمرين', 'révision', 'exercice', 'explique']
+export function isPedagogy(t: string): boolean {
+  return t.split(/[\s،,.?؟!]+/).some((w) => {
+    const bare = w.replace(/^(وال|فال|بال|لل|ال|و|ف|ب|ل)(?=..)/, '')
+    return PEDAGOGY_STEMS.some((p) => w.startsWith(p) || bare.startsWith(p))
+  })
+}
+
 export function classifyIntent(text: string): IntentClass {
   const t = text.toLowerCase()
   if (/(سعر|سوم|شحال|بكم|prix|combien|عرض|offre|كيفاش نطلب|commander|الدورة|cours|اشتراك سنوي)/.test(t) && !/(تاعي|ديالي|mon |ma )/.test(t)) return 'sales'
   if (/(اشتراك|طلبي|طلبية|الطلبية|commande|abonnement|الكتب ماوصلو|ليفرور|livraison|حسابي|دورتي)/.test(t)) return 'student_data'
   if (/(فيديو|vidéo|video|الكود|code|كلمة السر|mot de passe|connect|نسيت|شاشة|ما يخدمش|مايخدمش|bug|تطبيق)/.test(t)) return 'tech_support'
-  if (/(نراجع|مراجعة|درس|بلاغة|إعراب|اعراب|تشبيه|استعارة|التقويم النقدي|révision|برنامج)/.test(t)) return 'pedagogy'
+  if (isPedagogy(t)) return 'pedagogy'
   return 'general'
 }
 
@@ -74,6 +83,9 @@ export async function loadLocalMode(db: Db): Promise<LocalMode> {
 async function saveDraft(db: Db, conversationId: string, text: string, provider: string, now: Date) {
   await db.query(`UPDATE conversations SET draft_text=$2, draft_provider=$3, draft_at=$4, awaiting_claude_since=coalesce(awaiting_claude_since, $4), updated_at=now() WHERE id=$1`, [conversationId, text.slice(0, 4000), provider, now])
 }
+
+export const PEDAGOGY_REPLY =
+  'سؤال جميل 🌷 شرح الدروس وتفاصيلها يقدّمه الأستاذ حيقون أسامة بنفسه في دورته على منصة مدرسة، والمساعد هنا للتسجيل والدفع والمساعدة التقنية فقط.\nإن كنت مشتركًا فاطرح سؤالك في القسم الافتراضي لدورتك، وإن لم تكن مشتركًا اكتب «الأسعار» لتعرف عروض الدورة.'
 
 export type ReplyOutcome = 'replied' | 'kb' | 'template' | 'draft' | 'approval' | 'human' | 'deferred_to_claude' | `skipped:${string}`
 
@@ -137,6 +149,12 @@ export async function processReply(payload: { conversationId: string; idempotenc
   if (tier.tier === 'human') {
     await escalate(db, conv.id, tier.why)
     return 'human'
+  }
+
+  // قرار المدير (14 ديسمبر): المساعد لا يشرح الدروس ولا يجيب عن محتواها — ردّ ثابت يوجّه إلى الدورة
+  if (intent === 'pedagogy') {
+    await botReply(db, conv.id, payload.idempotencyKey, PEDAGOGY_REPLY, { tier: 'template', provider: 'template' })
+    return 'template'
   }
 
   // المحرك: سياق المحادثة (آخر 12 رسالة) بصيغة محايدة
