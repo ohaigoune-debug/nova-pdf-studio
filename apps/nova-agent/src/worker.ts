@@ -20,6 +20,7 @@ import { DEFAULT_GUARDS, guard } from './queue/guards.js'
 import { decideTier } from './router/router.js'
 import { searchChunks, searchFaq } from './kb/index.js'
 import type { DbLedger } from './ai/ledger.js'
+import { isPriceQuestion, priceReply, streamOf } from './ai/prices.js'
 import { DEFAULT_LOCAL_MODE, GREETING_REPLY, isPureGreeting, judgeLocalReply, type LocalMode } from './ai/grounding.js'
 
 /** تصنيف أولي بالكلمات (يكفي لاختيار المحرك؛ الفهم الحقيقي للمحرك نفسه) */
@@ -137,6 +138,19 @@ export async function processReply(payload: { conversationId: string; idempotenc
 
   // المحرك: سياق المحادثة (آخر 12 رسالة) بصيغة محايدة
   const history = (await db.query<{ author: string; text: string | null }>(`SELECT author, text FROM (SELECT * FROM messages WHERE conversation_id=$1 AND created_at <= $2 ORDER BY created_at DESC LIMIT 12) x ORDER BY created_at`, [conv.id, msg.created_at])).rows
+
+  // سؤال السعر (أو ذكر الشعبة بعد سؤال سعر لم يُجب): قالب من الكتالوج الحي، دون نموذج
+  const recentUser = history.filter((h) => h.author === 'user' && h.text).slice(-4).map((h) => h.text!)
+  const lastBot = [...history].reverse().find((h) => h.author !== 'user')
+  const askedPriceBefore = recentUser.slice(0, -1).some(isPriceQuestion) && !(lastBot?.text ?? '').includes('للتسجيل:')
+  const group = streamOf(msg.text) ?? streamOf(recentUser.join(' '))
+  if (isPriceQuestion(msg.text) || (askedPriceBefore && streamOf(msg.text))) {
+    const text = await priceReply(deps.engine.backend, { caller: 'agent_auto', conversationId: conv.id, grant: null, now }, group).catch(() => null)
+    if (text) {
+      await botReply(db, conv.id, payload.idempotencyKey, text, { tier: 'template', provider: 'catalog' })
+      return 'template'
+    }
+  }
   const turns: Turn[] = history.filter((h) => h.text).map((h) => (h.author === 'user' ? { role: 'user', text: h.text! } : { role: 'assistant', text: h.text! }))
   let grant: CallContext['grant'] = null
   try {

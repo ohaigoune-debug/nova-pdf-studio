@@ -10,8 +10,16 @@ import { classifyIntent, processReply, runOnce, type WorkerDeps } from '../src/w
 let db: Db
 let ollamaCalls = 0
 let fakeAnswer = 'الاشتراك السنوي 6900 دج (مع الكتب والتوصيل).'
+let catalog = false
+const SCI = 'الاشتراك-السنوي-الشعب-العلميه'
+const LIT = 'الاشتراك-السنوي-الشعب-الادبيه'
 const platform: PlatformClient = {
-  call: async (tool) => (tool === 'get_course_price' ? { offers: [{ productId: 'p', label: 'سنوي', amountDzd: 6900, includesBook: true, source: 'live' }] } : {}),
+  call: async (tool) =>
+    catalog && tool === 'get_current_offers'
+      ? { offers: [{ productId: `${SCI}:book`, label: 's', amountDzd: 6900, includesBook: true }, { productId: `${SCI}:digital`, label: 's', amountDzd: 5900, includesBook: false }, { productId: `${LIT}:book`, label: 'l', amountDzd: 6900, includesBook: true }, { productId: `${LIT}:digital`, label: 'l', amountDzd: 5900, includesBook: false }] }
+      : catalog && tool === 'list_available_courses'
+        ? { courses: [{ slug: SCI, title: 'الاشتراك السنوي (الشعب العلمية)', streams: ['علوم تجريبية', 'رياضيات'] }, { slug: LIT, title: 'الاشتراك السنوي (آداب وفلسفة ولغات أجنبية)', streams: ['آداب وفلسفة'] }, { slug: 'free', title: 'مجانية', streams: [] }] }
+        : (tool === 'get_course_price' ? { offers: [{ productId: 'p', label: 'سنوي', amountDzd: 6900, includesBook: true, source: 'live' }] } : {}),
   grantStatus: async () => ({ verified: false, expiresAt: null })
 }
 /** Ollama وهمي: يستدعي أداة السعر ثم يجيب منها */
@@ -43,6 +51,7 @@ afterAll(async () => db.close())
 beforeEach(async () => {
   ollamaCalls = 0
   fakeAnswer = 'الاشتراك السنوي 6900 دج (مع الكتب والتوصيل).'
+  catalog = false
   await db.exec(`TRUNCATE conversations, messages, jobs, outbox, approvals, settings, inbound_events, mcp_calls, ai_usage CASCADE`)
 })
 
@@ -101,6 +110,27 @@ describe('مسار الاشتراك: Claude عبر MCP أولًا ثم المح�
     expect(await processReply(p, deps())).toBe('replied')
     expect(await processReply(p, deps())).toBe('skipped:DUPLICATE')
     expect((await db.query(`SELECT * FROM outbox`)).rows).toHaveLength(1)
+  })
+})
+
+describe('رد الأسعار من الكتالوج دون نموذج', () => {
+  it('سؤال سعر دون شعبة ⇒ قالب فوري بالأسعار مدمجة ويسأل عن الشعبة؛ ثم ذكر الشعبة ⇒ رابط التسجيل', async () => {
+    catalog = true
+    await enableLocal()
+    const p = await incoming('p1', 'بكم الاشتراك السنوي')
+    expect(await processReply(p, deps())).toBe('template')
+    expect(ollamaCalls).toBe(0)
+    const t1 = (await db.query<any>(`SELECT payload FROM outbox`)).rows[0].payload.text as string
+    expect(t1).toContain('6900 دج')
+    expect(t1).toContain('5900 دج')
+    expect(t1.match(/📚/g)).toHaveLength(1) // العلمي والأدبي بالسعر نفسه مرة واحدة
+    expect(t1).not.toContain('مجانية')
+    expect(t1).toContain('ما هي شعبتك')
+    const p2 = await incoming('p2', 'علوم تجريبية')
+    expect(await processReply(p2, deps())).toBe('template')
+    const t2 = (await db.query<any>(`SELECT payload FROM outbox ORDER BY created_at DESC LIMIT 1`)).rows[0].payload.text as string
+    expect(t2).toContain(`register?next=${encodeURIComponent(`/student/courses/${SCI}`)}`)
+    expect(t2).not.toContain(encodeURIComponent(LIT))
   })
 })
 
