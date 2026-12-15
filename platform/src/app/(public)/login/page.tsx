@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { safeNextPath } from '@/server/lib/safe-next'
 import { AuthCard } from '@/components/domain/auth-card'
 import { getT } from '@/i18n/server'
 import { getCurrentActor, homeFor } from '@/server/auth/current-user'
@@ -23,7 +24,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       footer={
         <>
           {t('auth.noAccount')}{' '}
-          <Link href="/register" className="font-bold text-primary hover:underline">
+          {/* التلميذ الجديد القادم من رابط دورة (رسائل فيسبوك/إنستغرام) يعود إليها بعد إنشاء حسابه */}
+          <Link href={safeNextPath(next) ? `/register?next=${encodeURIComponent(next!)}` : '/register'} className="font-bold text-primary hover:underline">
             {t('nav.register')}
           </Link>
         </>
