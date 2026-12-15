@@ -73,6 +73,8 @@ export interface LessonCommentView {
   body: string
   status: string
   reply: string | null
+  /** TEACHER أو NOVA_TEACHER — الواجهة تعرض «الأستاذ الذكي — NOVA Teacher» مميَّزًا عن ردّ الأستاذ */
+  replyAuthor: string | null
   authorName: string
   mine: boolean
   createdAt: Date
@@ -88,7 +90,7 @@ export async function listLessonComments(db: Db, actor: Actor, contentId: string
     .where(and(eq(lessonComments.contentId, contentId), or(eq(lessonComments.status, 'APPROVED'), eq(lessonComments.userId, actor.userId))))
     .orderBy(desc(lessonComments.createdAt))
     .limit(100)
-  return rows.map((r) => ({ id: r.c.id, body: r.c.body, status: r.c.status, reply: r.c.reply, authorName: r.name ?? '—', mine: r.c.userId === actor.userId, createdAt: r.c.createdAt }))
+  return rows.map((r) => ({ id: r.c.id, body: r.c.body, status: r.c.status, reply: r.c.reply, replyAuthor: r.c.reply ? (r.c.replyAuthor ?? 'TEACHER') : null, authorName: r.name ?? '—', mine: r.c.userId === actor.userId, createdAt: r.c.createdAt }))
 }
 
 /** التلميذ يعلّق على حصة يصل إليها ⇒ PENDING + إشعار لأستاذ الحصة */
@@ -109,6 +111,9 @@ export async function addLessonComment(db: Db, actor: Actor, slug: string, body:
 export interface PendingComment {
   id: string
   body: string
+  /** ردّ الأستاذ الذكي إن سبق الموافقة (يراه الأستاذ قبل النشر) */
+  reply: string | null
+  replyAuthor: string | null
   authorName: string
   contentTitle: string
   contentSlug: string
@@ -119,7 +124,7 @@ export interface PendingComment {
 export async function listPendingComments(db: Db, actor: Actor): Promise<PendingComment[]> {
   assertRole(actor, 'TEACHER', 'SUPER_ADMIN')
   const rows = await db
-    .select({ id: lessonComments.id, body: lessonComments.body, authorName: profiles.fullName, contentTitle: content.title, contentSlug: content.slug, createdAt: lessonComments.createdAt })
+    .select({ id: lessonComments.id, body: lessonComments.body, reply: lessonComments.reply, replyAuthor: lessonComments.replyAuthor, authorName: profiles.fullName, contentTitle: content.title, contentSlug: content.slug, createdAt: lessonComments.createdAt })
     .from(lessonComments)
     .innerJoin(content, eq(content.id, lessonComments.contentId))
     .leftJoin(profiles, eq(profiles.userId, lessonComments.userId))
@@ -140,8 +145,13 @@ export async function moderateLessonComment(db: Db, actor: Actor, commentId: str
   const [row] = await db.select({ c: lessonComments, workspaceId: content.workspaceId, title: content.title, slug: content.slug }).from(lessonComments).innerJoin(content, eq(content.id, lessonComments.contentId)).where(eq(lessonComments.id, commentId)).limit(1)
   if (!row) throw new AppError('NOT_FOUND')
   if (actor.role === 'TEACHER' && row.workspaceId !== actor.workspaceId) throw new AppError('NOT_FOUND')
-  await db.update(lessonComments).set({ status: decision, reply: reply?.trim().slice(0, COMMENT_MAX) || null, moderatedByUserId: actor.userId, moderatedAt: new Date() }).where(eq(lessonComments.id, commentId))
-  if (decision === 'APPROVED') await notifyMany(db, [{ userId: row.c.userId, workspaceId: row.workspaceId, type: 'SYSTEM', title: `نُشر تعليقك على «${row.title}»`, body: reply?.trim() ? `ردّ الأستاذ: ${reply.trim().slice(0, 140)}` : null, link: `/student/lessons/${row.slug}` }])
+  // ردّ مكتوب ⇒ ردّ بشري يحلّ محلّ أي ردّ سابق. ردّ فارغ ⇒ يبقى ردّ الأستاذ الذكي إن وُجد (الموافقة لا تمحوه).
+  const human = reply?.trim().slice(0, COMMENT_MAX) || null
+  const now = new Date()
+  const keepNova = !human && row.c.replyAuthor === 'NOVA_TEACHER' && decision === 'APPROVED'
+  const replyPatch = human ? { reply: human, replyAuthor: 'TEACHER', repliedAt: now } : keepNova ? {} : { reply: null, replyAuthor: null, repliedAt: null }
+  await db.update(lessonComments).set({ status: decision, ...replyPatch, moderatedByUserId: actor.userId, moderatedAt: now }).where(eq(lessonComments.id, commentId))
+  if (decision === 'APPROVED') await notifyMany(db, [{ userId: row.c.userId, workspaceId: row.workspaceId, type: 'SYSTEM', title: `نُشر تعليقك على «${row.title}»`, body: human ? `ردّ الأستاذ: ${human.slice(0, 140)}` : null, link: `/student/lessons/${row.slug}` }])
   await writeAudit(db, { actorUserId: actor.userId, workspaceId: row.workspaceId, action: 'lesson.comment_moderate', entityType: 'lesson_comment', entityId: commentId, newValue: { decision } })
 }
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, ClipboardCheck, MessageSquare, X } from 'lucide-react'
+import { Check, ClipboardCheck, MessageSquare, Sparkles, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
@@ -33,9 +33,29 @@ interface CommentView {
   body: string
   status: string
   reply: string | null
+  replyAuthor?: string | null
   authorName: string
   mine: boolean
   createdAt: string
+}
+
+/** ردّ تحت التعليق: «الأستاذ الذكي — NOVA Teacher» بإطار أزرق وأيقونة، مميَّز عن ردّ الأستاذ البشري */
+export function CommentReply({ reply, author }: { reply: string; author?: string | null }) {
+  if (author === 'NOVA_TEACHER')
+    return (
+      <div className="mt-2 rounded-md border border-[#1C50F9]/30 bg-[#1C50F9]/5 p-2 text-xs" data-reply-author="NOVA_TEACHER">
+        <p className="mb-1 flex items-center gap-1 font-bold text-[#1C50F9]">
+          <Sparkles className="size-3.5" aria-hidden /> الأستاذ الذكي — NOVA Teacher
+        </p>
+        <p className="whitespace-pre-wrap leading-relaxed">{reply}</p>
+        <p className="mt-1 text-[10px] text-muted-foreground">إجابة آلية مبنية على مادة الأستاذ المعتمدة؛ إن بقي إشكال فاكتب تعليقًا جديدًا.</p>
+      </div>
+    )
+  return (
+    <p className="mt-2 whitespace-pre-wrap rounded-md bg-primary/5 p-2 text-xs" data-reply-author="TEACHER">
+      <span className="font-bold">ردّ الأستاذ:</span> {reply}
+    </p>
+  )
 }
 
 /** تعليقات الحصة: الموافَق عليها للجميع، وتعليقات التلميذ نفسه بحالتها. الجديد ينتظر موافقة الأستاذ. */
@@ -80,7 +100,7 @@ export function LessonComments({ slug, comments }: { slug: string; comments: Com
                   </span>
                 </div>
                 <p className="whitespace-pre-wrap">{c.body}</p>
-                {c.reply ? <p className="mt-2 rounded-md bg-primary/5 p-2 text-xs"><span className="font-bold">ردّ الأستاذ:</span> {c.reply}</p> : null}
+                {c.reply ? <CommentReply reply={c.reply} author={c.replyAuthor} /> : null}
               </li>
             ))}
           </ul>
@@ -91,7 +111,7 @@ export function LessonComments({ slug, comments }: { slug: string; comments: Com
 }
 
 /** طابور موافقة الأستاذ على التعليقات */
-export function CommentModeration({ items }: { items: { id: string; body: string; authorName: string; contentTitle: string; contentSlug: string; createdAt: string }[] }) {
+export function CommentModeration({ items }: { items: { id: string; body: string; reply?: string | null; replyAuthor?: string | null; authorName: string; contentTitle: string; contentSlug: string; createdAt: string }[] }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [replies, setReplies] = useState<Record<string, string>>({})
@@ -114,7 +134,8 @@ export function CommentModeration({ items }: { items: { id: string; body: string
             <span>{formatDateTime(new Date(c.createdAt))}</span>
           </div>
           <p className="whitespace-pre-wrap">{c.body}</p>
-          <Input value={replies[c.id] ?? ''} onChange={(e) => setReplies((s) => ({ ...s, [c.id]: e.target.value }))} placeholder="ردّ (اختياري) يظهر تحت التعليق" dir="auto" />
+          {c.reply ? <CommentReply reply={c.reply} author={c.replyAuthor} /> : null}
+          <Input value={replies[c.id] ?? ''} onChange={(e) => setReplies((s) => ({ ...s, [c.id]: e.target.value }))} placeholder={c.replyAuthor === 'NOVA_TEACHER' ? 'اترك فارغًا للإبقاء على ردّ الأستاذ الذكي، أو اكتب ردّك ليحلّ محلّه' : 'ردّ (اختياري) يظهر تحت التعليق'} dir="auto" />
           <div className="flex gap-2">
             <Button size="sm" loading={pending} onClick={() => act(c.id, 'APPROVED')}>
               <Check className="size-4" /> نشر
