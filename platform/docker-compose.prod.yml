@@ -96,6 +96,7 @@ services:
       NOVA_AGENT_SERVICE_KEY: ${NOVA_AGENT_SERVICE_KEY:-}
       # بوابة NOVA Teacher (الأستاذ الذكي): نفس قيمة PLATFORM_SERVICE_KEY في /opt/nova-teacher؛ فارغة = البوابة مطفأة (503)
       NOVA_TEACHER_SERVICE_KEY: ${NOVA_TEACHER_SERVICE_KEY:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
       # قراءة مجلدات Drive للتمارين؛ بدونه يُستعمل مفتاح يوتيوب (فعّل Drive API في مشروعه)
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}

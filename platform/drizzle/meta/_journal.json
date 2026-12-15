@@ -477,6 +477,13 @@
       "when": 1796700000000,
       "tag": "0067_nova_teacher",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796800000000,
+      "tag": "0068_telegram_links",
+      "breakpoints": true
     }
   ]
 }
