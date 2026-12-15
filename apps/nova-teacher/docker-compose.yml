@@ -1,0 +1,34 @@
+# NOVA Teacher على خادم Contabo — في /opt/nova-teacher، مستقل تمامًا عن /opt/madrasa/platform و/opt/nova-agent.
+# لا منفذ منشور على الإنترنت: الوصول عبر نفق Cloudflare فقط (teacher.madrasadz.com).
+services:
+  nova-teacher:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://nova_teacher:${POSTGRES_PASSWORD}@nova-teacher-db:5432/nova_teacher
+    depends_on:
+      nova-teacher-db:
+        condition: service_healthy
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+  nova-teacher-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nova_teacher
+      POSTGRES_USER: nova_teacher
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./data/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nova_teacher']
+      interval: 10s
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    restart: unless-stopped
