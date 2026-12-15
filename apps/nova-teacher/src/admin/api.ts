@@ -118,6 +118,7 @@ export function createAdminApi(deps: AdminDeps) {
     askedAt: new Date(r.platform_created_at).toISOString(),
     lesson: { title: r.lesson_title, slug: r.lesson_slug, unit: r.unit, subject: r.subject, level: r.level, stream: r.stream, course: r.course_title },
     student: { ref: r.student_ref, level: r.student_level, stream: r.student_stream },
+    hasImage: Boolean(r.has_image),
     status: r.status,
     statusLabel: STATUS_AR[r.status] ?? r.status,
     reason: r.flag_reason ? (FLAG_AR[r.flag_reason as FlagReason] ?? r.flag_reason) : r.status_reason ? (REASON_AR[r.status_reason] ?? r.status_reason) : null,
@@ -157,6 +158,13 @@ export function createAdminApi(deps: AdminDeps) {
       if (!row) throw new HttpError(404, 'not_found', 'السؤال غير موجود')
       const history = (await db.query(`SELECT id, body, state, author, source, confidence, basis, published_at, edited_at, created_at FROM answers WHERE question_id=$1 ORDER BY created_at DESC`, [id])).rows
       return { question: qOut(row), history }
+    }],
+    // صورة التعليق (تُجلب من المنصة عند الطلب، لا تُخزَّن هنا)
+    ['GET', /^questions\/([0-9a-f-]{36})\/image$/, async (_b, [id]) => {
+      const q = await getQuestion(db, id!)
+      if (!q.has_image) throw new HttpError(404, 'no_image', 'لا صورة لهذا السؤال')
+      const img = await platform.commentImage(q.comment_id)
+      return { mimeType: img.mimeType, base64: img.base64 }
     }],
     // المالك يجيب بنفسه (باسمه أو باسم الأستاذ الذكي) — يُنشر فورًا
     ['POST', /^questions\/([0-9a-f-]{36})\/answer$/, async (b, [id]) => {

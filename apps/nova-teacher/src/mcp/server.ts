@@ -7,7 +7,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Db } from '../db/index.js'
 import type { PlatformClient } from '../platform/client.js'
 import { toJsonSchema } from './schema.js'
-import { ANSWER_RULES, TOOLS } from './tools.js'
+import { ANSWER_RULES, IMAGES, TOOLS, type ToolImage } from './tools.js'
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
 const b64url = (b: Buffer) => b.toString('base64url')
@@ -36,7 +36,7 @@ async function logCall(db: Db, tool: string, outcome: string, error: string | nu
   await db.query('INSERT INTO mcp_calls (tool, outcome, error, duration_ms) VALUES ($1,$2,$3,$4)', [tool, outcome, error, ms]).catch(() => {})
 }
 
-export async function callTool(db: Db, platform: PlatformClient, name: string, args: unknown, source: 'claude_mcp' | 'claude_api' = 'claude_mcp') {
+export async function callTool(db: Db, platform: PlatformClient, name: string, args: unknown, source: 'claude_mcp' | 'claude_api' = 'claude_mcp'): Promise<{ ok: boolean; content: string; images?: ToolImage[] }> {
   const tool = TOOLS.find((t) => t.name === name)
   const t0 = Date.now()
   if (!tool) return { ok: false, content: JSON.stringify({ error: 'UNKNOWN_TOOL' }) }
@@ -48,7 +48,8 @@ export async function callTool(db: Db, platform: PlatformClient, name: string, a
   try {
     const out = await tool.run({ db, platform, source }, parsed.data)
     await logCall(db, name, 'ok', null, Date.now() - t0)
-    return { ok: true, content: JSON.stringify(out) }
+    const images = out && typeof out === 'object' ? ((out as Record<symbol, unknown>)[IMAGES] as ToolImage[] | undefined) : undefined
+    return { ok: true, content: JSON.stringify(out), ...(images?.length ? { images } : {}) }
   } catch (e) {
     const code = (e as { code?: string }).code ?? 'ERROR'
     await logCall(db, name, 'error', `${code}: ${(e as Error).message}`.slice(0, 300), Date.now() - t0)
@@ -140,7 +141,7 @@ export function createMcp(db: Db, platform: PlatformClient, cfg: McpConfig) {
         const name = String(msg.params?.name ?? '')
         if (!MCP_TOOLS.some((t) => t.name === name)) return reply({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: 'UNKNOWN_TOOL' }) }] })
         const r = await callTool(db, platform, name, msg.params?.arguments ?? {}, 'claude_mcp')
-        return reply({ isError: !r.ok, content: [{ type: 'text', text: r.content }] })
+        return reply({ isError: !r.ok, content: [{ type: 'text', text: r.content }, ...(r.images ?? []).map((i) => ({ type: 'image', data: i.data, mimeType: i.mimeType }))] })
       }
       default:
         return error(-32601, 'Method not found')

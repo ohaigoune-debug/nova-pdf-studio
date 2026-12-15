@@ -41,6 +41,7 @@ export interface QuestionRow {
   student_level: string | null
   student_stream: string | null
   body: string
+  has_image: boolean
   comment_status: string | null
   platform_created_at: Date
   status: string
@@ -58,6 +59,7 @@ export function questionOut(q: QuestionRow) {
   return {
     questionId: q.id,
     question: q.body,
+    hasImage: q.has_image,
     askedAt: iso(q.platform_created_at),
     lesson: { title: q.lesson_title, unit: q.unit, subject: q.subject, level: q.level, stream: q.stream, course: q.course_title },
     student: { ref: q.student_ref, level: q.student_level, stream: q.student_stream },

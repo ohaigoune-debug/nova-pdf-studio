@@ -33,10 +33,12 @@ export async function runApiBatch(db: Db, platform: PlatformClient, opts: ApiEng
     try {
       const lesson = await platform.lessonContext(q.content_id).catch(() => null)
       const prompt = JSON.stringify({ ...questionOut(q), lessonContext: lesson, previousExchanges: await previousExchanges(db, q) })
+      const img = q.has_image ? await platform.commentImage(q.comment_id).catch(() => null) : null
+      const content = img ? [{ type: 'image', source: { type: 'base64', media_type: img.mimeType, data: img.base64 } }, { type: 'text', text: prompt }] : prompt
       const res = await f('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': opts.apiKey, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: opts.model ?? 'claude-sonnet-5-5', max_tokens: 1200, system: SYSTEM(batch.settings.teachingGuide), messages: [{ role: 'user', content: prompt }] })
+        body: JSON.stringify({ model: opts.model ?? 'claude-sonnet-5-5', max_tokens: 1200, system: SYSTEM(batch.settings.teachingGuide), messages: [{ role: 'user', content }] })
       })
       if (!res.ok) throw new Error(`API ${res.status}`)
       const j = await res.json()

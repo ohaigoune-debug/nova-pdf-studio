@@ -19,6 +19,7 @@ export interface PlatformComment {
   body: string
   status: string
   hasReply: boolean
+  hasImage?: boolean
   replyAuthor: 'TEACHER' | 'NOVA_TEACHER' | null
   createdAt: string
   studentRef: string
@@ -37,6 +38,7 @@ export interface PlatformClient {
   commentStates(ids: string[]): Promise<{ states: { commentId: string; exists: boolean; status: string | null; replyAuthor: string | null; reply: string | null }[] }>
   lessonContext(contentId: string): Promise<Record<string, unknown>>
   studentContext(commentId: string): Promise<{ studentRef: string; level: string | null; stream: string | null; questionsInThisLesson: number }>
+  commentImage(commentId: string): Promise<{ mimeType: string; base64: string; sizeBytes: number }>
   publishReply(input: { commentId: string; reply: string; author: 'NOVA_TEACHER' | 'TEACHER'; approve: boolean }): Promise<{ commentId: string; status: string; notified: boolean; edited: boolean }>
   retractReply(commentId: string): Promise<{ retracted: boolean }>
   listScopes(): Promise<{ subjects: { code: string; nameAr: string }[]; courses: { id: string; slug: string; title: string }[] }>
@@ -70,6 +72,7 @@ export function platformClient(opts: { baseUrl: string; serviceKey: string; fetc
     commentStates: (ids) => call('comment_states', { commentIds: ids }),
     lessonContext: (contentId) => call('lesson_context', { contentId }),
     studentContext: (commentId) => call('student_context', { commentId }),
+    commentImage: (commentId) => call('comment_image', { commentId }),
     publishReply: (input) => call('publish_reply', input),
     retractReply: (commentId) => call('retract_reply', { commentId }),
     listScopes: () => call('list_scopes')

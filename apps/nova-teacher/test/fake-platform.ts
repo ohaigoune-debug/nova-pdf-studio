@@ -13,9 +13,9 @@ export function fakePlatform() {
   let t = Date.parse('2026-12-15T08:00:00Z')
   const lessonA = { contentId: randomUUID(), slug: 'l-3', title: 'الحصة 3 — الصورة البيانية', unit: 'البلاغة', subjectCode: 'ARABIC', subject: 'اللغة العربية', level: 'السنة الثالثة ثانوي', stream: 'علوم تجريبية', course: { id: randomUUID(), slug: 'arabic', title: 'دورة اللغة العربية' } }
   const lessonB = { ...lessonA, contentId: randomUUID(), slug: 'math-1', title: 'الدوال الأسية', subjectCode: 'MATH', subject: 'الرياضيات', course: { id: randomUUID(), slug: 'math', title: 'دورة الرياضيات' } }
-  function add(body: string, opts: { student?: string; lesson?: 'A' | 'B'; status?: string } = {}) {
+  function add(body: string, opts: { student?: string; lesson?: 'A' | 'B'; status?: string; image?: boolean } = {}) {
     t += 60_000
-    const c: FakeComment = { commentId: randomUUID(), body, status: opts.status ?? 'PENDING', hasReply: false, replyAuthor: null, reply: null, createdAt: new Date(t).toISOString(), studentRef: `st_${opts.student ?? 'amine'}`, studentLevel: 'السنة الثالثة ثانوي', studentStream: 'علوم تجريبية', lesson: opts.lesson === 'B' ? lessonB : lessonA }
+    const c: FakeComment = { commentId: randomUUID(), body, status: opts.status ?? 'PENDING', hasReply: false, hasImage: Boolean(opts.image), replyAuthor: null, reply: null, createdAt: new Date(t).toISOString(), studentRef: `st_${opts.student ?? 'amine'}`, studentLevel: 'السنة الثالثة ثانوي', studentStream: 'علوم تجريبية', lesson: opts.lesson === 'B' ? lessonB : lessonA }
     comments.push(c)
     return c
   }
@@ -46,6 +46,11 @@ export function fakePlatform() {
     async studentContext(commentId) {
       const c = find(commentId)
       return { studentRef: c.studentRef, level: c.studentLevel, stream: c.studentStream, questionsInThisLesson: comments.filter((x) => x.studentRef === c.studentRef && x.lesson.contentId === c.lesson.contentId).length }
+    },
+    async commentImage(commentId) {
+      const c = find(commentId)
+      if (!c.hasImage) throw new PlatformError('NOT_FOUND', 404)
+      return { mimeType: 'image/jpeg', base64: Buffer.from('fake-jpeg-bytes').toString('base64'), sizeBytes: 15 }
     },
     async publishReply(input) {
       calls.push({ tool: 'publish_reply', input })

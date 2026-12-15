@@ -128,5 +128,8 @@ export const MIGRATIONS: string[] = [
     last_used_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now()
   )
+  `,
+  `
+  ALTER TABLE questions ADD COLUMN has_image boolean NOT NULL DEFAULT false
   `
 ]

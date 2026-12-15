@@ -34,8 +34,16 @@ export const ANSWER_RULES = [
   'لا توقيع في النص: المنصة تعرض الإجابة باسم «الأستاذ الذكي — NOVA Teacher» تلقائيًا.',
   'لا تكرر إجابة سبق نشرها للتلميذ نفسه (انظر previousExchanges)، ولا تجب عن سؤال واحد مرتين.',
   'confidence=high فقط إذا كان الجواب منصوصًا في المادة؛ medium إذا استُنتج منها مباشرة. أي شك أكبر ⇒ flag_question.',
-  'basis: اذكر باختصار مصدر الجواب من مادتك (مثال: «ملخص الصورة البيانية — الحصة 3»).'
+  'basis: اذكر باختصار مصدر الجواب من مادتك (مثال: «ملخص الصورة البيانية — الحصة 3»).',
+  'إن كان hasImage=true فالتلميذ أرفق صورة (ورقة تمرين، صفحة كتاب…): استدعِ get_question_context لتراها قبل الإجابة. إن كانت غير مقروءة أو لا علاقة لها بالدرس فأحِل السؤال.'
 ]
+
+/** صورة ترافق نتيجة أداة: تُعاد لـClaude ككتلة image في MCP */
+export interface ToolImage {
+  data: string
+  mimeType: string
+}
+export const IMAGES = Symbol('images')
 
 export interface Tool {
   name: string
@@ -71,13 +79,16 @@ export const TOOLS: Tool[] = [
   {
     name: 'get_question_context',
     title: 'سياق السؤال والدرس',
-    description: 'يعيد السؤال مع سياق الحصة من المنصة (الملخص، بداية المحتوى، الوحدة، آخر التعليقات المنشورة مع ردودها) وما سبق أن سأله التلميذ نفسه في هذه الحصة مع الأجوبة.',
+    description: 'يعيد السؤال مع سياق الحصة من المنصة (الملخص، بداية المحتوى، الوحدة، آخر التعليقات المنشورة مع ردودها) وما سبق أن سأله التلميذ نفسه في هذه الحصة مع الأجوبة، والصورة التي أرفقها التلميذ إن وُجدت.',
     input: z.object({ questionId: z.string().uuid() }),
     readOnly: true,
     async run({ db, platform }, input: { questionId: string }) {
       const q = await getQuestion(db, input.questionId)
       const lesson = await platform.lessonContext(q.content_id).catch(() => null)
-      return { ...questionOut(q), lessonContext: lesson, previousExchanges: await previousExchanges(db, q) }
+      const img = q.has_image ? await platform.commentImage(q.comment_id).catch(() => null) : null
+      const out: Record<string | symbol, unknown> = { ...questionOut(q), lessonContext: lesson, previousExchanges: await previousExchanges(db, q), image: q.has_image ? (img ? 'مرفقة أدناه' : 'تعذّر جلبها — أحِل السؤال إن كان الجواب يعتمد عليها') : null }
+      if (img) out[IMAGES] = [{ data: img.base64, mimeType: img.mimeType }] satisfies ToolImage[]
+      return out
     }
   },
   {

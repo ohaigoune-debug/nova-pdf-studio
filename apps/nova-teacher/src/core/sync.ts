@@ -29,11 +29,11 @@ async function insertComment(db: Db, s: Settings, c: PlatformComment): Promise<'
   if (c.hasReply && c.replyAuthor === 'TEACHER') {
     status = 'closed'
     reason = 'teacher_replied'
-  } else if (classify(c.body) === 'not_question') {
+  } else if (!c.hasImage && classify(c.body) === 'not_question') {
     status = 'ignored'
     reason = 'not_a_question'
   } else {
-    const dup = (await db.query<{ id: string }>(`SELECT id FROM questions WHERE content_id=$1 AND student_ref=$2 AND fingerprint=$3 AND status NOT IN ('ignored','closed') ORDER BY platform_created_at LIMIT 1`, [c.lesson.contentId, c.studentRef, fp])).rows[0]
+    const dup = c.hasImage ? undefined : (await db.query<{ id: string }>(`SELECT id FROM questions WHERE content_id=$1 AND student_ref=$2 AND fingerprint=$3 AND status NOT IN ('ignored','closed') ORDER BY platform_created_at LIMIT 1`, [c.lesson.contentId, c.studentRef, fp])).rows[0]
     if (dup) {
       status = 'duplicate'
       reason = 'same_student_same_question'
@@ -44,9 +44,9 @@ async function insertComment(db: Db, s: Settings, c: PlatformComment): Promise<'
     }
   }
   const r = await db.query(
-    `INSERT INTO questions (comment_id, content_id, lesson_slug, lesson_title, unit, subject, subject_code, level, stream, course_id, course_title, student_ref, student_level, student_stream, body, fingerprint, comment_status, platform_created_at, status, status_reason, duplicate_of)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) ON CONFLICT (comment_id) DO NOTHING RETURNING id`,
-    [c.commentId, c.lesson.contentId, c.lesson.slug, c.lesson.title, c.lesson.unit, c.lesson.subject, c.lesson.subjectCode, c.lesson.level, c.lesson.stream, c.lesson.course?.id ?? null, c.lesson.course?.title ?? null, c.studentRef, c.studentLevel, c.studentStream, c.body, fp, c.status, c.createdAt, status, reason, dupOf]
+    `INSERT INTO questions (comment_id, content_id, lesson_slug, lesson_title, unit, subject, subject_code, level, stream, course_id, course_title, student_ref, student_level, student_stream, body, fingerprint, comment_status, platform_created_at, status, status_reason, duplicate_of, has_image)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) ON CONFLICT (comment_id) DO NOTHING RETURNING id`,
+    [c.commentId, c.lesson.contentId, c.lesson.slug, c.lesson.title, c.lesson.unit, c.lesson.subject, c.lesson.subjectCode, c.lesson.level, c.lesson.stream, c.lesson.course?.id ?? null, c.lesson.course?.title ?? null, c.studentRef, c.studentLevel, c.studentStream, c.body, fp, c.status, c.createdAt, status, reason, dupOf, Boolean(c.hasImage)]
   )
   if (!r.rows.length) return 'exists'
   return status === 'pending' ? 'inserted' : (status as 'ignored' | 'out_of_scope' | 'duplicate' | 'closed')

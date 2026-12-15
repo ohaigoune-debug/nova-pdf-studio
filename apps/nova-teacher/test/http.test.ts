@@ -75,6 +75,19 @@ describe('موصل Claude (OAuth + MCP)', () => {
   })
 })
 
+describe('صورة التلميذ', () => {
+  it('تعليق بصورة فقط لا يُتجاهل، ويصل Claude ككتلة image في get_question_context', async () => {
+    p.add('صورة مرفقة', { image: true })
+    await syncOnce(db, p.client)
+    const batch = await call('get_pending_questions')
+    expect(batch.questions[0].hasImage).toBe(true)
+    const res = await rpc('tools/call', { name: 'get_question_context', arguments: { questionId: batch.questions[0].questionId } })
+    const blocks = res.result.content
+    expect(blocks[1]).toEqual({ type: 'image', data: Buffer.from('fake-jpeg-bytes').toString('base64'), mimeType: 'image/jpeg' })
+    await call('flag_question', { questionId: batch.questions[0].questionId, reason: 'NEEDS_TEACHER' })
+  })
+})
+
 describe('لوحة التحكم', () => {
   it('الصفحة تُخدم، والدخول بكلمة السر، والرئيسية تعرض الاتصال والإحصاءات', async () => {
     const page = await fetch(`${base}/admin`)
@@ -101,11 +114,11 @@ describe('لوحة التحكم', () => {
     expect((await admin('DELETE', `answers/${ans.id}`, { password: PASSWORD })).status).toBe(200)
     expect(p.comments[0]!.reply).toBeNull()
     const att = (await admin('GET', 'questions?view=attention')).data.questions
-    expect(att[0].reason).toBe('حُذفت الإجابة من اللوحة')
+    expect(att.some((x: any) => x.reason === 'حُذفت الإجابة من اللوحة')).toBe(true)
   })
 
   it('المالك يجيب بنفسه عن سؤال محال، وتفعيل النشر التلقائي يتطلب كلمة السر', async () => {
-    const [q] = (await admin('GET', 'questions?view=attention')).data.questions
+    const q = (await admin('GET', 'questions?view=attention')).data.questions.find((x: any) => x.reason === 'حُذفت الإجابة من اللوحة')
     const r = await admin('POST', `questions/${q.id}/answer`, { body: 'جواب الأستاذ نفسه', author: 'TEACHER' })
     expect(r.data.state).toBe('published')
     expect(p.comments[0]!.replyAuthor).toBe('TEACHER')
@@ -114,5 +127,7 @@ describe('لوحة التحكم', () => {
     expect((await admin('PUT', 'settings', { engine: 'claude_api', password: PASSWORD })).data.error).toBe('no_api_key')
     expect((await admin('GET', 'scopes')).data.subjects).toHaveLength(2)
     expect((await admin('GET', 'runs')).data.runs.length).toBeGreaterThan(0)
+    const withImg = (await admin('GET', 'questions?view=attention')).data.questions.find((x: any) => x.hasImage)
+    expect((await admin('GET', `questions/${withImg.id}/image`)).data.mimeType).toBe('image/jpeg')
   })
 })
