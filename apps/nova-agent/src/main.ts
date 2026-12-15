@@ -15,6 +15,7 @@ import { runOnce } from './worker.js'
 import { configureApns } from './notify/apns.js'
 import { sendPending } from './meta/sender.js'
 import { keyFromEnv } from './meta/tokens.js'
+import { handleUpdate, sendBroadcastBatch } from './telegram/bot.js'
 
 const env = (k: string, d = '') => process.env[k] ?? d
 
@@ -33,14 +34,18 @@ async function main() {
   const breakers = new Map<string, CircuitBreaker>()
 
   const mcp = createMcp(db, backend, logger, { publicUrl: env('PUBLIC_URL', 'https://agent.madrasadz.com').replace(/\/+$/, ''), ownerPassword: env('MCP_OWNER_PASSWORD') })
-  const admin = createAdminApi({ db, platform, ownerPassword, engine: { ledger, keyFor, breakers } })
+  // بوت تليغرام (اختياري): بلا رمز البوت لا مسار ولا إرسال
+  const tgToken = env('TELEGRAM_BOT_TOKEN')
+  const tgDeps = tgToken ? { db, platform, token: tgToken } : null
+  const admin = createAdminApi({ db, platform, ownerPassword, engine: { ledger, keyFor, breakers }, telegram: Boolean(tgDeps) })
   const server = createHttpServer({
     db,
     mcp,
     admin,
     adminPage: ADMIN_PAGE,
     platformHealth: () => platformHealth(platform),
-    meta: { appId: env('META_APP_ID'), appSecret: env('META_APP_SECRET'), verifyToken: env('META_VERIFY_TOKEN') }
+    meta: { appId: env('META_APP_ID'), appSecret: env('META_APP_SECRET'), verifyToken: env('META_VERIFY_TOKEN') },
+    telegram: tgDeps ? { secret: env('TELEGRAM_WEBHOOK_SECRET'), onUpdate: (u) => handleUpdate(tgDeps, u) } : undefined
   })
 
   // العامل: يلتقط المهام كل ثانية (نسخة واحدة؛ SKIP LOCKED يسمح بأكثر لاحقًا)
@@ -75,11 +80,30 @@ async function main() {
     }
   }, 2000)
 
+  // الرسائل الجماعية في تليغرام: 25 رسالة كل ثانية (حد تليغرام نحو 30/ث)
+  let tgBusy = false
+  const tgTick = tgDeps
+    ? setInterval(async () => {
+        if (tgBusy) return
+        tgBusy = true
+        try {
+          const r = await sendBroadcastBatch(tgDeps)
+          if (r.sent || r.failed) console.log(`[telegram] sent=${r.sent} failed=${r.failed}`)
+        } catch (e) {
+          console.error('[telegram]', (e as Error).message)
+        } finally {
+          tgBusy = false
+        }
+      }, 1000)
+    : null
+  if (tgDeps && env('TELEGRAM_WEBHOOK_SECRET').length < 16) console.warn('[telegram] TELEGRAM_WEBHOOK_SECRET قصير أو غائب: التحديثات تُرفض')
+
   const port = Number(env('PORT', '8790'))
   server.listen(port, () => console.log(`nova-agent listening on :${port} (${db.kind})`))
   const stop = async () => {
     clearInterval(tick)
     clearInterval(sendTick)
+    if (tgTick) clearInterval(tgTick)
     server.close()
     await db.close()
     process.exit(0)

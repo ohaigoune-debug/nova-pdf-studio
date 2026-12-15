@@ -13,6 +13,7 @@ import { addDocument, type KbInput } from '../kb/index.js'
 import { extractText, fileTypeOf, MAX_KB_FILE_BYTES } from '../kb/extract.js'
 import { report, staffReply } from '../mcp/backend.js'
 import { claudeMcpLastSeen } from '../mcp/server.js'
+import { broadcastsSummary, createBroadcast } from '../telegram/bot.js'
 import type { PlatformClient } from '../platform/client.js'
 import { redact } from '../policy/redact.js'
 import { loadEngineSettings } from '../worker.js'
@@ -38,6 +39,8 @@ export interface AdminDeps {
   platform: PlatformClient
   ownerPassword: string
   engine: Pick<EngineDeps, 'ledger' | 'keyFor' | 'breakers' | 'fetchImpl'>
+  /** بوت تليغرام مضبوط على الخادم؟ */
+  telegram?: boolean
 }
 
 class HttpError extends Error {
@@ -253,6 +256,18 @@ export function createAdminApi(deps: AdminDeps) {
       await setting('persona', p)
       await audit('persona', { length: p.length })
       return { ok: true }
+    }],
+    ['GET', /^telegram$/, async () => {
+      if (!deps.telegram) return { enabled: false }
+      const stats = await deps.platform.call('telegram_stats', 'tg:admin', {}).catch((e) => ({ error: (e as Error).message }))
+      return { enabled: true, stats, broadcasts: await broadcastsSummary(db) }
+    }],
+    ['POST', /^telegram\/broadcast$/, async (_a, b) => {
+      if (!deps.telegram) throw new HttpError(409, 'disabled', 'بوت تليغرام غير مضبوط على الخادم')
+      if (typeof b.text !== 'string' || b.text.trim().length < 2 || b.text.length > 4000) throw new HttpError(400, 'invalid', 'اكتب رسالة بين 2 و4000 حرف')
+      const r = await createBroadcast({ db, platform: deps.platform }, { text: b.text, audience: b.audience === 'active' ? 'active' : 'all', by: 'owner' })
+      await audit('telegram_broadcast', { id: r.id, total: r.total, audience: b.audience === 'active' ? 'active' : 'all' })
+      return r
     }],
     ['POST', /^devices$/, async (_a, b) => {
       if (typeof b.apnsToken !== 'string' || !/^[0-9a-f]{32,200}$/i.test(b.apnsToken)) throw new HttpError(400, 'invalid', 'رمز غير صالح')

@@ -217,5 +217,36 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE conversations ADD COLUMN draft_text text;
   ALTER TABLE conversations ADD COLUMN draft_provider text;
   ALTER TABLE conversations ADD COLUMN draft_at timestamptz
+  `,
+  `
+  CREATE TABLE tg_chats (
+    chat_id text PRIMARY KEY,
+    tg_user_id text NOT NULL,
+    linked boolean NOT NULL DEFAULT false,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE tg_seen_updates (
+    update_id bigint PRIMARY KEY,
+    seen_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE tg_broadcasts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    text text NOT NULL,
+    audience text NOT NULL,
+    total integer NOT NULL DEFAULT 0,
+    created_by text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE tg_outbox (
+    id bigserial PRIMARY KEY,
+    broadcast_id uuid NOT NULL REFERENCES tg_broadcasts(id) ON DELETE CASCADE,
+    chat_id text NOT NULL,
+    status text NOT NULL DEFAULT 'pending',
+    attempts integer NOT NULL DEFAULT 0,
+    error text,
+    next_at timestamptz NOT NULL DEFAULT now(),
+    sent_at timestamptz
+  );
+  CREATE INDEX tg_outbox_pending_idx ON tg_outbox (status, next_at)
   `
 ]

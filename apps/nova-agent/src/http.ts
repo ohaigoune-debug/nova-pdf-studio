@@ -3,6 +3,7 @@
  *   GET  /health                 حالة الخدمة والقاعدة والطابور
  *   GET  /webhooks/meta          مصافحة الاشتراك
  *   POST /webhooks/meta          أحداث Meta (توقيع HMAC على الجسم الخام) ⇒ حفظ مرة واحدة + طابور
+ *   POST /webhooks/telegram      تحديثات بوت تليغرام (ربط الحساب) بسرّ في الترويسة
  *   *    /mcp /oauth/* /.well-known/*   موصل Claude
  */
 import { outboxStatus } from './meta/sender.js'
@@ -10,6 +11,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { Db } from './db/index.js'
 import { ingestEvents } from './ingest.js'
 import { parseWebhook, verifyMetaSignature, verifySubscription } from './meta/webhook.js'
+import { checkSecret } from './telegram/bot.js'
 
 export interface HttpDeps {
   db: Db
@@ -18,6 +20,8 @@ export interface HttpDeps {
   adminPage?: string
   platformHealth?: () => Promise<{ ok: boolean; message: string }>
   meta: { appId: string; appSecret: string; verifyToken: string }
+  /** بوت تليغرام: السر في ترويسة X-Telegram-Bot-Api-Secret-Token، والمعالجة لا تؤخر الرد */
+  telegram?: { secret: string; onUpdate: (u: unknown) => Promise<unknown> }
   maxBodyBytes?: number
 }
 
@@ -90,6 +94,19 @@ export function createHttpServer(deps: HttpDeps): Server {
           const r = await ingestEvents(deps.db, parseWebhook(body, deps.meta.appId))
           return json(200, { ok: true, ...r })
         }
+      }
+
+      if (url.pathname === '/webhooks/telegram' && req.method === 'POST') {
+        if (!deps.telegram || !checkSecret(req.headers['x-telegram-bot-api-secret-token'] as string | undefined, deps.telegram.secret)) return json(401, { error: 'forbidden' })
+        const raw = await readBody(req, 256_000)
+        let upd: unknown
+        try {
+          upd = JSON.parse(raw.toString('utf8'))
+        } catch {
+          return json(400, { error: 'bad_json' })
+        }
+        await deps.telegram.onUpdate(upd).catch((e) => console.error('[telegram]', (e as Error).message))
+        return json(200, { ok: true })
       }
 
       if ((url.pathname === '/admin' || url.pathname === '/admin/') && req.method === 'GET' && deps.adminPage) {

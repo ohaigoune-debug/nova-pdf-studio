@@ -44,11 +44,14 @@ const call = async (name: string, args: unknown = {}) => {
 const signed = (body: string) => ({ 'x-hub-signature-256': 'sha256=' + createHmac('sha256', APP_SECRET).update(body).digest('hex'), 'content-type': 'application/json' })
 const fbMessage = (mid: string, text: string, sender = 'U1') => JSON.stringify({ object: 'page', entry: [{ id: 'PAGE', messaging: [{ sender: { id: sender }, recipient: { id: 'PAGE' }, timestamp: Date.now(), message: { mid, text } }] }] })
 
+const TG_SECRET = 'tg-secret-0123456789abcdef'
+const tgUpdates: unknown[] = []
+
 beforeAll(async () => {
   db = await createDb('pglite://memory')
   const backend = makeBackend(db, platform)
   const mcp = createMcp(db, backend, dbCallLogger(db), { publicUrl: 'https://agent.madrasadz.com', ownerPassword: PASSWORD })
-  server = createHttpServer({ db, mcp, meta: { appId: '123', appSecret: APP_SECRET, verifyToken: 'vt' } })
+  server = createHttpServer({ db, mcp, meta: { appId: '123', appSecret: APP_SECRET, verifyToken: 'vt' }, telegram: { secret: TG_SECRET, onUpdate: async (u) => void tgUpdates.push(u) } })
   await new Promise<void>((r) => server.listen(0, r))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 }, 60_000)
@@ -194,5 +197,16 @@ describe('أدوات MCP عبر الموصل', () => {
     const r = await call('get_daily_report')
     expect(r.isError).toBe(false)
     expect(r.data.conversations).toBeGreaterThanOrEqual(1)
+  })
+})
+
+describe('ويب هوك تليغرام', () => {
+  it('بلا سرّ أو بسرّ خاطئ ⇒ 401 ولا معالجة، وبالسرّ ⇒ 200', async () => {
+    const post = (h: Record<string, string>) => fetch(`${base}/webhooks/telegram`, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify({ update_id: 1 }) })
+    expect((await post({})).status).toBe(401)
+    expect((await post({ 'x-telegram-bot-api-secret-token': 'wrong-secret-0123456789' })).status).toBe(401)
+    expect(tgUpdates).toHaveLength(0)
+    expect((await post({ 'x-telegram-bot-api-secret-token': TG_SECRET })).status).toBe(200)
+    expect(tgUpdates).toEqual([{ update_id: 1 }])
   })
 })
