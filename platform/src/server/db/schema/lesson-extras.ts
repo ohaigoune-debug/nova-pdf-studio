@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm'
 import { id } from './_common'
 import { quizzes } from './assessment'
 import { users } from './auth'
-import { content } from './content'
+import { content, files } from './content'
 
 /**
  * ما تحت فيديو الحصة (قرار المالك 2026-10-24): اختبار QCM مرتبط، وتعليقات لا تظهر إلا بموافقة الأستاذ.
@@ -47,6 +47,8 @@ export const lessonComments = pgTable(
     /** كاتب الرد: TEACHER (بشري) أو NOVA_TEACHER (الأستاذ الذكي) — يميّز الواجهة بين الاثنين */
     replyAuthor: text('reply_author'),
     repliedAt: timestamp('replied_at', { withTimezone: true }),
+    /** صورة اختيارية يرفقها التلميذ (ورقة تمرين، صفحة كتاب…) — خاصة، برابط موقّع */
+    imageFileId: uuid('image_file_id').references(() => files.id, { onDelete: 'set null' }),
     moderatedByUserId: uuid('moderated_by_user_id').references(() => users.id, { onDelete: 'set null' }),
     moderatedAt: timestamp('moderated_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()

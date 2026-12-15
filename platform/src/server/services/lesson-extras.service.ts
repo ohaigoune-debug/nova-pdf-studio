@@ -5,7 +5,9 @@
  */
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm'
 import type { Db } from '@/server/db/connect'
-import { content, contentTargets, lessonComments, lessonQuizzes, profiles, quizTargets, quizzes, teachers } from '@/server/db/schema'
+import { createHash } from 'node:crypto'
+import { content, contentTargets, files, lessonComments, lessonQuizzes, profiles, quizTargets, quizzes, teachers } from '@/server/db/schema'
+import { newStorageKey, signFileUrl, storage } from '@/server/lib/storage'
 import { assertRole, type Actor } from '@/server/lib/actor'
 import { writeAudit } from '@/server/lib/audit'
 import { AppError, assertUuid } from '@/server/lib/errors'
@@ -14,6 +16,24 @@ import { notifyMany } from './notifications.service'
 import { assertStudentQuizAccess } from './quizzes.service'
 
 const COMMENT_MAX = 1000
+/** صورة التعليق: تُصغَّر في المتصفح قبل الرفع، فالحد هنا للاحتياط */
+export const COMMENT_IMAGE_MAX_BYTES = 6 * 1024 * 1024
+export const COMMENT_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const
+const COMMENT_IMAGES_PER_DAY = 6
+
+export interface CommentImageInput {
+  name: string
+  mimeType: string
+  bytes: Buffer
+}
+
+/** التحقق من أن البايتات صورة فعلًا (التوقيع السحري) لا امتدادًا مزوّرًا */
+function sniffImage(b: Buffer): (typeof COMMENT_IMAGE_MIME)[number] | null {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg'
+  if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png'
+  if (b.length > 12 && b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp'
+  return null
+}
 
 async function teacherContent(db: Db, actor: Actor, contentId: string) {
   assertRole(actor, 'TEACHER', 'SUPER_ADMIN')
@@ -75,6 +95,8 @@ export interface LessonCommentView {
   reply: string | null
   /** TEACHER أو NOVA_TEACHER — الواجهة تعرض «الأستاذ الذكي — NOVA Teacher» مميَّزًا عن ردّ الأستاذ */
   replyAuthor: string | null
+  /** رابط موقّع (10 دقائق) لصورة التعليق إن وُجدت */
+  imageUrl: string | null
   authorName: string
   mine: boolean
   createdAt: Date
@@ -90,21 +112,38 @@ export async function listLessonComments(db: Db, actor: Actor, contentId: string
     .where(and(eq(lessonComments.contentId, contentId), or(eq(lessonComments.status, 'APPROVED'), eq(lessonComments.userId, actor.userId))))
     .orderBy(desc(lessonComments.createdAt))
     .limit(100)
-  return rows.map((r) => ({ id: r.c.id, body: r.c.body, status: r.c.status, reply: r.c.reply, replyAuthor: r.c.reply ? (r.c.replyAuthor ?? 'TEACHER') : null, authorName: r.name ?? '—', mine: r.c.userId === actor.userId, createdAt: r.c.createdAt }))
+  return rows.map((r) => ({ id: r.c.id, body: r.c.body, status: r.c.status, reply: r.c.reply, replyAuthor: r.c.reply ? (r.c.replyAuthor ?? 'TEACHER') : null, imageUrl: r.c.imageFileId ? signFileUrl(r.c.imageFileId) : null, authorName: r.name ?? '—', mine: r.c.userId === actor.userId, createdAt: r.c.createdAt }))
 }
 
 /** التلميذ يعلّق على حصة يصل إليها ⇒ PENDING + إشعار لأستاذ الحصة */
-export async function addLessonComment(db: Db, actor: Actor, slug: string, body: string): Promise<{ id: string }> {
+export async function addLessonComment(db: Db, actor: Actor, slug: string, body: string, image?: CommentImageInput | null): Promise<{ id: string }> {
   const item = await getContentForStudent(db, actor, slug)
-  const text = body.trim()
-  if (text.length < 2 || text.length > COMMENT_MAX) throw new AppError('VALIDATION', { field: 'body' })
+  const typed = body.trim()
+  // مع صورة يكفي التعليق القصير أو الفارغ (يُكتب له نص افتراضي)
+  const text = typed || (image ? 'صورة مرفقة' : '')
+  if ((!image && text.length < 2) || text.length > COMMENT_MAX) throw new AppError('VALIDATION', { field: 'body' })
   const [recent] = await db.select({ n: sql<number>`count(*)::int` }).from(lessonComments).where(and(eq(lessonComments.userId, actor.userId), sql`${lessonComments.createdAt} > now() - interval '10 minutes'`))
   if ((recent?.n ?? 0) >= 5) throw new AppError('RATE_LIMITED')
-  const [row] = await db.insert(lessonComments).values({ contentId: item.id, userId: actor.userId, body: text }).returning({ id: lessonComments.id })
   const [c] = await db.select({ workspaceId: content.workspaceId, authorUserId: content.authorUserId }).from(content).where(eq(content.id, item.id)).limit(1)
+  let imageFileId: string | null = null
+  if (image) {
+    if (image.bytes.length === 0 || image.bytes.length > COMMENT_IMAGE_MAX_BYTES) throw new AppError('FILE_TOO_LARGE')
+    const mime = sniffImage(image.bytes)
+    if (!mime) throw new AppError('FILE_TYPE_NOT_ALLOWED')
+    const [today] = await db.select({ n: sql<number>`count(*)::int` }).from(lessonComments).where(and(eq(lessonComments.userId, actor.userId), sql`${lessonComments.imageFileId} IS NOT NULL`, sql`${lessonComments.createdAt} > now() - interval '1 day'`))
+    if ((today?.n ?? 0) >= COMMENT_IMAGES_PER_DAY) throw new AppError('RATE_LIMITED')
+    const key = newStorageKey(c?.workspaceId ?? null, mime.split('/')[1]!.replace('jpeg', 'jpg'))
+    await storage().put(key, image.bytes)
+    const [f] = await db
+      .insert(files)
+      .values({ workspaceId: c?.workspaceId ?? null, ownerUserId: actor.userId, bucket: 'private', storageKey: key, originalName: `comment-image.${mime.split('/')[1]}`, mimeType: mime, sizeBytes: image.bytes.length, checksum: createHash('sha256').update(image.bytes).digest('hex') })
+      .returning({ id: files.id })
+    imageFileId = f!.id
+  }
+  const [row] = await db.insert(lessonComments).values({ contentId: item.id, userId: actor.userId, body: text, imageFileId }).returning({ id: lessonComments.id })
   const teacherUsers = c?.workspaceId ? (await db.select({ userId: teachers.userId }).from(teachers).where(eq(teachers.workspaceId, c.workspaceId))).map((t) => t.userId) : []
   const targets = [...new Set([...(c?.authorUserId ? [c.authorUserId] : []), ...teacherUsers])]
-  if (targets.length) await notifyMany(db, targets.map((userId) => ({ userId, workspaceId: c?.workspaceId ?? null, type: 'SYSTEM' as const, title: `تعليق جديد بانتظار موافقتك — ${item.title}`, body: `${actor.fullName}: ${text.slice(0, 120)}`, link: '/teacher/comments' })))
+  if (targets.length) await notifyMany(db, targets.map((userId) => ({ userId, workspaceId: c?.workspaceId ?? null, type: 'SYSTEM' as const, title: `تعليق جديد بانتظار موافقتك — ${item.title}`, body: `${actor.fullName}: ${imageFileId ? '📷 ' : ''}${text.slice(0, 120)}`, link: '/teacher/comments' })))
   return { id: row!.id }
 }
 
@@ -114,6 +153,7 @@ export interface PendingComment {
   /** ردّ الأستاذ الذكي إن سبق الموافقة (يراه الأستاذ قبل النشر) */
   reply: string | null
   replyAuthor: string | null
+  imageUrl: string | null
   authorName: string
   contentTitle: string
   contentSlug: string
@@ -124,14 +164,14 @@ export interface PendingComment {
 export async function listPendingComments(db: Db, actor: Actor): Promise<PendingComment[]> {
   assertRole(actor, 'TEACHER', 'SUPER_ADMIN')
   const rows = await db
-    .select({ id: lessonComments.id, body: lessonComments.body, reply: lessonComments.reply, replyAuthor: lessonComments.replyAuthor, authorName: profiles.fullName, contentTitle: content.title, contentSlug: content.slug, createdAt: lessonComments.createdAt })
+    .select({ id: lessonComments.id, body: lessonComments.body, reply: lessonComments.reply, replyAuthor: lessonComments.replyAuthor, imageFileId: lessonComments.imageFileId, authorName: profiles.fullName, contentTitle: content.title, contentSlug: content.slug, createdAt: lessonComments.createdAt })
     .from(lessonComments)
     .innerJoin(content, eq(content.id, lessonComments.contentId))
     .leftJoin(profiles, eq(profiles.userId, lessonComments.userId))
     .where(and(eq(lessonComments.status, 'PENDING'), actor.role === 'TEACHER' ? eq(content.workspaceId, actor.workspaceId!) : undefined))
     .orderBy(lessonComments.createdAt)
     .limit(200)
-  return rows.map((r) => ({ ...r, authorName: r.authorName ?? '—' }))
+  return rows.map(({ imageFileId, ...r }) => ({ ...r, imageUrl: imageFileId ? signFileUrl(imageFileId) : null, authorName: r.authorName ?? '—' }))
 }
 
 export async function pendingCommentsCount(db: Db, actor: Actor): Promise<number> {

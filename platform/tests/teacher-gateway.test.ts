@@ -117,6 +117,25 @@ describe('بوابة NOVA Teacher', () => {
     expect((await run('list_new_comments', { limit: 100 })).comments.some((x: any) => x.commentId === bad.id)).toBe(false)
   })
 
+  it('صورة مرفقة بالتعليق: تُحفظ خاصة، تُعرض برابط موقّع، تصل NOVA Teacher، وتُرفض غير الصور', async () => {
+    // أصغر JPEG صالح (توقيع FFD8FF) — يكفي لفحص النوع الحقيقي
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1), Buffer.from([0xff, 0xd9])])
+    const c = await addLessonComment(h.db, amine, lesson.slug, '', { name: 'x.jpg', mimeType: 'image/jpeg', bytes: jpeg })
+    const mine = (await listLessonComments(h.db, amine, lesson.id)).find((x) => x.id === c.id)!
+    expect(mine.body).toBe('صورة مرفقة')
+    expect(mine.imageUrl).toMatch(/^\/api\/v1\/files\/[0-9a-f-]{36}\?exp=\d+&sig=/)
+    expect((await listPendingComments(h.db, teacher)).find((x) => x.id === c.id)?.imageUrl).toBeTruthy()
+    const listed = (await run('list_new_comments', { limit: 100 })).comments.find((x: any) => x.commentId === c.id)
+    expect(listed.hasImage).toBe(true)
+    const img = await run('comment_image', { commentId: c.id })
+    expect(img.mimeType).toBe('image/jpeg')
+    expect(Buffer.from(img.base64, 'base64').equals(jpeg)).toBe(true)
+    await expectCode(() => addLessonComment(h.db, amine, lesson.slug, 'ملف مزوّر', { name: 'x.jpg', mimeType: 'image/jpeg', bytes: Buffer.from('<?php echo 1; ?>') }), 'FILE_TYPE_NOT_ALLOWED')
+    await expectCode(() => addLessonComment(h.db, amine, lesson.slug, ''), 'VALIDATION')
+    const noImg = (await listLessonComments(h.db, amine, lesson.id)).find((x) => x.body.includes('التشبيه'))!
+    await expectCode(() => run('comment_image', { commentId: noImg.id }), 'NOT_FOUND')
+  })
+
   it('مدخلات غير صالحة تُرفض، وقائمة النطاقات تعيد الدورات', async () => {
     await expectCode(() => run('lesson_context', { contentId: 'x' }), 'VALIDATION')
     await expectCode(() => run('publish_reply', { commentId: randomUUID(), reply: 'رد' }), 'NOT_FOUND')

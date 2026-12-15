@@ -14,11 +14,12 @@
 import { createHmac } from 'node:crypto'
 import { and, asc, desc, eq, gt, inArray, ne, or, sql } from 'drizzle-orm'
 import type { Db } from '@/server/db/client'
-import { content, contentTargets, courses, curriculumNodes, lessonComments, levels, streams, students, subjects } from '@/server/db/schema'
+import { content, contentTargets, courses, curriculumNodes, files, lessonComments, levels, streams, students, subjects } from '@/server/db/schema'
+import { storage } from '@/server/lib/storage'
 import { AppError } from '@/server/lib/errors'
 import { notifyMany } from './notifications.service'
 
-export const TEACHER_TOOLS = ['ping', 'list_new_comments', 'comment_states', 'lesson_context', 'student_context', 'publish_reply', 'retract_reply', 'list_scopes'] as const
+export const TEACHER_TOOLS = ['ping', 'list_new_comments', 'comment_states', 'lesson_context', 'student_context', 'comment_image', 'publish_reply', 'retract_reply', 'list_scopes'] as const
 export type TeacherTool = (typeof TEACHER_TOOLS)[number]
 
 const REPLY_MAX = 4000
@@ -103,6 +104,7 @@ async function listNewComments(db: Db, key: string, input: Record<string, unknow
       body: r.c.body,
       status: r.c.status,
       hasReply: Boolean(r.c.reply),
+      hasImage: Boolean(r.c.imageFileId),
       replyAuthor: r.c.reply ? (r.c.replyAuthor ?? 'TEACHER') : null,
       createdAt: r.c.createdAt.toISOString(),
       studentRef: studentRefOf(key, r.c.userId),
@@ -177,6 +179,15 @@ async function studentContext(db: Db, key: string, input: Record<string, unknown
   return { studentRef: studentRefOf(key, c.userId), level: st?.levelId ? (n.levels.get(st.levelId)?.nameAr ?? null) : null, stream: st?.streamId ? (n.streams.get(st.streamId)?.nameAr ?? null) : null, questionsInThisLesson: count }
 }
 
+/** صورة التعليق (إن وُجدت) بصيغة base64 — يقرؤها Claude ويراها الأستاذ في لوحة NOVA Teacher */
+async function commentImage(db: Db, input: Record<string, unknown>) {
+  const id = uuid(input.commentId, 'commentId')
+  const [row] = await db.select({ storageKey: files.storageKey, mimeType: files.mimeType, size: files.sizeBytes }).from(lessonComments).innerJoin(files, eq(files.id, lessonComments.imageFileId)).where(and(eq(lessonComments.id, id), sql`${files.deletedAt} IS NULL`)).limit(1)
+  if (!row) throw new AppError('NOT_FOUND')
+  const bytes = await storage().get(row.storageKey)
+  return { commentId: id, mimeType: row.mimeType, sizeBytes: bytes.length, base64: bytes.toString('base64') }
+}
+
 /** نشر ردّ (أو تعديله). NOVA_TEACHER لا يكتب أبدًا فوق ردّ بشري. approve=true ينشر التعليق للجميع مع الرد. */
 async function publishReply(db: Db, input: Record<string, unknown>) {
   const id = uuid(input.commentId, 'commentId')
@@ -231,6 +242,8 @@ export async function runTeacherTool(db: Db, key: string, tool: string, input: R
       return lessonContext(db, input)
     case 'student_context':
       return studentContext(db, key, input)
+    case 'comment_image':
+      return commentImage(db, input)
     case 'publish_reply':
       return publishReply(db, input)
     case 'retract_reply':

@@ -1,9 +1,9 @@
 'use client'
 
-import { Check, ClipboardCheck, MessageSquare, Sparkles, X } from 'lucide-react'
+import { Check, ClipboardCheck, ImagePlus, MessageSquare, Sparkles, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -34,9 +34,45 @@ interface CommentView {
   status: string
   reply: string | null
   replyAuthor?: string | null
+  imageUrl?: string | null
   authorName: string
   mine: boolean
   createdAt: string
+}
+
+/** تصغير الصورة في المتصفح قبل الرفع (أقصى ضلع 1600px، JPEG): صورة هاتف 5 ميغا تصير نحو 300 كيلو */
+async function shrinkImage(file: File, maxSide = 1600): Promise<Blob> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image()
+      i.onload = () => resolve(i)
+      i.onerror = () => reject(new Error('bad image'))
+      i.src = url
+    })
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+    return await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b ?? file), 'image/jpeg', 0.82))
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+/** صورة التعليق: مصغّرة، وتُفتح كاملة بالنقر */
+export function CommentImage({ url }: { url: string }) {
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="mt-2 block w-fit">
+      {/* eslint-disable-next-line @next/next/no-img-element -- رابط موقّع خاص قصير العمر، لا يمرّ بمحسّن الصور */}
+      <img src={url} alt="صورة مرفقة بالتعليق" className="max-h-56 max-w-full rounded-md border object-contain" loading="lazy" />
+    </a>
+  )
 }
 
 /** ردّ تحت التعليق: «الأستاذ الذكي — NOVA Teacher» بإطار أزرق وأيقونة، مميَّز عن ردّ الأستاذ البشري */
@@ -62,12 +98,39 @@ export function CommentReply({ reply, author }: { reply: string; author?: string
 export function LessonComments({ slug, comments }: { slug: string; comments: CommentView[] }) {
   const router = useRouter()
   const [body, setBody] = useState('')
+  const [image, setImage] = useState<Blob | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
   const [pending, start] = useTransition()
+  const pick = async (f: File | undefined) => {
+    if (!f) return
+    if (!f.type.startsWith('image/')) return toast('error', 'اختر صورة (JPG أو PNG)')
+    try {
+      const small = await shrinkImage(f)
+      if (small.size > 6 * 1024 * 1024) return toast('error', 'الصورة كبيرة جدًا')
+      if (preview) URL.revokeObjectURL(preview)
+      setImage(small)
+      setPreview(URL.createObjectURL(small))
+    } catch {
+      toast('error', 'تعذّرت قراءة الصورة')
+    }
+  }
+  const clearImage = () => {
+    if (preview) URL.revokeObjectURL(preview)
+    setImage(null)
+    setPreview(null)
+    if (fileRef.current) fileRef.current.value = ''
+  }
   const send = () =>
     start(async () => {
-      const r = await addLessonCommentAction(slug, body)
+      const fd = new FormData()
+      fd.set('slug', slug)
+      fd.set('body', body)
+      if (image) fd.set('image', image, 'comment.jpg')
+      const r = await addLessonCommentAction(fd)
       if (!r.ok) return toast('error', r.error.message)
       setBody('')
+      clearImage()
       toast('success', 'أُرسل تعليقك؛ يظهر بعد موافقة الأستاذ')
       router.refresh()
     })
@@ -80,10 +143,25 @@ export function LessonComments({ slug, comments }: { slug: string; comments: Com
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
-          <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={1000} placeholder="سؤالك أو ملاحظتك عن هذه الحصة… (يظهر بعد موافقة الأستاذ)" dir="auto" />
-          <Button size="sm" onClick={send} loading={pending} disabled={body.trim().length < 2}>
-            إرسال
-          </Button>
+          <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={1000} placeholder="سؤالك أو ملاحظتك عن هذه الحصة… يمكنك إرفاق صورة (يظهر بعد موافقة الأستاذ)" dir="auto" />
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
+          {preview ? (
+            <div className="relative w-fit">
+              {/* eslint-disable-next-line @next/next/no-img-element -- معاينة محلية (blob) */}
+              <img src={preview} alt="معاينة الصورة" className="max-h-40 rounded-md border" />
+              <button type="button" onClick={clearImage} className="absolute -left-2 -top-2 rounded-full bg-destructive p-1 text-white" aria-label="إزالة الصورة">
+                <X className="size-3.5" />
+              </button>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={send} loading={pending} disabled={body.trim().length < 2 && !image}>
+              إرسال
+            </Button>
+            <Button size="sm" variant="ghost" type="button" onClick={() => fileRef.current?.click()} disabled={pending}>
+              <ImagePlus className="size-4" /> {image ? 'تغيير الصورة' : 'إرفاق صورة'}
+            </Button>
+          </div>
         </div>
         {comments.length === 0 ? (
           <p className="text-sm text-muted-foreground">لا تعليقات بعد.</p>
@@ -100,6 +178,7 @@ export function LessonComments({ slug, comments }: { slug: string; comments: Com
                   </span>
                 </div>
                 <p className="whitespace-pre-wrap">{c.body}</p>
+                {c.imageUrl ? <CommentImage url={c.imageUrl} /> : null}
                 {c.reply ? <CommentReply reply={c.reply} author={c.replyAuthor} /> : null}
               </li>
             ))}
@@ -111,7 +190,7 @@ export function LessonComments({ slug, comments }: { slug: string; comments: Com
 }
 
 /** طابور موافقة الأستاذ على التعليقات */
-export function CommentModeration({ items }: { items: { id: string; body: string; reply?: string | null; replyAuthor?: string | null; authorName: string; contentTitle: string; contentSlug: string; createdAt: string }[] }) {
+export function CommentModeration({ items }: { items: { id: string; body: string; reply?: string | null; replyAuthor?: string | null; imageUrl?: string | null; authorName: string; contentTitle: string; contentSlug: string; createdAt: string }[] }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [replies, setReplies] = useState<Record<string, string>>({})
@@ -134,6 +213,7 @@ export function CommentModeration({ items }: { items: { id: string; body: string
             <span>{formatDateTime(new Date(c.createdAt))}</span>
           </div>
           <p className="whitespace-pre-wrap">{c.body}</p>
+          {c.imageUrl ? <CommentImage url={c.imageUrl} /> : null}
           {c.reply ? <CommentReply reply={c.reply} author={c.replyAuthor} /> : null}
           <Input value={replies[c.id] ?? ''} onChange={(e) => setReplies((s) => ({ ...s, [c.id]: e.target.value }))} placeholder={c.replyAuthor === 'NOVA_TEACHER' ? 'اترك فارغًا للإبقاء على ردّ الأستاذ الذكي، أو اكتب ردّك ليحلّ محلّه' : 'ردّ (اختياري) يظهر تحت التعليق'} dir="auto" />
           <div className="flex gap-2">
