@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { getDb } from '@/server/db/client'
 import { verifyAgentRequest } from '@/server/lib/agent-hmac'
 import { isAppError } from '@/server/lib/errors'
+import { claimTelegramCode, claimTelegramPhone, telegramRecipients, telegramStats, unlinkTelegram } from '@/server/services/telegram-link.service'
 import { consumeNonce, createVerifyLink, grantFor, PUBLIC_TOOLS, revokeGrants, runPublicTool, runStudentTool, STUDENT_TOOLS, type AgentChannel } from '@/server/services/agent-gateway.service'
 
 /**
@@ -49,6 +50,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ tool: string }
       if (conversationRef) await revokeGrants(db, conversationRef)
       return json(200, { ok: true, data: { ok: true } })
     }
+    // بوت تليغرام (15 ديسمبر 2026): ربط الحساب والرسائل الجماعية — لا مرجع محادثة
+    if (tool === 'telegram_claim_code') return json(200, { ok: true, data: await claimTelegramCode(db, { code: String(input.code ?? ''), tgUserId: String(input.tgUserId ?? ''), chatId: String(input.chatId ?? '') }) })
+    if (tool === 'telegram_claim_phone') return json(200, { ok: true, data: await claimTelegramPhone(db, { phone: String(input.phone ?? ''), tgUserId: String(input.tgUserId ?? ''), chatId: String(input.chatId ?? '') }) })
+    if (tool === 'telegram_unlink') return json(200, { ok: true, data: await unlinkTelegram(db, String(input.tgUserId ?? '')) })
+    if (tool === 'telegram_recipients') return json(200, { ok: true, data: await telegramRecipients(db, input.audience === 'active' ? 'active' : 'all') })
+    if (tool === 'telegram_stats') return json(200, { ok: true, data: await telegramStats(db) })
     if ((PUBLIC_TOOLS as readonly string[]).includes(tool)) return json(200, { ok: true, data: await runPublicTool(db, tool, input, baseUrl) })
     if ((STUDENT_TOOLS as readonly string[]).includes(tool)) {
       const g = conversationRef ? await grantFor(db, conversationRef) : null

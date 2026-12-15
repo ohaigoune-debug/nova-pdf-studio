@@ -21,6 +21,7 @@ import { isPhoneVerified } from '@/server/services/otp.service'
 import { studentHiddenPaths } from '@/server/services/ios-only.service'
 import { levelStreamOptions, studentScope } from '@/server/services/student-scope.service'
 import { studentToday } from '@/server/services/student-today.service'
+import { telegramBotUsername, telegramLinkOf } from '@/server/services/telegram-link.service'
 
 export const metadata = { title: 'الرئيسية' }
 
@@ -48,6 +49,8 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
     studentHiddenPaths(db),
     upcomingForStudent(db, actor).catch(() => [])
   ])
+  // بطاقة «اربط تليغرام» (15 ديسمبر 2026): تظهر فقط إن كان البوت مضبوطًا والحساب غير مربوط
+  const showTelegram = telegramBotUsername() ? !(await telegramLinkOf(db, actor.userId).catch(() => ({ linked: true }))).linked : false
   // حساب قديم بلا مستوى أو شعبة: يختارهما أولًا (لا يُرسل كتاب شعبة أخرى، قرار المالك 22 نوفمبر 2026)
   const scope = await studentScope(db, actor.studentId!)
   const scopeOptions = scope.complete ? null : await levelStreamOptions(db)
@@ -121,6 +124,16 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
 
       {/* الهاتف غير مؤكَّد: شريط صغير يفتح بطاقة OTP (مفتوحة مباشرة بعد التسجيل) */}
       {!phoneV.verified ? <PhoneVerifyBanner phone={phoneV.phone} open={q.verify === '1'} /> : null}
+
+      {showTelegram ? (
+        <a href="/student/telegram" target="_blank" rel="noopener" className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#229ED9]/40 bg-[#229ED9]/5 p-4 transition-colors hover:bg-[#229ED9]/10">
+          <span className="min-w-0 leading-tight">
+            <span className="block font-bold">🔔 اربط حسابك بتليغرام</span>
+            <span className="block text-sm text-muted-foreground">لتصلك مواعيد الحصص المباشرة والتنبيهات المهمة فورًا</span>
+          </span>
+          <span className="shrink-0 rounded-lg bg-[#229ED9] px-3 py-2 text-sm font-bold text-white">اربط تليغرام</span>
+        </a>
+      ) : null}
 
       <section aria-labelledby="doors-title" className="space-y-3">
         <h2 id="doors-title" className="font-heading text-lg font-bold">
