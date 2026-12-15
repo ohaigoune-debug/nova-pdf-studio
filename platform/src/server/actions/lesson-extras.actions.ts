@@ -5,13 +5,23 @@ import { z } from 'zod'
 import { requireRole } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
 import { failValidation, runAction, type ActionResult } from '@/server/lib/action-result'
-import { addLessonComment, moderateLessonComment, setLessonQuiz } from '@/server/services/lesson-extras.service'
+import { AppError } from '@/server/lib/errors'
+import { addLessonComment, COMMENT_IMAGE_MAX_BYTES, moderateLessonComment, setLessonQuiz } from '@/server/services/lesson-extras.service'
 
-/** التلميذ: تعليق تحت الحصة (ينتظر موافقة الأستاذ) */
-export async function addLessonCommentAction(slug: string, body: string): Promise<ActionResult<{ id: string }>> {
-  const parsed = z.object({ slug: z.string().min(1).max(300), body: z.string().trim().min(2, 'اكتب تعليقاً').max(1000, '1000 حرف كحدّ أقصى') }).safeParse({ slug, body })
+/** التلميذ: تعليق تحت الحصة (ينتظر موافقة الأستاذ)، مع صورة اختيارية — FormData: slug، body، image */
+export async function addLessonCommentAction(form: FormData): Promise<ActionResult<{ id: string }>> {
+  const file = form.get('image')
+  const image = file instanceof File && file.size > 0 ? file : null
+  const slug = String(form.get('slug') ?? '')
+  const parsed = z
+    .object({ slug: z.string().min(1).max(300), body: image ? z.string().trim().max(1000, '1000 حرف كحدّ أقصى') : z.string().trim().min(2, 'اكتب تعليقاً').max(1000, '1000 حرف كحدّ أقصى') })
+    .safeParse({ slug, body: String(form.get('body') ?? '') })
   if (!parsed.success) return failValidation(parsed.error)
-  const result = await runAction(async () => addLessonComment(await getDb(), await requireRole('STUDENT'), parsed.data.slug, parsed.data.body))
+  const result = await runAction(async () => {
+    if (image && image.size > COMMENT_IMAGE_MAX_BYTES) throw new AppError('FILE_TOO_LARGE')
+    const img = image ? { name: image.name, mimeType: image.type, bytes: Buffer.from(await image.arrayBuffer()) } : null
+    return addLessonComment(await getDb(), await requireRole('STUDENT'), parsed.data.slug, parsed.data.body, img)
+  })
   if (result.ok) revalidatePath(`/student/lessons/${slug}`)
   return result
 }

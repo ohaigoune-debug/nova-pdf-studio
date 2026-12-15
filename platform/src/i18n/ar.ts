@@ -1040,6 +1040,7 @@ const ar = {
     PLAY_SESSION_CLOSED: 'هذه الجلسة منتهية.',
     PLAY_SESSION_EXPIRED: 'انتهى وقت هذه الجلسة.',
     PLAY_ALREADY_ANSWERED: 'سبق أن أجبت عن هذا السؤال.',
+    COMMENT_HUMAN_REPLIED: 'ردّ الأستاذ على هذا التعليق بنفسه؛ لا يُكتب فوق ردّه.',
     PLAY_QUESTION_NOT_FOUND: 'السؤال غير موجود.',
     PLAY_LESSON_NOT_FOUND: 'الدرس غير موجود.',
     PLAY_TRIAL_EXPIRED: 'انتهت تجربتك المجانية. اشترك في الدورة لمواصلة اللعب والتدرب على الفروض والبكالوريا.',
