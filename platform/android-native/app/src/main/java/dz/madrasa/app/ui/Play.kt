@@ -50,9 +50,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -335,6 +332,7 @@ private fun ProfilePicker(data: JsonObject, saved: () -> Unit) {
 
 // ── مادة: الأقسام الأربعة (الدروس بالبطاقات، البكالوريات، الفروض، الاختبارات) ──
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SubjectScreen(code: String, name: String, lang: String) {
     val nav = LocalNav.current
@@ -349,13 +347,10 @@ fun SubjectScreen(code: String, name: String, lang: String) {
         RefreshList(padding, load.loading && data != null, { load.load(path, force = true) }) {
             item {
                 val modes = listOf("LESSONS" to T("kindLessons"), "BAC" to T("kindBac"), "DEVOIR" to T("kindDevoir"), "TEST" to T("kindTest"), "PROPOSAL" to T("kindProposal"))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    modes.forEachIndexed { i, (k, label) ->
-                        SegmentedButton(
-                            selected = mode == k, onClick = { mode = k },
-                            shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                            icon = {}
-                        ) { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                // خمسة أنواع لا تتّسع في صفّ واحد على الشاشات الصغيرة، فتلتفّ إلى سطر ثانٍ بدل أن تُقصّ
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    modes.forEach { (k, label) ->
+                        FilterChip(selected = mode == k, onClick = { mode = k }, label = { Text(label, maxLines = 1) })
                     }
                 }
             }
