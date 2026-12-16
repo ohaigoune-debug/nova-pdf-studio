@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { getDb } from '@/server/db/client'
 import { verifyAgentRequest } from '@/server/lib/agent-hmac'
 import { isAppError } from '@/server/lib/errors'
+import { OWNER_TOOLS, ownerInboxEnabled, runOwnerTool } from '@/server/services/agent-inbox.service'
 import { consumeNonce, createVerifyLink, grantFor, PUBLIC_TOOLS, revokeGrants, runPublicTool, runStudentTool, STUDENT_TOOLS, type AgentChannel } from '@/server/services/agent-gateway.service'
 
 /**
@@ -10,6 +11,7 @@ import { consumeNonce, createVerifyLink, grantFor, PUBLIC_TOOLS, revokeGrants, r
  * لا كوكي ولا جلسة: توقيع HMAC بمفتاح NOVA_AGENT_SERVICE_KEY + nonce لا يتكرر.
  * الجسم: { conversationRef, channel?, input }. التلميذ يُستنتج من منحة المحادثة وحدها.
  * غياب المفتاح ⇒ 503 (البوابة مطفأة) دون أي أثر على بقية المنصة.
+ * أدوات المالك (صندوق وارد الشكاوى والمكالمات) لا تعمل إلا مع NOVA_AGENT_OWNER_INBOX=on.
  */
 const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
 
@@ -48,6 +50,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ tool: string }
     if (tool === 'revoke_grant') {
       if (conversationRef) await revokeGrants(db, conversationRef)
       return json(200, { ok: true, data: { ok: true } })
+    }
+    if ((OWNER_TOOLS as readonly string[]).includes(tool)) {
+      if (!ownerInboxEnabled()) return json(403, { ok: false, error: 'OWNER_INBOX_DISABLED' })
+      return json(200, { ok: true, data: await runOwnerTool(db, tool, input) })
     }
     if ((PUBLIC_TOOLS as readonly string[]).includes(tool)) return json(200, { ok: true, data: await runPublicTool(db, tool, input, baseUrl) })
     if ((STUDENT_TOOLS as readonly string[]).includes(tool)) {
