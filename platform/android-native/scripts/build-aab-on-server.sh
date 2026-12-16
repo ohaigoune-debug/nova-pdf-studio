@@ -12,7 +12,7 @@
 #   - يبني من نسخة مستقلة من الفرع (android-native-src)، فلا يلمس /opt/madrasa/platform ولا تعديلاته المحلية ولا يعمل pull هناك.
 #   - يستعمل مفتاح التوقيع الموجود في /opt/madrasa/android-key للقراءة فقط (مُركَّب read-only داخل Docker):
 #     لا ينسخه، ولا يغيّره، ولا يكتب شيئًا في مجلده، ولا يطبع كلمة سرّه.
-#   - رقم الإصدار من gradle.properties في الفرع: versionCode 8 و versionName 1.1.0 (أكبر من 7 على Play).
+#   - رقم الإصدار من gradle.properties في الفرع: versionCode 20 و versionName 1.1.1 (أكبر من 8 على Play ومن عدّاد الغلاف القديم).
 #   - لا ينشر شيئًا على الموقع إلا مع --publish (ملف التحميل وحده)، ولا يغيّر .env ولا البصمات أبدًا.
 #   - يضع الملفين في /opt/madrasa/android-release:
 #       madrasa-<الإصدار>-native.aab  ← يُرفع على Play Console (الاختبار المغلق Alpha)
