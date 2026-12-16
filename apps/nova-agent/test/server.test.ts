@@ -6,6 +6,7 @@ import { createDb, type Db } from '../src/db/index.js'
 import { createHttpServer } from '../src/http.js'
 import { dbCallLogger, makeBackend } from '../src/mcp/backend.js'
 import { createMcp, MCP_TOOLS } from '../src/mcp/server.js'
+import { TEACHER_TOOLS } from '../src/teacher/mcp.js'
 import type { PlatformClient } from '../src/platform/client.js'
 
 const APP_SECRET = 'meta_secret_test'
@@ -144,7 +145,7 @@ describe('أدوات MCP عبر الموصل', () => {
     const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude', version: '1' } })
     expect(init.body.result.serverInfo.name).toBe('nova-agent')
     const names: string[] = (await rpc('tools/list')).body.result.tools.map((t: any) => t.name)
-    expect(names).toEqual(MCP_TOOLS.map((t) => t.name))
+    expect(names).toEqual([...MCP_TOOLS.map((t) => t.name), ...TEACHER_TOOLS.map((t) => t.name)])
     expect(names).toContain('get_review_batch')
     expect(names).toContain('send_replies_batch')
     expect(names).not.toContain('get_student_subscription')

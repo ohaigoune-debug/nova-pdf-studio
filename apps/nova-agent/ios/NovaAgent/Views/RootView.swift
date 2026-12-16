@@ -23,6 +23,7 @@ struct MainTabs: View {
         TabView {
             DashboardView().tabItem { Label("الرئيسية", systemImage: "house.fill") }
             InboxView().tabItem { Label("المحادثات", systemImage: "bubble.left.and.bubble.right.fill") }
+            TeacherView().tabItem { Label("الأستاذ الذكي", systemImage: "graduationcap.fill") }
             ApprovalsView().tabItem { Label("الموافقات", systemImage: "checkmark.shield.fill") }
             SettingsView().tabItem { Label("الإعدادات", systemImage: "gearshape.fill") }
         }

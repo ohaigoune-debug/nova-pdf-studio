@@ -17,6 +17,9 @@ import { sendPending } from './meta/sender.js'
 import { keyFromEnv } from './meta/tokens.js'
 import { handleUpdate, sendBroadcastBatch } from './telegram/bot.js'
 import { pullPlatformInbox } from './platform/inbox.js'
+import { platformClient as teacherClient } from './teacher/client.js'
+import { loadSettings as loadTeacherSettings } from './teacher/settings.js'
+import { syncOnce as teacherSync } from './teacher/sync.js'
 
 const env = (k: string, d = '') => process.env[k] ?? d
 
@@ -34,11 +37,14 @@ async function main() {
   const ledger = new DbLedger(db)
   const breakers = new Map<string, CircuitBreaker>()
 
-  const mcp = createMcp(db, backend, logger, { publicUrl: env('PUBLIC_URL', 'https://agent.madrasadz.com').replace(/\/+$/, ''), ownerPassword: env('MCP_OWNER_PASSWORD') })
+  // «أستاذ نوفا الذكي»: بوابة الأستاذ في المنصة (/api/v1/teacher) بمفتاح مستقل؛ بلا مفتاح يبقى التبويب مطفأ
+  const teacherKey = env('TEACHER_SERVICE_KEY')
+  const teacher = teacherKey ? { db, platform: teacherClient({ baseUrl: env('TEACHER_PLATFORM_BASE_URL', env('PLATFORM_BASE_URL', 'https://madrasadz.com')), serviceKey: teacherKey }) } : null
+  const mcp = createMcp(db, backend, logger, { publicUrl: env('PUBLIC_URL', 'https://agent.madrasadz.com').replace(/\/+$/, ''), ownerPassword: env('MCP_OWNER_PASSWORD'), teacher })
   // بوت تليغرام (اختياري): بلا رمز البوت لا مسار ولا إرسال
   const tgToken = env('TELEGRAM_BOT_TOKEN')
   const tgDeps = tgToken ? { db, platform, token: tgToken } : null
-  const admin = createAdminApi({ db, platform, ownerPassword, engine: { ledger, keyFor, breakers }, telegram: Boolean(tgDeps) })
+  const admin = createAdminApi({ db, platform, ownerPassword, engine: { ledger, keyFor, breakers }, telegram: Boolean(tgDeps), teacher })
   const server = createHttpServer({
     db,
     mcp,
@@ -101,6 +107,31 @@ async function main() {
         }
       }, 60_000)
 
+  // أستاذ نوفا الذكي: جلب تعليقات الدروس كل syncMinutes (5 افتراضيًا)
+  let teacherBusy = false
+  let teacherLast = 0
+  let teacherWarned = false
+  const teacherTick = teacher
+    ? setInterval(async () => {
+        if (teacherBusy) return
+        teacherBusy = true
+        try {
+          const s = await loadTeacherSettings(db)
+          if (s.paused || Date.now() - teacherLast < s.syncMinutes * 60_000) return
+          teacherLast = Date.now()
+          const r = await teacherSync(db, teacher.platform)
+          teacherWarned = false
+          if (r.inserted || r.closed) console.log(`[teacher] new=${r.inserted} closed=${r.closed}`)
+        } catch (e) {
+          if (!teacherWarned) console.warn('[teacher]', (e as Error).message)
+          teacherWarned = true
+        } finally {
+          teacherBusy = false
+        }
+      }, 30_000)
+    : null
+  if (!teacher) console.warn('[teacher] TEACHER_SERVICE_KEY غير مضبوط: تبويب «أستاذ نوفا الذكي» مطفأ')
+
   // الرسائل الجماعية في تليغرام: 25 رسالة كل ثانية (حد تليغرام نحو 30/ث)
   let tgBusy = false
   const tgTick = tgDeps
@@ -126,6 +157,7 @@ async function main() {
     clearInterval(sendTick)
     if (tgTick) clearInterval(tgTick)
     if (inboxTick) clearInterval(inboxTick)
+    if (teacherTick) clearInterval(teacherTick)
     server.close()
     await db.close()
     process.exit(0)

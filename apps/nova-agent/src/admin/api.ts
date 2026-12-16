@@ -19,6 +19,10 @@ import { redact } from '../policy/redact.js'
 import { voicemailAudio } from '../platform/inbox.js'
 import { loadEngineSettings } from '../worker.js'
 import { SENSITIVE_ACTIONS, type SensitiveAction } from '../policy/catalog.js'
+import type { TeacherDeps } from '../teacher/mcp.js'
+import { FLAG_AR, publishAnswer, statistics as teacherStats, submitAnswer, TeacherError, type FlagReason } from '../teacher/questions.js'
+import { loadSettings as loadTeacherSettings, saveSettings as saveTeacherSettings } from '../teacher/settings.js'
+import { syncOnce as teacherSync } from '../teacher/sync.js'
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
 const SESSION_TTL = 30 * 86_400_000
@@ -42,6 +46,17 @@ export interface AdminDeps {
   engine: Pick<EngineDeps, 'ledger' | 'keyFor' | 'breakers' | 'fetchImpl'>
   /** بوت تليغرام مضبوط على الخادم؟ */
   telegram?: boolean
+  /** «أستاذ نوفا الذكي» (null = مفتاح بوابة الأستاذ غير مضبوط) */
+  teacher?: TeacherDeps | null
+}
+
+/** مرشّحات تبويب الأستاذ في التطبيق */
+const TEACHER_FILTERS: Record<string, string[]> = {
+  drafts: ['draft'],
+  waiting: ['pending', 'in_progress'],
+  needs: ['flagged', 'out_of_scope', 'publish_failed'],
+  answered: ['answered'],
+  ignored: ['ignored', 'duplicate', 'closed']
 }
 
 class HttpError extends Error {
@@ -131,6 +146,89 @@ export function createAdminApi(deps: AdminDeps) {
 
   type Handler = (a: AdminActor, body: any, params: string[], q: URLSearchParams) => Promise<unknown>
   const routes: [string, RegExp, Handler][] = [
+    // ── «أستاذ نوفا الذكي»: أسئلة التلاميذ تحت الدروس ──
+    ['GET', /^teacher$/, async () => {
+      const settings = await loadTeacherSettings(db)
+      return { enabled: Boolean(deps.teacher), stats: await teacherStats(db), settings: { autoPublish: settings.autoPublish, approveOnAnswer: settings.approveOnAnswer, paused: settings.paused, teachingGuide: settings.teachingGuide, syncMinutes: settings.syncMinutes } }
+    }],
+    ['GET', /^teacher\/questions$/, async (_a, _b, _p, q) => {
+      const statuses = TEACHER_FILTERS[q.get('filter') ?? 'drafts'] ?? TEACHER_FILTERS.drafts!
+      const rows = (
+        await db.query<any>(
+          `SELECT q.*, a.id AS answer_id, a.body AS answer_body, a.state AS answer_state, a.author AS answer_author, a.basis AS answer_basis, a.confidence AS answer_confidence, a.publish_error
+           FROM teacher_questions q LEFT JOIN teacher_answers a ON a.question_id=q.id AND a.state IN ('draft','published','failed')
+           WHERE q.status = ANY($1::text[]) ORDER BY q.platform_created_at DESC LIMIT 100`,
+          [statuses]
+        )
+      ).rows
+      return {
+        questions: rows.map((r) => ({
+          id: r.id,
+          question: r.body,
+          hasImage: r.has_image,
+          askedAt: new Date(r.platform_created_at).toISOString(),
+          lesson: r.lesson_title,
+          course: r.course_title,
+          level: r.student_level ?? r.level,
+          stream: r.student_stream ?? r.stream,
+          status: r.status,
+          flagReason: r.flag_reason ? (FLAG_AR[r.flag_reason as FlagReason] ?? r.flag_reason) : null,
+          flagNote: r.flag_note,
+          answer: r.answer_id ? { id: r.answer_id, text: r.answer_body, state: r.answer_state, author: r.answer_author, basis: r.answer_basis, confidence: r.answer_confidence, error: r.publish_error } : null
+        }))
+      }
+    }],
+    ['POST', /^teacher\/questions\/([0-9a-f-]{36})\/publish$/, async (_a, b, [id]) => {
+      if (!deps.teacher) throw new HttpError(503, 'teacher_disabled', 'أستاذ نوفا الذكي غير مفعّل على الخادم')
+      const ans = (await db.query<{ id: string; body: string }>(`SELECT id, body FROM teacher_answers WHERE question_id=$1 AND state IN ('draft','failed') LIMIT 1`, [id])).rows[0]
+      if (!ans) throw new HttpError(404, 'no_draft', 'لا مسودة لهذا السؤال')
+      const text = typeof b.text === 'string' ? b.text.trim() : ''
+      if (text && text !== ans.body) {
+        if (text.length < 15 || text.length > 3000) throw new HttpError(400, 'invalid', 'طول الإجابة بين 15 و3000 حرف')
+        await db.query(`UPDATE teacher_answers SET body=$2, edited_at=now() WHERE id=$1`, [ans.id, text])
+      }
+      const r = await publishAnswer(db, deps.teacher.platform, ans.id)
+      await audit('teacher_publish', { questionId: id, edited: Boolean(text && text !== ans.body), ok: r.ok })
+      if (!r.ok) throw new HttpError(502, 'publish_failed', `تعذّر النشر في المنصة: ${r.error}`)
+      return { ok: true }
+    }],
+    ['POST', /^teacher\/questions\/([0-9a-f-]{36})\/answer$/, async (_a, b, [id]) => {
+      if (!deps.teacher) throw new HttpError(503, 'teacher_disabled', 'أستاذ نوفا الذكي غير مفعّل على الخادم')
+      try {
+        const r = await submitAnswer(db, deps.teacher.platform, { questionId: id!, answer: String(b.text ?? ''), confidence: 'high', basis: 'الأستاذ' }, 'owner', { author: 'TEACHER' })
+        await audit('teacher_owner_answer', { questionId: id, state: r.state })
+        if (r.state !== 'published') throw new HttpError(502, 'publish_failed', 'تعذّر النشر في المنصة')
+        return { ok: true }
+      } catch (e) {
+        if (e instanceof TeacherError) throw new HttpError(400, e.code.toLowerCase(), e.message)
+        throw e
+      }
+    }],
+    ['POST', /^teacher\/questions\/([0-9a-f-]{36})\/ignore$/, async (_a, _b, [id]) => {
+      const r = await db.query(`UPDATE teacher_questions SET status='ignored', status_reason='owner_ignored', claimed_at=NULL, updated_at=now() WHERE id=$1 AND status NOT IN ('answered','closed') RETURNING id`, [id])
+      if (!r.rows.length) throw new HttpError(409, 'not_open', 'السؤال مُجاب أو مغلق')
+      await db.query(`UPDATE teacher_answers SET state='superseded' WHERE question_id=$1 AND state IN ('draft','failed')`, [id])
+      await audit('teacher_ignore', { questionId: id })
+      return { ok: true }
+    }],
+    ['PUT', /^teacher\/settings$/, async (a, b) => {
+      // تفعيل النشر التلقائي عملية حساسة: الأجوبة تظهر للتلاميذ دون مراجعة
+      if (b.autoPublish === true && !a.reauthAt) throw new HttpError(403, 'reauth_required', 'تأكيد الهوية مطلوب')
+      const patch: Record<string, unknown> = {}
+      for (const k of ['autoPublish', 'approveOnAnswer', 'paused'] as const) if (typeof b[k] === 'boolean') patch[k] = b[k]
+      if (typeof b.teachingGuide === 'string') patch.teachingGuide = b.teachingGuide
+      const s = await saveTeacherSettings(db, patch)
+      await audit('teacher_settings', patch)
+      return { ok: true, settings: { autoPublish: s.autoPublish, approveOnAnswer: s.approveOnAnswer, paused: s.paused, teachingGuide: s.teachingGuide, syncMinutes: s.syncMinutes } }
+    }],
+    ['POST', /^teacher\/sync$/, async () => {
+      if (!deps.teacher) throw new HttpError(503, 'teacher_disabled', 'أستاذ نوفا الذكي غير مفعّل على الخادم')
+      try {
+        return { ok: true, ...(await teacherSync(db, deps.teacher.platform)) }
+      } catch (e) {
+        throw new HttpError(502, 'sync_failed', `تعذّر الاتصال ببوابة الأستاذ في المنصة: ${(e as Error).message.slice(0, 120)}`)
+      }
+    }],
     ['GET', /^dashboard$/, async () => {
       const today = `(m.created_at AT TIME ZONE 'Africa/Algiers')::date = (now() AT TIME ZONE 'Africa/Algiers')::date`
       const one = async (sql: string, params: unknown[] = []) => Number(Object.values((await db.query<Record<string, unknown>>(sql, params)).rows[0] ?? { v: 0 })[0] ?? 0)

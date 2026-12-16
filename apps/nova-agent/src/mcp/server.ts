@@ -11,6 +11,7 @@ import { toJsonSchema } from '../ai/schema.js'
 import type { Db } from '../db/index.js'
 import { TOOLS } from '../policy/catalog.js'
 import { executeTool, type CallLogger, type ToolBackend } from './executor.js'
+import { runTeacherTool, TEACHER_TOOLS, type TeacherDeps } from '../teacher/mcp.js'
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
 const b64url = (b: Buffer) => b.toString('base64url')
@@ -24,6 +25,8 @@ export interface McpConfig {
   publicUrl: string
   ownerPassword: string
   redirectPrefixes?: string[]
+  /** تبويب «أستاذ نوفا الذكي»: أدوات teacher_* (تُعرض دائمًا؛ ترجع خطأ واضحًا إن لم يُضبط مفتاح البوابة) */
+  teacher?: TeacherDeps | null
 }
 
 /** أدوات الموصل: كل ما يحق للمدير، ما عدا أدوات بيانات التلميذ المباشرة */
@@ -103,15 +106,21 @@ export function createMcp(db: Db, backend: ToolBackend, logger: CallLogger, cfg:
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'nova-agent', title: 'Nova Agent — الموظف الرقمي لمنصة مدرسة', version: '0.2.0' },
           instructions:
-            'أنت مشرف Nova Agent نيابة عن الدكتور حيقون أسامة. للإشراف الدوري: get_review_batch مرة واحدة، ثم send_replies_batch مرة واحدة (escalate=true لما يحتاج قرار المدير). لا تعد بتفعيل أو تمديد أو تخفيض أو استرجاع أو إلغاء: هذه تمر بـ request_admin_approval فقط. لا تذكر سعرًا إلا من get_course_price أو get_current_offers. لا ترسل روابط الدورات أو الدفع: اطلب من التلميذ التسجيل في madrasadz.com ثم الدخول إلى «الكتب والدورات» واختيار دورته. ردود قصيرة بلغة التلميذ (الدارجة أو الفصحى أو الفرنسية). كل المواعيد بتوقيت الجزائر.'
+            'أنت مشرف Nova Agent نيابة عن الدكتور حيقون أسامة. للإشراف الدوري: get_review_batch مرة واحدة، ثم send_replies_batch مرة واحدة (escalate=true لما يحتاج قرار المدير). لا تعد بتفعيل أو تمديد أو تخفيض أو استرجاع أو إلغاء: هذه تمر بـ request_admin_approval فقط. لا تذكر سعرًا إلا من get_course_price أو get_current_offers. أدوات teacher_* لتبويب «أستاذ نوفا الذكي» وحده (أسئلة التلاميذ تحت الدروس): الشرح فيها من المادة المعتمدة فقط، ولا شرح للدروس في محادثات خدمة الزبائن. لا ترسل روابط الدورات أو الدفع: اطلب من التلميذ التسجيل في madrasadz.com ثم الدخول إلى «الكتب والدورات» واختيار دورته. ردود قصيرة بلغة التلميذ (الدارجة أو الفصحى أو الفرنسية). كل المواعيد بتوقيت الجزائر.'
         })
       }
       case 'ping':
         return reply({})
       case 'tools/list':
-        return reply({ tools: MCP_TOOLS.map((t) => ({ name: t.name, title: t.name, description: t.description, inputSchema: toJsonSchema(t.input), outputSchema: toJsonSchema(t.output), annotations: { readOnlyHint: t.access === 'read', destructiveHint: false } })) })
+        return reply({
+          tools: [
+            ...MCP_TOOLS.map((t) => ({ name: t.name, title: t.name, description: t.description, inputSchema: toJsonSchema(t.input), outputSchema: toJsonSchema(t.output), annotations: { readOnlyHint: t.access === 'read', destructiveHint: false } })),
+            ...TEACHER_TOOLS.map((t) => ({ name: t.name, title: t.title, description: t.description, inputSchema: toJsonSchema(t.input), annotations: { readOnlyHint: t.readOnly, destructiveHint: false } }))
+          ]
+        })
       case 'tools/call': {
         const name = String(msg.params?.name ?? '')
+        if (TEACHER_TOOLS.some((t) => t.name === name)) return reply(await runTeacherTool(cfg.teacher ?? null, name, msg.params?.arguments ?? {}))
         if (!MCP_TOOLS.some((t) => t.name === name)) return reply({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: 'UNKNOWN_TOOL' }) }] })
         const args = msg.params?.arguments ?? {}
         const conv = typeof args.conversationId === 'string' ? args.conversationId : undefined

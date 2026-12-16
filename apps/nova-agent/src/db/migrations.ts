@@ -248,5 +248,84 @@ export const MIGRATIONS: string[] = [
     sent_at timestamptz
   );
   CREATE INDEX tg_outbox_pending_idx ON tg_outbox (status, next_at)
+    `,
+  // 17 ديسمبر 2026: «أستاذ نوفا الذكي» مدموجًا في Nova Agent (كان تطبيق NOVA Teacher المستقل) — جداول teacher_* مستقلة
+  `
+  CREATE TABLE teacher_settings (
+    key text PRIMARY KEY,
+    value jsonb NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE teacher_sync_state (
+    id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    cursor jsonb,
+    last_sync_at timestamptz,
+    last_sync_ok boolean,
+    last_error text
+  );
+  INSERT INTO teacher_sync_state (id) VALUES (1);
+  CREATE TABLE teacher_questions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    comment_id uuid NOT NULL UNIQUE,
+    content_id uuid NOT NULL,
+    lesson_slug text,
+    lesson_title text NOT NULL,
+    unit text,
+    subject text,
+    subject_code text,
+    level text,
+    stream text,
+    course_id uuid,
+    course_title text,
+    student_ref text NOT NULL,
+    student_level text,
+    student_stream text,
+    body text NOT NULL,
+    fingerprint text NOT NULL,
+    comment_status text,
+    platform_created_at timestamptz NOT NULL,
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','in_progress','draft','answered','publish_failed','flagged','out_of_scope','ignored','duplicate','closed')),
+    status_reason text,
+    duplicate_of uuid REFERENCES teacher_questions(id) ON DELETE SET NULL,
+    claimed_at timestamptz,
+    claim_run bigint,
+    flag_reason text,
+    flag_note text,
+    has_image boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX teacher_questions_status_idx ON teacher_questions (status, platform_created_at);
+  CREATE INDEX teacher_questions_dup_idx ON teacher_questions (content_id, student_ref, fingerprint);
+  CREATE TABLE teacher_answers (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    question_id uuid NOT NULL REFERENCES teacher_questions(id) ON DELETE CASCADE,
+    body text NOT NULL,
+    author text NOT NULL DEFAULT 'NOVA_TEACHER' CHECK (author IN ('NOVA_TEACHER','TEACHER')),
+    source text NOT NULL CHECK (source IN ('claude_mcp','claude_api','owner')),
+    confidence text,
+    basis text,
+    state text NOT NULL CHECK (state IN ('draft','published','failed','deleted','superseded')),
+    publish_error text,
+    published_at timestamptz,
+    edited_at timestamptz,
+    run_id bigint,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE UNIQUE INDEX teacher_answers_live_uq ON teacher_answers (question_id) WHERE state IN ('draft','published','failed');
+  CREATE INDEX teacher_answers_created_idx ON teacher_answers (created_at DESC);
+  CREATE TABLE teacher_runs (
+    id bigserial PRIMARY KEY,
+    kind text NOT NULL CHECK (kind IN ('sync','claude_mcp','claude_api')),
+    started_at timestamptz NOT NULL DEFAULT now(),
+    finished_at timestamptz,
+    ok boolean,
+    fetched integer NOT NULL DEFAULT 0,
+    answered integer NOT NULL DEFAULT 0,
+    flagged integer NOT NULL DEFAULT 0,
+    skipped integer NOT NULL DEFAULT 0,
+    error text
+  );
+  CREATE INDEX teacher_runs_kind_idx ON teacher_runs (kind, started_at DESC)
   `
 ]
