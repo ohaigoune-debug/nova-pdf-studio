@@ -102,14 +102,41 @@ describe('تبويب المنصة: الشكاوى والمكالمات', () => {
     ])
   })
 
-  it('Claude لا يرد على محادثات المنصة ولا تدخل دفعة إشرافه', async () => {
+  it('تذاكر المنصة تدخل دفعة إشراف Claude ويرد عليها، والرسائل الصوتية تبقى للمدير وحده', async () => {
+    events = [ticket('m1', '2026-12-16T19:00:00.000Z', { isFirst: true }), call('c1', '2026-12-16T19:10:00.000Z')]
+    await pullPlatformInbox(db, platform)
+    const all = await convs()
+    const t = all.find((c: any) => c.page_id === 'ticket')
+    const v = all.find((c: any) => c.page_id === 'voicemail')
+    const backend = makeBackend(db, platform)
+    const ctx = { studentId: null, ctx: { caller: 'claude_mcp', conversationId: null, grant: null, now: new Date() } } as any
+    const batch = (await backend.call('get_review_batch', {}, ctx)) as { conversations: { id: string }[] }
+    expect(batch.conversations.map((c) => c.id)).toEqual([t.id])
+    await expect(staffReply(db, v.id, 'رد آلي', 'claude')).rejects.toThrow('OWNER_ONLY')
+    await staffReply(db, t.id, 'تصل الكتب الأحد', 'claude')
+    const r = await sendPending({ db, key: null, platform })
+    expect(r).toBeTruthy()
+    expect(calls.some((c) => c.tool === 'reply_support_ticket' && c.input.text === 'تصل الكتب الأحد')).toBe(true)
+    const after = (await backend.call('get_review_batch', {}, ctx)) as { conversations: unknown[] }
+    expect(after.conversations).toHaveLength(0)
+  })
+
+  it('send_replies_batch: نص مع تحويل يُرسل النص ثم يحوّل، والمحوَّلة لا تعود في الدفعة التالية', async () => {
     events = [ticket('m1', '2026-12-16T19:00:00.000Z', { isFirst: true })]
     await pullPlatformInbox(db, platform)
-    const [c] = await convs()
-    await expect(staffReply(db, c.id, 'رد آلي', 'claude')).rejects.toThrow('OWNER_ONLY')
+    const [t] = await convs()
     const backend = makeBackend(db, platform)
-    const batch = (await backend.call('get_review_batch', {}, { studentId: null, ctx: { caller: 'claude_mcp', conversationId: null, grant: null, now: new Date() } } as any)) as { conversations: unknown[] }
-    expect(batch.conversations).toHaveLength(0)
+    const ctx = { studentId: null, ctx: { caller: 'claude_mcp', conversationId: null, grant: null, now: new Date() } } as any
+    const res = (await backend.call('send_replies_batch', { replies: [{ conversationId: t.id, text: 'وصلنا طلبك، فريقنا يرد قريبًا', escalate: true }] }, ctx)) as any
+    expect(res).toEqual({ sent: 1, escalated: 1, failed: [] })
+    const [c] = await convs()
+    expect(c.needs_human).toBe(true)
+    const again = (await backend.call('get_review_batch', {}, ctx)) as { conversations: unknown[] }
+    expect(again.conversations).toHaveLength(0)
+    events = [ticket('m2', '2026-12-16T20:00:00.000Z', { text: 'وصلني رقم الطلب' })]
+    await pullPlatformInbox(db, platform)
+    const back = (await backend.call('get_review_batch', {}, ctx)) as { conversations: unknown[] }
+    expect(back.conversations).toHaveLength(1)
   })
 
   it('رسالة صوتية ⇒ محادثة بالرقم، والمكالمات من الرقم نفسه في محادثة واحدة، و«الرد» يغلقها في المنصة', async () => {
