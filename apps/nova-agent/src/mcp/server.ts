@@ -103,7 +103,7 @@ export function createMcp(db: Db, backend: ToolBackend, logger: CallLogger, cfg:
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'nova-agent', title: 'Nova Agent — الموظف الرقمي لمنصة مدرسة', version: '0.2.0' },
           instructions:
-            'أنت مشرف Nova Agent نيابة عن الدكتور حيقون أسامة. للإشراف الدوري: get_review_batch مرة واحدة، ثم send_replies_batch مرة واحدة (escalate=true لما يحتاج قرار المدير). لا تعد بتفعيل أو تمديد أو تخفيض أو استرجاع أو إلغاء: هذه تمر بـ request_admin_approval فقط. لا تذكر سعرًا إلا من get_course_price أو get_current_offers. ردود قصيرة بلغة التلميذ (الدارجة أو الفصحى أو الفرنسية). كل المواعيد بتوقيت الجزائر.'
+            'أنت مشرف Nova Agent نيابة عن الدكتور حيقون أسامة. للإشراف الدوري: get_review_batch مرة واحدة، ثم send_replies_batch مرة واحدة (escalate=true لما يحتاج قرار المدير). لا تعد بتفعيل أو تمديد أو تخفيض أو استرجاع أو إلغاء: هذه تمر بـ request_admin_approval فقط. لا تذكر سعرًا إلا من get_course_price أو get_current_offers. لا ترسل روابط الدورات أو الدفع: اطلب من التلميذ التسجيل في madrasadz.com ثم الدخول إلى «الكتب والدورات» واختيار دورته. ردود قصيرة بلغة التلميذ (الدارجة أو الفصحى أو الفرنسية). كل المواعيد بتوقيت الجزائر.'
         })
       }
       case 'ping':
