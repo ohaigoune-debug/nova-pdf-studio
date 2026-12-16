@@ -125,9 +125,10 @@ class ScreensTour {
             waitText("بكالوريا تجريبية")
             shot("courses")
             tap("بكالوريا تجريبية")
-            waitText(T("doorRecorded"))
             waitText(T("liveJoin"))
             shot("course-doors")
+            reveal(T("doorRecorded"))
+            waitText(T("doorRecorded"))
             reveal(T("doorForum"))
             shot("course-doors-tiles")
         }
@@ -255,8 +256,8 @@ class ScreensTour {
         }
         step("courses-tab") {
             root("tabAccount")
-            // تبويب «دوراتي» في الشريط السفلي (لا أيقونة بهذا الاسم في شاشة الحساب)
-            rule.onAllNodesWithText(T("myCourses"))[0].performClick()
+            // تبويب «دوراتي» في الشريط السفلي: الضغطة الأولى تفتحه، والثانية تعيده إلى قائمة الدورات
+            root("myCourses")
             waitText("بكالوريا تجريبية")
             shot("courses-tab")
         }
