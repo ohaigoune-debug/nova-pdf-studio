@@ -59,6 +59,8 @@ struct ChatMessage: Decodable, Identifiable {
     let text: String?
     let at: String
     let provider: String?
+    /** رسالة صوتية من مركز الاتصال (تُجلب عند الضغط) */
+    let hasAudio: Bool?
 }
 
 struct ConversationDetail: Decodable {
@@ -175,6 +177,25 @@ final class APIClient {
         cfg.timeoutIntervalForRequest = 30
         cfg.waitsForConnectivity = true
         session = URLSession(configuration: cfg)
+    }
+
+    /** ملف ثنائي (تسجيل صوتي) */
+    func data(_ path: String) async throws -> Data {
+        var req = URLRequest(url: APIClient.baseURL.appendingPathComponent(path))
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: req)
+        } catch {
+            throw APIError(message: "تعذّر الاتصال بالخادم. تحقق من الإنترنت.", status: 0)
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            throw APIError(message: (obj?["message"] as? String) ?? "خطأ من الخادم (\(status))", status: status)
+        }
+        return data
     }
 
     func request<T: Decodable>(_ method: String, _ path: String, query: [String: String] = [:], body: [String: Any]? = nil, as type: T.Type = T.self) async throws -> T {

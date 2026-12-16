@@ -32,8 +32,10 @@ async function conversationChannel(db: Db, id: string): Promise<string | undefin
 
 /** ردّ موظف (أو Claude كمشرف): يُحفظ، يدخل صندوق الإرسال، ويُسكت الرد الآلي في المحادثة */
 export async function staffReply(db: Db, conversationId: string, text: string, actor: string) {
-  const conv = await db.query<{ id: string }>('SELECT id FROM conversations WHERE id=$1', [conversationId])
+  const conv = await db.query<{ id: string; channel: string }>('SELECT id, channel FROM conversations WHERE id=$1', [conversationId])
   if (!conv.rows[0]) throw new ToolError('NOT_FOUND')
+  // شكاوى المنصة ومكالماتها للمدير وحده: لا يرد عليها Claude ولا أي محرك
+  if (conv.rows[0].channel === 'platform' && actor !== 'owner') throw new ToolError('OWNER_ONLY')
   const key = `staff:${conversationId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`
   const m = await db.query<{ id: string }>(`INSERT INTO messages (conversation_id, direction, author, idempotency_key, text) VALUES ($1,'out','staff',$2,$3) RETURNING id`, [conversationId, key, text])
   await db.query(`INSERT INTO outbox (idempotency_key, conversation_id, kind, payload) VALUES ($1,$2,'message',$3)`, [key, conversationId, JSON.stringify({ text, actor })])
@@ -126,7 +128,7 @@ export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel
           const convs = (
             await db.query<{ id: string; channel: string; since: Date; draft_text: string | null; draft_provider: string | null }>(
               `SELECT id, channel, draft_text, draft_provider, coalesce(awaiting_claude_since, last_user_message_at, updated_at) since FROM conversations
-               WHERE needs_human OR awaiting_claude_since IS NOT NULL ORDER BY since ASC LIMIT $1`,
+               WHERE (needs_human OR awaiting_claude_since IS NOT NULL) AND channel <> 'platform' ORDER BY since ASC LIMIT $1`,
               [i.limit ?? 40]
             )
           ).rows

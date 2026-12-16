@@ -16,6 +16,7 @@ import { claudeMcpLastSeen } from '../mcp/server.js'
 import { broadcastsSummary, createBroadcast } from '../telegram/bot.js'
 import type { PlatformClient } from '../platform/client.js'
 import { redact } from '../policy/redact.js'
+import { voicemailAudio } from '../platform/inbox.js'
 import { loadEngineSettings } from '../worker.js'
 import { SENSITIVE_ACTIONS, type SensitiveAction } from '../policy/catalog.js'
 
@@ -69,6 +70,20 @@ export async function platformHealth(platform: PlatformClient): Promise<{ ok: bo
     const hint: Record<string, string> = { GATEWAY_DISABLED: 'البوابة مطفأة في المنصة (المفتاح غير مضبوط)', UNAUTHORIZED: 'المفتاح لا يطابق بين الخادمين', UNKNOWN_TOOL: 'نسخة المنصة لا تحوي البوابة بعد', HTTP_ERROR: 'المنصة لا تستجيب كما يجب' }
     return { ok: false, message: `${hint[code] ?? 'تعذّر الاتصال'} (${code}${status ? ` ${status}` : ''})` }
   }
+}
+
+/** رد ثنائي (تسجيل صوتي) بدل JSON */
+class RawBody {
+  constructor(
+    readonly mime: string,
+    readonly bytes: Buffer
+  ) {}
+}
+
+function audioOf(attachments: unknown): string | null {
+  const a = (typeof attachments === 'string' ? JSON.parse(attachments) : attachments) as { type?: string; source?: string; id?: string }[] | null
+  const x = Array.isArray(a) ? a.find((y) => y?.type === 'audio' && y.source === 'platform_voicemail' && typeof y.id === 'string') : null
+  return x?.id ?? null
 }
 
 export function createAdminApi(deps: AdminDeps) {
@@ -154,8 +169,17 @@ export function createAdminApi(deps: AdminDeps) {
     ['GET', /^conversations\/([0-9a-f-]{36})$/, async (_a, _b, [id]) => {
       const c = (await db.query(`${convSelect} WHERE c.id=$1`, [id])).rows[0]
       if (!c) throw new HttpError(404, 'not_found', 'محادثة غير موجودة')
-      const msgs = (await db.query<any>(`SELECT id, author, text, created_at, provider FROM messages WHERE conversation_id=$1 ORDER BY created_at ASC LIMIT 300`, [id])).rows
-      return { conversation: convOut(c), messages: msgs.map((m) => ({ id: m.id, author: m.author, text: m.text, at: new Date(m.created_at).toISOString(), provider: m.provider })) }
+      const msgs = (await db.query<any>(`SELECT id, author, text, created_at, provider, attachments FROM messages WHERE conversation_id=$1 ORDER BY created_at ASC LIMIT 300`, [id])).rows
+      return { conversation: convOut(c), messages: msgs.map((m) => ({ id: m.id, author: m.author, text: m.text, at: new Date(m.created_at).toISOString(), provider: m.provider, hasAudio: audioOf(m.attachments) !== null })) }
+    }],
+    // تسجيل رسالة صوتية من مركز الاتصال: يُجلب من المنصة عند الطلب ولا يُخزَّن في Nova
+    ['GET', /^conversations\/([0-9a-f-]{36})\/messages\/([0-9a-f-]{36})\/audio$/, async (_a, _b, [cid, mid]) => {
+      const m = (await db.query<{ attachments: unknown }>(`SELECT attachments FROM messages WHERE id=$1 AND conversation_id=$2`, [mid, cid])).rows[0]
+      const ref = m ? audioOf(m.attachments) : null
+      if (!ref) throw new HttpError(404, 'not_found', 'لا تسجيل لهذه الرسالة')
+      const a = await voicemailAudio(deps.platform, ref).catch(() => null)
+      if (!a) throw new HttpError(502, 'platform', 'تعذّر جلب التسجيل من المنصة')
+      return new RawBody(a.mime, a.bytes)
     }],
     ['POST', /^conversations\/([0-9a-f-]{36})\/reply$/, async (_a, b, [id]) => {
       const text = String(b.text ?? '').trim()
@@ -309,7 +333,13 @@ export function createAdminApi(deps: AdminDeps) {
         const m = re.exec(path)
         if (m && req.method === method) {
           const a = await actor(req, body)
-          return send(200, await h(a, body, m.slice(1), url.searchParams)), true
+          const out = await h(a, body, m.slice(1), url.searchParams)
+          if (out instanceof RawBody) {
+            res.writeHead(200, { 'content-type': out.mime, 'content-length': String(out.bytes.length), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+            res.end(out.bytes)
+            return true
+          }
+          return send(200, out), true
         }
       }
       throw new HttpError(404, 'not_found', 'غير موجود')

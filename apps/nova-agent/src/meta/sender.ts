@@ -5,12 +5,16 @@
  * لا يطبع الرموز أبدًا. الأخطاء الدائمة (رمز غير صالح، خارج نافذة 24 ساعة، صلاحية ناقصة) ⇒ failed مباشرة.
  * المؤقتة ⇒ إعادة محاولة بتأخير متزايد حتى 5 مرات. أي رد أقدم من 24 ساعة لا يُرسل (نافذة Meta).
  */
+import type { PlatformClient } from '../platform/client.js'
+import { sendPlatform } from '../platform/inbox.js'
 import type { Db } from '../db/index.js'
 import { tokenFor } from './tokens.js'
 
 export interface SenderDeps {
   db: Db
   key: Buffer | null
+  /** محادثات تبويب «المنصة»: الرد يُكتب في المنصة لا في Meta */
+  platform?: PlatformClient
   graphVersion?: string
   fetchImpl?: typeof fetch
   now?: () => Date
@@ -67,12 +71,26 @@ async function sendOne(deps: SenderDeps, row: Row): Promise<string | undefined> 
   const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload
   const text = String(payload.text ?? '').trim()
   if (!text) throw new GraphError('EMPTY_TEXT', true)
+
+  if (row.kind === 'message') {
+    const c = (await db.query<{ channel: string; page_id: string; external_user_id: string }>(`SELECT channel, page_id, external_user_id FROM conversations WHERE id=$1`, [row.conversation_id])).rows[0]
+    if (!c) throw new GraphError('NO_CONVERSATION', true)
+    if (c.channel === 'platform') {
+      if (!deps.platform) throw new GraphError('PLATFORM_CHANNEL', true)
+      try {
+        return await sendPlatform(db, deps.platform, c, text, row.idempotency_key)
+      } catch (e) {
+        const code = (e as { code?: string; status?: number }).code
+        const status = (e as { status?: number }).status ?? 0
+        throw new GraphError(`PLATFORM ${status}: ${code ?? (e as Error).message}`, status >= 400 && status < 500 && status !== 429)
+      }
+    }
+  }
   if (!deps.key) throw new GraphError('TOKEN_ENCRYPTION_KEY غير مضبوط', false)
 
   if (row.kind === 'message') {
     const c = (await db.query<{ channel: string; page_id: string; external_user_id: string }>(`SELECT channel, page_id, external_user_id FROM conversations WHERE id=$1`, [row.conversation_id])).rows[0]
     if (!c) throw new GraphError('NO_CONVERSATION', true)
-    if (c.channel === 'platform') throw new GraphError('PLATFORM_CHANNEL', true)
     const token = await tokenFor(db, deps.key, c.channel, c.page_id)
     if (!token) throw new GraphError(`NO_PAGE_TOKEN ${c.channel}:${c.page_id}`, false)
     let last: string | undefined

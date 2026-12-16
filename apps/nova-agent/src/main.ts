@@ -16,6 +16,7 @@ import { configureApns } from './notify/apns.js'
 import { sendPending } from './meta/sender.js'
 import { keyFromEnv } from './meta/tokens.js'
 import { handleUpdate, sendBroadcastBatch } from './telegram/bot.js'
+import { pullPlatformInbox } from './platform/inbox.js'
 
 const env = (k: string, d = '') => process.env[k] ?? d
 
@@ -64,7 +65,7 @@ async function main() {
   }, 1000)
 
   // المرسل: صندوق الصادر ⇒ Meta Graph API (كل ثانيتين)
-  const senderDeps = { db, key: keyFromEnv(env('TOKEN_ENCRYPTION_KEY')), graphVersion: env('META_GRAPH_VERSION', 'v23.0') }
+  const senderDeps = { db, platform, key: keyFromEnv(env('TOKEN_ENCRYPTION_KEY')), graphVersion: env('META_GRAPH_VERSION', 'v23.0') }
   if (!senderDeps.key) console.warn('[sender] TOKEN_ENCRYPTION_KEY غير مضبوط: الردود تبقى في الصادر ولا تُرسل')
   let sending = false
   const sendTick = setInterval(async () => {
@@ -79,6 +80,26 @@ async function main() {
       sending = false
     }
   }, 2000)
+
+  // تبويب «المنصة»: شكاوى المنصة ومكالمات مركز الاتصال، سحب كل دقيقة (يتوقف بصمت إن لم تفعّله المنصة)
+  let inboxBusy = false
+  let inboxWarned = false
+  const inboxTick = env('PLATFORM_INBOX', 'on') === 'off'
+    ? null
+    : setInterval(async () => {
+        if (inboxBusy) return
+        inboxBusy = true
+        try {
+          const r = await pullPlatformInbox(db, platform)
+          inboxWarned = false
+          if (r.added) console.log(`[platform-inbox] new=${r.added}`)
+        } catch (e) {
+          if (!inboxWarned) console.warn('[platform-inbox]', (e as Error).message)
+          inboxWarned = true
+        } finally {
+          inboxBusy = false
+        }
+      }, 60_000)
 
   // الرسائل الجماعية في تليغرام: 25 رسالة كل ثانية (حد تليغرام نحو 30/ث)
   let tgBusy = false
@@ -104,6 +125,7 @@ async function main() {
     clearInterval(tick)
     clearInterval(sendTick)
     if (tgTick) clearInterval(tgTick)
+    if (inboxTick) clearInterval(inboxTick)
     server.close()
     await db.close()
     process.exit(0)

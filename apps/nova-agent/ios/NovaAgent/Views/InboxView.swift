@@ -99,7 +99,7 @@ struct ConversationView: View {
                             Card { Label("سبب التحويل: \(r)", systemImage: "info.circle").font(Theme.font(13)).foregroundStyle(Theme.warning) }
                         }
                         ForEach(detail?.messages ?? []) { m in
-                            Bubble(m: m).id(m.id)
+                            Bubble(m: m, conversationId: summary.id).id(m.id)
                         }
                     }
                     .padding(12)
@@ -128,7 +128,7 @@ struct ConversationView: View {
 
     private var composer: some View {
         HStack(spacing: 8) {
-            TextField("اكتب ردك هنا…", text: $reply, axis: .vertical)
+            TextField(summary.channel == "platform" ? "اكتب ردك (يُكتب في المنصة)…" : "اكتب ردك هنا…", text: $reply, axis: .vertical)
                 .lineLimit(1...5)
                 .padding(10)
                 .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
@@ -178,6 +178,7 @@ struct ConversationView: View {
 
 struct Bubble: View {
     let m: ChatMessage
+    var conversationId: String = ""
     private var mine: Bool { m.author != "user" }
     var body: some View {
         HStack {
@@ -189,6 +190,9 @@ struct Bubble: View {
                     Text("رد يدوي").font(Theme.font(11, .semibold)).foregroundStyle(Theme.gold)
                 }
                 Text(m.text ?? "(مرفق)").font(Theme.font(15)).foregroundStyle(mine ? Theme.ivory : Theme.text)
+                if m.hasAudio == true {
+                    VoicemailButton(path: "conversations/\(conversationId)/messages/\(m.id)/audio")
+                }
                 Text(Fmt.stamp(m.at)).font(Theme.font(10)).foregroundStyle(mine ? Theme.ivory.opacity(0.6) : Theme.secondaryText)
             }
             .padding(10)
