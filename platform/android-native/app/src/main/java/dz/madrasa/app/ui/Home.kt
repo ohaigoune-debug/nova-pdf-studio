@@ -1,5 +1,13 @@
 package dz.madrasa.app.ui
 
+import androidx.compose.material.icons.filled.SupportAgent
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.SportsEsports
+import dz.madrasa.app.R
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,7 +70,7 @@ fun HomeScreen() {
         if (app.phoneRequired && app.takePhonePrompt()) nav.go("phone")
     }
 
-    Screen(T("appName"), back = false) { padding ->
+    Screen(T("appName"), back = false, logo = true) { padding ->
         RefreshList(padding, load.loading && load.value != null, { load.load(HOME, force = true) }) {
             item { Greeting(app.session?.name) }
             if (load.value != null && (load.savedAt != null || !app.online)) item { OfflineBanner(load.savedAt) }
@@ -70,108 +78,93 @@ fun HomeScreen() {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Brand.sky.copy(alpha = 0.55f))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
                         .clickable { nav.go("phone") }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.PhoneAndroid, null, tint = Brand.blue)
+                    Icon(Icons.Filled.PhoneAndroid, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(T("phoneTitle"), fontWeight = FontWeight.Bold, color = Brand.navy)
-                        Text(T("phoneBody"), fontSize = 12.sp, color = Brand.navy.copy(alpha = 0.8f))
+                        Text(T("phoneTitle"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(T("phoneBody"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = Brand.navy)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
+            // «ماذا تريد اليوم؟» وأيقونات كبيرة بلون كل باب، كما في رئيسية المنصة
+            item { SectionTitle(T("homeDoorsTitle")) }
             item {
                 val courses = load.value.objs("courses")
-                val active = courses.count { it.str("status") == "ACTIVE" }
+                val active = courses.filter { it.str("status") == "ACTIVE" }
+                val coursesHint = when {
+                    active.size == 1 -> active.first().str("title") ?: T("coursesTileHint")
+                    active.size > 1 -> Tf("coursesActiveCount", active.size)
+                    else -> T("coursesTileHint")
+                }
+                val tiles = listOf(
+                    HomeDoor(T("myCourses"), coursesHint, Icons.Filled.FolderOpen, Brand.blue) { app.pendingTab = "courses" },
+                    HomeDoor(T("tabPlay"), T("playTileHint"), Icons.Filled.SportsEsports, Brand.magenta) { app.pendingTab = "play" },
+                    HomeDoor(T("bacBankShort"), T("bacTileHint"), Icons.Filled.WorkspacePremium, Brand.gold) { nav.go("bac") },
+                    HomeDoor(T("testsBank"), T("testsTileHint"), Icons.Filled.Assignment, Brand.amber) { nav.go("tests") },
+                    HomeDoor(T("supportTitle"), T("supportTileHint"), Icons.Filled.SupportAgent, Brand.success) { nav.go("support") },
+                    HomeDoor(T("tabAccount"), T("accountTileHint"), Icons.Filled.AccountCircle, Brand.navyLight) { app.pendingTab = "account" }
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GradientTile(
-                            T("myCourses"), if (active > 0) Tf("coursesActiveCount", active) else T("coursesTileHint"),
-                            Icons.Filled.School, listOf(Brand.navy, Brand.navyLight), Modifier.weight(1f)
-                        ) { nav.go("courses") }
-                        GradientTile(
-                            T("bacBankShort"), T("bacTileHint"), Icons.Filled.WorkspacePremium,
-                            listOf(Brand.blue, Brand.blueLight), Modifier.weight(1f)
-                        ) { nav.go("bac") }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GradientTile(
-                            T("testsBank"), T("testsTileHint"), Icons.Filled.Assignment,
-                            listOf(Brand.teal, Brand.tealLight), Modifier.weight(1f)
-                        ) { nav.go("tests") }
-                        GradientTile(
-                            T("freeLessons"), T("lessonsTileHint"), Icons.AutoMirrored.Filled.MenuBook,
-                            listOf(Brand.green, Brand.greenLight), Modifier.weight(1f)
-                        ) { nav.go("free") }
+                    tiles.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            pair.forEach { d -> GradientTile(d.title, d.hint, d.icon, listOf(d.tone), Modifier.weight(1f), onClick = d.open) }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Brush.linearGradient(listOf(Brand.violet, Brand.violetLight)))
-                        .clickable { nav.go("classroom") }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier
-                            .size(50.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Filled.Forum, null, tint = Color.White) }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(T("generalClassroom"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text(T("generalClassroomHint"), color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp, maxLines = 2)
-                    }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = Color.White.copy(alpha = 0.8f))
-                }
-            }
-            item { NextTaskCard() }
             if (load.value == null && load.error != null) item { FailureView(load.error!!) { app.scope.launchLoad(load, HOME) } }
         }
     }
 }
 
+private class HomeDoor(val title: String, val hint: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val tone: Color, val open: () -> Unit)
+
+/** شريط الهوية الكحلي (brand-band) في رأس رئيسية المنصة: اليوم والتاريخ ثم التحيّة بخط العناوين. */
 @Composable
 private fun Greeting(name: String?) {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val salute = if (hour in 5..11) T("goodMorning") else T("goodEvening")
     val first = name?.trim()?.split(" ")?.firstOrNull()?.takeIf { it.isNotEmpty() }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(if (first != null) Tf("greeting", salute, first) else salute, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-        Text(T("homeIntro"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brand.band)
+    ) {
+        Image(
+            painterResource(R.drawable.brand_band), contentDescription = null,
+            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Brush.horizontalGradient(listOf(Color(0x000F2544), Color(0x730F2544), Color(0xD10F2544))))
+        )
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(formatDate(System.currentTimeMillis(), "EEEE d MMMM"), color = Brand.goldSoft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (first != null) Tf("greeting", salute, first) else salute,
+                color = Color.White, fontFamily = ElMessiri, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 36.sp
+            )
+            Text(T("homeIntro"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+        }
     }
 }
 
 @Composable
-private fun NextTaskCard() {
-    val app = LocalApp.current
-    val now = System.currentTimeMillis()
-    val next = app.planner.tasks.filter { !it.completed && it.date + (it.durationMinutes ?: 30) * 60_000L > now }.minByOrNull { it.date }
-    RowItem(
-        title = if (next != null) next.displayTitle else T("plannerInvite"),
-        subtitle = if (next != null) T("nextInPlanner") + " · " + formatDate(next.date, "EEEE HH:mm") else T("timetableCardHint"),
-        icon = Icons.Filled.CalendarMonth,
-        tint = Brand.amber,
-        onClick = { app.pendingTab = "planner" }
-    )
-}
-
-@Composable
-fun MyCoursesScreen() {
+fun MyCoursesScreen(root: Boolean = false) {
     val nav = LocalNav.current
     val app = LocalApp.current
     val load = rememberLoad(HOME)
-    Screen(T("myCourses")) { padding ->
+    Screen(T("myCourses"), back = !root) { padding ->
         RefreshList(padding, load.loading && load.value != null, { load.load(HOME, force = true) }) {
             if (load.value != null && load.savedAt != null) item { OfflineBanner(load.savedAt) }
             val courses = load.value.objs("courses")
@@ -197,33 +190,6 @@ fun MyCoursesScreen() {
 
 fun CoroutineScope.launchLoad(load: Loaded, path: String) {
     launch { load.load(path, force = true) }
-}
-
-@Composable
-fun FreeLessonsScreen() {
-    val nav = LocalNav.current
-    val app = LocalApp.current
-    val load = rememberLoad(HOME)
-    Screen(T("freeLessons")) { padding ->
-        RefreshList(padding, load.loading && load.value != null, { load.load(HOME, force = true) }) {
-            if (load.value != null && load.savedAt != null) item { OfflineBanner(load.savedAt) }
-            val entries = load.value.objs("freeLessons")
-            when {
-                load.value == null && load.error != null -> item { FailureView(load.error!!) { app.scope.launchLoad(load, HOME) } }
-                load.value == null -> item { LoadingView() }
-                entries.isEmpty() -> item { EmptyView(T("noFreeLessons")) }
-                else -> entries.forEach { e ->
-                    if (e.str("kind") == "group") {
-                        item { SectionTitle(e.str("heading") ?: "") }
-                        e.text("detail")?.let { d -> item { Text(d, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) } }
-                        items(e.objs("items")) { l -> LessonLinkRow(l.str("slug") ?: "", l.str("label") ?: "", l.text("summary"), l.str("type")) { nav.go("lesson/" + enc(it)) } }
-                    } else {
-                        item { LessonLinkRow(e.str("slug") ?: "", e.str("label") ?: "", e.text("summary"), e.str("type")) { nav.go("lesson/" + enc(it)) } }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable

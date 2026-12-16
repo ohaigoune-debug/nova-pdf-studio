@@ -29,6 +29,22 @@ object Fixtures {
         return if (text.trimStart().startsWith("{\"ok\"")) text else ok(text)
     }
 
+    private fun iso(millis: Long): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(millis))
+
+    /** حصص مباشرة بأوقات نسبية: واحدة جارية الآن (زرّ الانضمام) واثنتان قادمتان */
+    private fun upcoming(): String {
+        val now = System.currentTimeMillis()
+        val m = 60_000L
+        fun s(id: String, title: String, start: Long, status: String) =
+            """{"id":"$id","title":"$title","startsAt":"${iso(start)}","durationMinutes":90,"provider":"ZOOM","status":"$status","joinOpensAt":"${iso(start - 15 * m)}","joinClosesAt":"${iso(start + 90 * m)}"}"""
+        return "[" + listOf(
+            s("live-1", "الحصة 5 — التشبيه والاستعارة", now - 5 * m, "LIVE"),
+            s("live-2", "الحصة 6 — الكناية", now + 2 * 24 * 60 * m + 3 * 60 * m, "SCHEDULED"),
+            s("live-3", "الحصة 7 — المحسنات البديعية", now + 9 * 24 * 60 * m, "SCHEDULED")
+        ).joinToString(",") + "]"
+    }
+
     /** (رمز الحالة، النص) أو null لطلب لا يخصّ الخادم التجريبي */
     fun respond(method: String, path: String, body: String): Pair<Int, String>? {
         if (!enabled) return null
@@ -43,7 +59,8 @@ object Fixtures {
             p == "/api/v1/ios/register" && method == "GET" -> 200 to ok("""{"wilayas":[{"id":"w28","name":"28 — المسيلة"},{"id":"w16","name":"16 — الجزائر"}],"levels":[{"id":"l3","name":"الثالثة ثانوي","secondary":true},{"id":"m4","name":"الرابعة متوسط","secondary":false}],"streams":[{"id":"s-lit","name":"آداب وفلسفة"},{"id":"s-sci","name":"علوم تجريبية"}]}""")
             p == "/api/v1/ios/phone" -> 200 to ok("""{"required":false,"phone":"0661234567","sms":true,"callNumber":"0550 00 00 00"}""")
             p == "/api/v1/ios/home" -> 200 to envelope("home")
-            p.startsWith("/api/v1/ios/courses/") -> 200 to envelope("course")
+            p.startsWith("/api/v1/ios/courses/") -> 200 to envelope("course").replace("__UPCOMING__", upcoming())
+            method == "POST" && p.startsWith("/api/v1/ios/live/") -> 200 to ok("""{"url":"https://example.com/live","provider":"ZOOM","title":"حصة مباشرة","appUrl":null}""")
             p.startsWith("/api/v1/ios/lessons/") -> 200 to envelope(if (p.endsWith("v1")) "lessonVideo" else if (p.endsWith("p1")) "lessonPDF" else "lessonText")
             p == "/api/v1/ios/bac" -> 200 to envelope("bacPage")
             p.startsWith("/api/v1/ios/bac/") -> 200 to envelope("bacPaper")

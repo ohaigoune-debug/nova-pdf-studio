@@ -5,6 +5,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -12,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -21,6 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
@@ -52,8 +59,8 @@ private data class Tab(val key: String, val label: String, val icon: ImageVector
 
 private val tabs = listOf(
     Tab("home", "tabHome", Icons.Filled.Home),
+    Tab("courses", "myCourses", Icons.Filled.School),
     Tab("play", "tabPlay", Icons.Filled.SportsEsports),
-    Tab("planner", "tabPlanner", Icons.Filled.CalendarMonth),
     Tab("account", "tabAccount", Icons.Filled.AccountCircle)
 )
 
@@ -110,7 +117,11 @@ private fun MainTabs(app: AppModel) {
         val tab = app.pendingTab
         if (tab != null) {
             app.pendingTab = null
-            open(tab)
+            // إشعار قديم من 1.1.0 قد يطلب تبويبًا حُذف (منظّمي): نفتح الرئيسية بدل الانهيار
+            val target = if (tabs.any { it.key == tab }) tab else "home"
+            open(target)
+            // أيقونة في الرئيسية تفتح جذر التبويب (قائمة دوراتي مثلًا) لا آخر شاشة تُركت فيه
+            controller.popBackStack("$target/root", inclusive = false)
         }
     }
 
@@ -119,7 +130,10 @@ private fun MainTabs(app: AppModel) {
         // كل شاشة تتكفّل بحافّة الشاشة العليا (شريطها العلوي)، والشريط السفلي بحافّة التنقّل
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (!immersive) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            // شريط التلميذ في المنصة: bg-card بحدّ علوي، والنشط أزرق داخل حبّة secondary
+            if (!immersive) Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                 tabs.forEach { tab ->
                     val selected = destination?.hierarchy?.any { it.route == "tab_${tab.key}" } == true
                     val badge = when (tab.key) {
@@ -137,9 +151,17 @@ private fun MainTabs(app: AppModel) {
                             if (badge > 0) BadgedBox(badge = { Badge { Text(badge.toString()) } }) { Icon(tab.icon, null) }
                             else Icon(tab.icon, null)
                         },
-                        label = { Text(T(tab.label)) }
+                        label = { Text(T(tab.label), fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     )
                 }
+            }
             }
         }
     ) { padding ->
@@ -151,8 +173,8 @@ private fun MainTabs(app: AppModel) {
             exitTransition = { ExitTransition.None }
         ) {
             tabGraph(controller, "home") { HomeScreen() }
+            tabGraph(controller, "courses") { MyCoursesScreen(root = true) }
             tabGraph(controller, "play") { PlayHomeScreen() }
-            tabGraph(controller, "planner") { PlannerScreen() }
             tabGraph(controller, "account") { AccountScreen() }
         }
     }
@@ -184,7 +206,6 @@ private fun NavGraphBuilder.tabGraph(controller: NavHostController, tab: String,
         screen("courses") { MyCoursesScreen() }
         screen("course/{slug}", listOf("slug")) { CourseScreen(it.getValue("slug")) }
         screen("lesson/{slug}", listOf("slug")) { LessonScreen(it.getValue("slug")) }
-        screen("free") { FreeLessonsScreen() }
         screen("bac") { BacBankScreen() }
         screen("bacpaper/{id}", listOf("id")) { PaperScreen(it.getValue("id"), bac = true) }
         screen("tests") { TestsBankScreen() }
@@ -196,9 +217,11 @@ private fun NavGraphBuilder.tabGraph(controller: NavHostController, tab: String,
         screen("subject/{code}?name={name}&lang={lang}", listOf("code", "name", "lang")) {
             SubjectScreen(it.getValue("code"), it.getValue("name"), it.getValue("lang"))
         }
-        screen("set/{id}", listOf("id")) { SetScreen(it.getValue("id")) }
-        screen("run/{id}", listOf("id")) { RunnerScreen(it.getValue("id")) }
-        screen("cardlesson/{id}", listOf("id")) { CardGameScreen(it.getValue("id")) }
+        // ?practice= : تمرين من بنك مدرسة تحت درس دورة (اشتراك الدورة)، كما في المنصة
+        screen("set/{id}?practice={practice}", listOf("id", "practice")) { SetScreen(it.getValue("id"), it.getValue("practice").ifEmpty { null }) }
+        screen("run/{id}?practice={practice}", listOf("id", "practice")) { RunnerScreen(it.getValue("id"), it.getValue("practice").ifEmpty { null }) }
+        screen("cardlesson/{id}?practice={practice}", listOf("id", "practice")) { CardGameScreen(it.getValue("id"), it.getValue("practice").ifEmpty { null }) }
+        screen("door/{slug}/{door}", listOf("slug", "door")) { CourseDoorScreen(it.getValue("slug"), it.getValue("door")) }
         screen("downloads") { DownloadsScreen() }
         screen("orders") { OrdersScreen() }
         screen("support") { SupportScreen() }
@@ -206,7 +229,5 @@ private fun NavGraphBuilder.tabGraph(controller: NavHostController, tab: String,
         screen("newticket") { NewTicketScreen() }
         screen("deleteaccount") { DeleteAccountScreen() }
         screen("phone") { PhoneVerifyScreen() }
-        screen("timetable") { TimetableScreen() }
-        screen("task?id={id}", listOf("id")) { TaskEditScreen(it.getValue("id").ifEmpty { null }) }
     }
 }

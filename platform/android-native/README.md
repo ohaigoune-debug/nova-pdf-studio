@@ -36,7 +36,7 @@
 
 ## الفحص والبناء
 
-- كل دفعة على الفرع `android-parity` تشغّل سير العمل `.github/workflows/android-native.yml`:
+- كل دفعة على الفرع `claude/android-native-1.1.1-parity` تشغّل سير العمل `.github/workflows/android-native.yml`:
   اختبارات التصحيح (عيّنات الخادم نفسها التي يختبر بها الآيفون)، ثم بناء APK تجريبي و AAB غير موقّع،
   وجولة على كل الشاشات في محاكي أندرويد بلقطات شاشة (بخادم تجريبي موجود في نسخة debug فقط).
 - لا مفتاح توقيع في GitHub أبدًا.
@@ -45,7 +45,7 @@
 
 ```sh
 rm -rf /opt/madrasa/android-native-src \
-  && git clone --depth 1 -b android-parity https://github.com/ohaigoune-debug/nova-pdf-studio /opt/madrasa/android-native-src \
+  && git clone --depth 1 -b claude/android-native-1.1.1-parity https://github.com/ohaigoune-debug/nova-pdf-studio /opt/madrasa/android-native-src \
   && bash /opt/madrasa/android-native-src/platform/android-native/scripts/build-aab-on-server.sh
 ```
 

@@ -89,7 +89,8 @@ class AppModel(val context: Context) {
         play.activate(saved.accountId)
         downloads.activate(saved.accountId)
         planner = plannerStore.load(saved.accountId)
-        Reminders.schedule(context, planner)
+        // «منظّمي» ليس في المنصة فحُذف من 1.1.1: نلغي أي تذكير قديم جُدول في 1.1.0
+        Reminders.cancelAll(context)
         phase = Phase.READY
     }
 
@@ -334,7 +335,8 @@ class AppModel(val context: Context) {
     }
 
     /** نبضة المشاهدة كمشغّل الموقع: تعدّ المشاهدة وتفرض جهازًا واحدًا. */
-    suspend fun heartbeat(contentId: String, position: Int, delta: Int): Heartbeat {
+    /** takeOver: «أغلق الجلسات الأخرى وشاهد هنا» كما في مشغّل المنصة — يُغلق الخادم جلسات المشاهدة الأخرى للحساب. */
+    suspend fun heartbeat(contentId: String, position: Int, delta: Int, takeOver: Boolean = false): Heartbeat {
         return try {
             api.post("/api/v1/media/heartbeat", buildJsonObject {
                 put("contentId", contentId.lowercase())
@@ -342,6 +344,7 @@ class AppModel(val context: Context) {
                 put("position", position.coerceIn(0, 24 * 3600))
                 put("delta", delta.coerceIn(0, 120))
                 put("completed", false)
+                if (takeOver) put("takeOver", true)
             })
             Heartbeat.Accepted
         } catch (e: ApiException) {

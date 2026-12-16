@@ -93,8 +93,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.random.Random
 
-private val SECTION_ORDER = listOf("lessons", "videos", "homework", "tests", "files")
-
 @Composable
 fun CourseScreen(slug: String) {
     val app = LocalApp.current
@@ -116,32 +114,14 @@ fun CourseScreen(slug: String) {
                 }
                 data == null -> item { LoadingView() }
                 else -> {
-                    item {
-                        CardBox {
-                            Text(course.str("title") ?: "", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            val meta = listOfNotNull(course.text("teacherName"), course.text("season")).joinToString(" · ")
-                            if (meta.isNotEmpty()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                            parseIso(course.str("accessEndsOn"))?.let { Chip(Tf("accessEnds", formatDate(it, "d MMMM yyyy")), Brand.success, Icons.Filled.Event) }
-                            course.text("description")?.let { Text(it, fontSize = 14.sp) }
-                        }
-                    }
-                    val groupId = course.text("groupId")
-                    if (groupId != null) item {
-                        RowItem(T("classroom"), T("classroomHint"), Icons.Filled.Forum, Brand.violet) { nav.go("classroom?group=" + enc(groupId)) }
-                    }
-                    val upcoming = data.objs("upcoming")
-                    if (upcoming.isNotEmpty()) {
-                        item { SectionTitle(T("upcomingTitle")) }
-                        items(upcoming) { u ->
-                            val at = parseIso(u.str("startsAt"))
-                            RowItem(
-                                u.str("title") ?: "",
-                                listOfNotNull(at?.let { formatDate(it, "EEEE d MMMM، HH:mm") }, u.int("durationMinutes")?.let { Tf("minutesShort", it) }).joinToString(" · "),
-                                Icons.Filled.Event, Brand.amber
-                            )
-                        }
-                    }
                     if (data.bool("needsTerms") == true) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(course.str("title") ?: "", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                val meta = listOfNotNull(course.text("teacherName"), course.text("season")).joinToString(" · ")
+                                if (meta.isNotEmpty()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                            }
+                        }
                         item {
                             val terms = data.obj("terms")
                             CardBox {
@@ -164,30 +144,13 @@ fun CourseScreen(slug: String) {
                             }
                         }
                     } else {
-                        val sections = data.objs("sections").groupBy { s -> s.str("id")?.takeIf { it in SECTION_ORDER } ?: "files" }
-                        val ordered = SECTION_ORDER.mapNotNull { id -> sections[id]?.flatMap { it.objs("items") }?.takeIf { it.isNotEmpty() }?.let { id to it } }
-                        if (ordered.isEmpty()) item { EmptyView(T("courseEmpty")) }
-                        ordered.forEach { (id, list) ->
-                            item { SectionTitle(T("section.$id")) }
-                            items(list) { it -> CourseItemRow(it) { nav.go("lesson/" + enc(it)) } }
-                        }
+                        // أبواب الدورة كما في صفحة الدورة في المنصة
+                        courseDoorsPage(slug, data) { nav.go(it) }
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun CourseItemRow(item: JsonObject, open: (String) -> Unit) {
-    val type = item.str("type")
-    val session = item.int("session")
-    RowItem(
-        title = item.text("displayTitle") ?: item.str("title") ?: "",
-        subtitle = listOfNotNull(session?.let { Tf("sessionNumber", it) }, type?.let { T("type.$it") }).joinToString(" · "),
-        icon = iconFor(type),
-        tint = colorFor(type)
-    ) { open(item.str("slug") ?: "") }
 }
 
 /** جزء من الدرس: فيديو يوتيوب، فيديو Bunny، ملف PDF، رابط، أو ما لا يُعرض في التطبيق */
@@ -283,6 +246,8 @@ fun LessonScreen(slug: String) {
                         }
                     }
                     lesson.text("bodyMarkdown")?.let { CardBox { MarkdownText(it) } }
+                    // «تدرّب على هذا الدرس»: تمارين بنك مدرسة تحت الدرس، كما في المنصة
+                    data.objs("practice").filter { it.str("linkId") != null && it.str("refId") != null }.takeIf { it.isNotEmpty() }?.let { LessonPracticeCard(it) }
                     if (parts.isEmpty() && lesson.text("bodyMarkdown") == null) EmptyView(T("lessonEmpty"))
                 }
             }
@@ -421,6 +386,8 @@ fun ProtectedPlayer(frame: String, contentId: String?, watermark: List<String>, 
         onDispose { lifecycle.removeObserver(observer) }
     }
 
+    // takeOverNext: أول نبضة بعد زرّ «أغلق الجلسات الأخرى وشاهد هنا» تطلب من الخادم إغلاق الجلسات الأخرى
+    var takeOverNext by remember(frame) { mutableStateOf(false) }
     if (contentId != null) LaunchedEffect(contentId, blocked == null, resumed) {
         if (blocked != null || !resumed) return@LaunchedEffect
         var last = System.currentTimeMillis()
@@ -432,7 +399,9 @@ fun ProtectedPlayer(frame: String, contentId: String?, watermark: List<String>, 
             first = false
             last = now
             elapsed += delta
-            val r = app.heartbeat(contentId, elapsed, delta)
+            val take = takeOverNext
+            takeOverNext = false
+            val r = app.heartbeat(contentId, elapsed, delta, takeOver = take)
             if (r is Heartbeat.Blocked) {
                 blocked = r.message
                 return@LaunchedEffect
@@ -502,7 +471,11 @@ fun ProtectedPlayer(frame: String, contentId: String?, watermark: List<String>, 
                 Text(T("deviceBlockedTitle"), color = Color.White, fontWeight = FontWeight.Bold)
                 Text(blocked!!, color = Color.White, fontSize = 13.sp)
                 Spacer(Modifier.size(8.dp))
-                Button(onClick = { blocked = null }) { Text(T("retry")) }
+                if (contentId != null) Button(
+                    onClick = { takeOverNext = true; blocked = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.navy)
+                ) { Text(T("takeOverWatch"), fontWeight = FontWeight.Bold) }
+                OutlinedButton(onClick = { blocked = null }) { Text(T("retry"), color = Color.White) }
             }
         }
         if (watermark.isNotEmpty() && blocked == null) {

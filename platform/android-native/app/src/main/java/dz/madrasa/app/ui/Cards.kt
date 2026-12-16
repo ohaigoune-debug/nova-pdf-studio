@@ -86,7 +86,7 @@ import kotlin.math.roundToInt
 
 /** لعبة البطاقات: جولة من أسئلة الدرس، بطاقة بعد بطاقة؛ اضغط ظهر البطاقة فتنقلب وأجب على وجهها الأبيض. */
 @Composable
-fun CardGameScreen(id: String) {
+fun CardGameScreen(id: String, practice: String? = null) {
     val app = LocalApp.current
     val nav = LocalNav.current
     var pack by remember { mutableStateOf<CardPack?>(null) }
@@ -94,7 +94,7 @@ fun CardGameScreen(id: String) {
     var round by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         try {
-            pack = app.play.openCardLesson(id)
+            pack = app.play.openCardLesson(id, practice)
         } catch (e: ApiException) {
             error = if (e.kind == ApiException.Kind.OFFLINE) T("setNeedsInternet") else e.userMessage
         }
@@ -108,7 +108,7 @@ fun CardGameScreen(id: String) {
                 EmptyView(T("playNoCards"))
                 OutlinedButton(onClick = { nav.back() }, modifier = Modifier.fillMaxWidth()) { Text(T("close")) }
             }
-            else -> key(round) { CardRoundView(p, onClose = { nav.back() }, again = { round++ }) }
+            else -> key(round) { CardRoundView(p, practice, onClose = { nav.back() }, again = { round++ }) }
         }
     }
 }
@@ -128,7 +128,7 @@ private fun answerOf(payload: CardPayload, d: CardDraft): CardAnswer? = when (pa
 }
 
 @Composable
-private fun CardRoundView(pack: CardPack, onClose: () -> Unit, again: () -> Unit) {
+private fun CardRoundView(pack: CardPack, practice: String?, onClose: () -> Unit, again: () -> Unit) {
     val app = LocalApp.current
     val seed = remember { System.currentTimeMillis() }
     val questions = remember { CardGrading.pickRound(pack, pack.roundSize, app.play.index.cardMemory, seed) }
@@ -159,7 +159,7 @@ private fun CardRoundView(pack: CardPack, onClose: () -> Unit, again: () -> Unit
             startedAt = System.currentTimeMillis()
         } else {
             estimated = CardGrading.estimatedXp(questions, results.toMap(), pack.xp, complete = records.size == questions.size)
-            finishedRound = app.play.finishRound(pack, records.toList(), estimated)?.id ?: "local"
+            finishedRound = app.play.finishRound(pack, records.toList(), estimated, practice)?.id ?: "local"
         }
     }
 

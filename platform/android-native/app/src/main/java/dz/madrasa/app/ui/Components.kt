@@ -1,5 +1,6 @@
 package dz.madrasa.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,11 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import dz.madrasa.app.R
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -137,6 +144,7 @@ fun parseIso(value: String?): Long? {
 fun Screen(
     title: String,
     back: Boolean = true,
+    logo: Boolean = false,
     actions: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
@@ -144,16 +152,23 @@ fun Screen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
+            // رأس المنصة (brand-header): سطح البطاقة بحدّ سفلي، والشعار في الرئيسية
+            Column {
             CenterAlignedTopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+                title = {
+                    if (logo) BrandLogo(width = 132.dp)
+                    else Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = ElMessiri, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                },
                 navigationIcon = {
                     if (back) IconButton(onClick = { nav.back() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = T("back"))
                     }
                 },
                 actions = { actions() },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
         },
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
     ) { padding -> content(padding) }
@@ -187,6 +202,7 @@ fun RefreshList(
 
 @Composable
 fun CardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    // بطاقة المنصة: bg-card بحدّ رفيع وظلّ خفيف (shadow-soft)، بلا تلوين Material
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -194,13 +210,21 @@ fun CardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, conten
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(18.dp),
-        tonalElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 1.dp
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
     }
 }
 
+/** لون الدلالة مقروءًا في الوضع الداكن (كما تفعل المنصة بألوانها الفاتحة في .dark) */
+@Composable
+fun Color.readable(): Color = if (MaterialTheme.colorScheme.background != Brand.warm) lerp(this, Color.White, 0.45f) else this
+
+/**
+ * أيقونات الرئيسية الكبيرة في المنصة (app/student/page.tsx): بطاقة بحدّ، مربّع أيقونة ملوّن بلون الباب،
+ * ثم الاسم وتلميح قصير. الاسم القديم باقٍ؛ اللون الأول من القائمة هو لون الباب.
+ */
 @Composable
 fun GradientTile(
     title: String,
@@ -211,29 +235,38 @@ fun GradientTile(
     badge: String? = null,
     onClick: () -> Unit
 ) {
-    Box(
-        modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(colors))
-            .clickable { onClick() }
-            .heightIn(min = 150.dp)
-            .padding(16.dp)
+    val tone = colors.first().readable()
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable { onClick() },
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 1.dp
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier
+                .heightIn(min = 124.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Box(
                 Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.18f)),
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(tone.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
-            ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp)) }
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 22.sp)
-            if (detail != null) Text(detail, color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            ) { Icon(icon, null, tint = tone, modifier = Modifier.size(28.dp)) }
+            Column {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (detail != null) Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (badge != null) Text(
-                badge, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                badge, color = tone, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.22f))
+                    .background(tone.copy(alpha = 0.12f))
                     .padding(horizontal = 8.dp, vertical = 2.dp)
             )
         }
@@ -256,9 +289,9 @@ fun RowItem(
                     Modifier
                         .size(42.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(tint.copy(alpha = 0.12f)),
+                        .background(tint.readable().copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
-                ) { Icon(icon, null, tint = tint) }
+                ) { Icon(icon, null, tint = tint.readable()) }
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
@@ -273,11 +306,12 @@ fun RowItem(
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = modifier.padding(top = 6.dp))
+    Text(text, fontFamily = ElMessiri, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = modifier.padding(top = 6.dp))
 }
 
 @Composable
-fun Chip(text: String, color: Color = MaterialTheme.colorScheme.primary, icon: ImageVector? = null) {
+fun Chip(text: String, tone: Color = MaterialTheme.colorScheme.primary, icon: ImageVector? = null) {
+    val color = tone.readable()
     Row(
         Modifier
             .clip(CircleShape)
@@ -361,4 +395,19 @@ fun BigButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = tr
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color)
     ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+}
+
+/**
+ * شعار مدرسة كما في المنصة (components/brand/logo.tsx): كتابة كحلية تحتاج سطحًا فاتحًا،
+ * فيوضع في الوضع الداكن على لوحة بيضاء دافئة، بلا قلب ألوان ولا تمدّد.
+ */
+@Composable
+fun BrandLogo(width: Dp, plate: Boolean? = null) {
+    val dark = MaterialTheme.colorScheme.background != Brand.warm
+    val onPlate = plate ?: dark
+    Box(
+        if (onPlate) Modifier.clip(RoundedCornerShape(10.dp)).background(Brand.warm).padding(horizontal = 8.dp, vertical = 4.dp) else Modifier
+    ) {
+        Image(painterResource(R.drawable.brand_logo), contentDescription = T("appName"), modifier = Modifier.width(width))
+    }
 }

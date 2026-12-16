@@ -125,18 +125,49 @@ class ScreensTour {
             waitText("بكالوريا تجريبية")
             shot("courses")
             tap("بكالوريا تجريبية")
-            waitText(T("section.lessons"))
-            shot("course")
+            waitText(T("doorRecorded"))
+            waitText(T("liveJoin"))
+            shot("course-doors")
+            reveal(T("doorForum"))
+            shot("course-doors-tiles")
+        }
+        step("door-recorded") {
+            tap(T("doorRecorded"))
+            waitText(T("recordedHint"))
+            shot("door-recorded")
+            back()
+        }
+        step("door-practice") {
+            tap(T("doorPractice"))
+            waitText(T("practiceUnderLessons"))
+            shot("door-practice")
+            back()
+        }
+        step("door-forum") {
+            tap(T("doorForum"))
+            waitText("منهجية المقالة")
+            shot("door-forum")
+            back()
         }
         step("lesson-text") {
+            tap(T("doorRecorded"))
             tap("المدخل")
             waitText("مقدمة")
             shot("lesson-text")
+            reveal(T("lessonPracticeTitle"))
+            waitText(T("lessonPracticeTitle"))
+            shot("lesson-practice")
+            tap("الصور البيانية")
+            waitText(T("tapToReveal"))
+            shot("lesson-practice-cards")
+            back()
+            back()
             back()
         }
         step("lesson-video") {
             root("tabHome")
             tap(T("myCourses")); tap("بكالوريا تجريبية")
+            tap(T("doorRecorded"))
             tap("شرح")
             Thread.sleep(3000)
             shot("lesson-video")
@@ -145,6 +176,7 @@ class ScreensTour {
         step("lesson-pdf") {
             root("tabHome")
             tap(T("myCourses")); tap("بكالوريا تجريبية")
+            tap(T("doorFiles"))
             tap("ملخص الدرس")
             waitText(T("lessonShowPDF"))
             shot("lesson-pdf")
@@ -183,20 +215,6 @@ class ScreensTour {
             shot("tests-list")
             back(); back(); back(); back()
         }
-        step("free-lessons") {
-            root("tabHome")
-            tap(T("freeLessons"))
-            waitText("منهجية المقالة")
-            shot("free-lessons")
-            back()
-        }
-        step("classroom") {
-            root("tabHome")
-            tap(T("generalClassroom"))
-            waitText("منهجية المقالة")
-            shot("classroom")
-            back()
-        }
         step("play-home") {
             tap(T("tabPlay"))
             waitText(T("playSubjects"))
@@ -228,14 +246,19 @@ class ScreensTour {
             shot("runner")
             back(); back(); back()
         }
-        step("planner") {
-            tap(T("tabPlanner"))
-            waitText(T("timetableTitle"))
-            shot("planner")
-            tap(T("timetableTitle"))
-            waitText(T("timetableStream"))
-            shot("timetable")
+        step("play-proposals") {
+            tap("اللغة العربية")
+            tap(T("kindProposal"))
+            waitText("الموضوع الأول")
+            shot("play-proposals")
             back()
+        }
+        step("courses-tab") {
+            root("tabAccount")
+            // تبويب «دوراتي» في الشريط السفلي (لا أيقونة بهذا الاسم في شاشة الحساب)
+            rule.onAllNodesWithText(T("myCourses"))[0].performClick()
+            waitText("بكالوريا تجريبية")
+            shot("courses-tab")
         }
         step("account") {
             tap(T("tabAccount"))

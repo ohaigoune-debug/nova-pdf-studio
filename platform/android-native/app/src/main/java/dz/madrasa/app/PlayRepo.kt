@@ -37,7 +37,9 @@ data class PlayAttempt(
     val finishedAt: Long,
     val serverScore: Double? = null,
     val serverMax: Double? = null,
-    val rejected: Boolean = false
+    val rejected: Boolean = false,
+    /** رابط تمرين تحت درس دورة (اشتراك الدورة لا تجربة PLAY) كما في المنصة وتطبيق الآيفون */
+    val practiceLinkId: String? = null
 ) {
     val pending: Boolean get() = serverScore == null && !rejected
 }
@@ -60,7 +62,8 @@ data class CardRound(
     val xpTotal: Int? = null,
     val levelTitle: String? = null,
     val lessonMastered: Boolean = false,
-    val rejected: Boolean = false
+    val rejected: Boolean = false,
+    val practiceLinkId: String? = null
 ) {
     val pending: Boolean get() = xpEarned == null && !rejected
     val localCorrect: Int get() = answers.count { it.correct }
@@ -115,9 +118,9 @@ class PlayRepo(private val app: AppModel) {
     }
 
     /** يحمّل الحزمة ويحفظها؛ دون إنترنت يعيد النسخة المحفوظة إن وُجدت. */
-    suspend fun openSet(id: String): PlayPackage {
+    suspend fun openSet(id: String, practice: String? = null): PlayPackage {
         try {
-            val data = app.api.get("/api/v1/ios/play/sets/" + Uri.encode(id)).first.asObj() ?: throw ApiException(ApiException.Kind.INVALID)
+            val data = app.api.get("/api/v1/ios/play/sets/" + Uri.encode(id) + practiceQuery(practice)).first.asObj() ?: throw ApiException(ApiException.Kind.INVALID)
             val pkg = PlayPackage.parse(data) ?: throw ApiException(ApiException.Kind.INVALID)
             dir("sets")?.let { AccountFiles.writeText(File(it, AccountFiles.safe(pkg.id) + ".json"), data.toString()) }
             val row = DownloadedSet(pkg.id, pkg.title, pkg.subjectCode, pkg.kind, pkg.year, pkg.checksum, System.currentTimeMillis())
@@ -130,15 +133,18 @@ class PlayRepo(private val app: AppModel) {
         }
     }
 
+    private fun practiceQuery(practice: String?): String =
+        practice?.takeIf { it.isNotBlank() }?.let { "?practice=" + Uri.encode(it) } ?: ""
+
     fun removeSet(id: String) {
         dir("sets")?.let { File(it, AccountFiles.safe(id) + ".json").delete() }
         save(index.copy(downloaded = index.downloaded.filter { it.id != id }))
     }
 
-    fun finish(pkg: PlayPackage, answers: Map<String, StepAnswer>): PlayAttempt {
+    fun finish(pkg: PlayPackage, answers: Map<String, StepAnswer>, practice: String? = null): PlayAttempt {
         val local = PlayGrading.score(pkg, answers)
         val json = buildJsonObject { answers.forEach { (k, v) -> put(k, v.toJson()) } }
-        val attempt = PlayAttempt(UUID.randomUUID().toString(), pkg.id, pkg.title, json, local.score, local.max, pkg.scoreTotal, System.currentTimeMillis())
+        val attempt = PlayAttempt(UUID.randomUUID().toString(), pkg.id, pkg.title, json, local.score, local.max, pkg.scoreTotal, System.currentTimeMillis(), practiceLinkId = practice)
         var attempts = listOf(attempt) + index.attempts
         if (attempts.size > 200) {
             val keep = attempts.filter { it.pending }
@@ -158,9 +164,9 @@ class PlayRepo(private val app: AppModel) {
         return CardPack.parse(AccountFiles.readText(f)?.let { parseJson(it) }.asObj())
     }
 
-    suspend fun openCardLesson(id: String): CardPack {
+    suspend fun openCardLesson(id: String, practice: String? = null): CardPack {
         try {
-            val data = app.api.get("/api/v1/ios/play/lessons/" + Uri.encode(id)).first.asObj() ?: throw ApiException(ApiException.Kind.INVALID)
+            val data = app.api.get("/api/v1/ios/play/lessons/" + Uri.encode(id) + practiceQuery(practice)).first.asObj() ?: throw ApiException(ApiException.Kind.INVALID)
             val pack = CardPack.parse(data) ?: throw ApiException(ApiException.Kind.INVALID)
             dir("cards")?.let { AccountFiles.writeText(File(it, AccountFiles.safe(pack.id) + ".json"), data.toString()) }
             val row = SavedCardLesson(pack.id, pack.lessonName, pack.subjectCode, pack.checksum, System.currentTimeMillis())
@@ -173,9 +179,9 @@ class PlayRepo(private val app: AppModel) {
         }
     }
 
-    fun finishRound(pack: CardPack, answers: List<CardAnswerRecord>, estimatedXp: Int): CardRound? {
+    fun finishRound(pack: CardPack, answers: List<CardAnswerRecord>, estimatedXp: Int, practice: String? = null): CardRound? {
         if (answers.isEmpty()) return null
-        val round = CardRound(UUID.randomUUID().toString(), pack.id, pack.lessonName, answers, estimatedXp, System.currentTimeMillis())
+        val round = CardRound(UUID.randomUUID().toString(), pack.id, pack.lessonName, answers, estimatedXp, System.currentTimeMillis(), practiceLinkId = practice)
         val memory = index.cardMemory.toMutableMap()
         answers.forEach { memory[it.questionId] = it.correct }
         save(index.copy(cardRounds = (listOf(round) + index.cardRounds).take(200), cardMemory = memory))
@@ -198,6 +204,7 @@ class PlayRepo(private val app: AppModel) {
             for (round in index.cardRounds.filter { it.pending }.reversed()) {
                 val body = buildJsonObject {
                     put("lessonId", round.lessonId)
+                    round.practiceLinkId?.let { put("practiceLinkId", it) }
                     put("answers", buildJsonArray {
                         round.answers.forEach { a ->
                             add(buildJsonObject {
@@ -224,6 +231,7 @@ class PlayRepo(private val app: AppModel) {
             for (attempt in index.attempts.filter { it.pending }.reversed()) {
                 val body = buildJsonObject {
                     put("setId", attempt.setId)
+                    attempt.practiceLinkId?.let { put("practiceLinkId", it) }
                     put("answers", attempt.answers as JsonElement)
                 }
                 try {

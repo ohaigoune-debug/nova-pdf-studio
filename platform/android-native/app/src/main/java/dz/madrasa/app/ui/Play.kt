@@ -118,6 +118,7 @@ fun scoreText(v: Double): String =
 fun kindName(kind: String): String = when (kind) {
     "BAC" -> T("kindBac")
     "DEVOIR" -> T("kindDevoir")
+    "PROPOSAL" -> T("kindProposal")
     else -> T("kindTest")
 }
 
@@ -347,14 +348,14 @@ fun SubjectScreen(code: String, name: String, lang: String) {
     Screen(name.ifEmpty { code }) { padding ->
         RefreshList(padding, load.loading && data != null, { load.load(path, force = true) }) {
             item {
-                val modes = listOf("LESSONS" to T("kindLessons"), "BAC" to T("kindBac"), "DEVOIR" to T("kindDevoir"), "TEST" to T("kindTest"))
+                val modes = listOf("LESSONS" to T("kindLessons"), "BAC" to T("kindBac"), "DEVOIR" to T("kindDevoir"), "TEST" to T("kindTest"), "PROPOSAL" to T("kindProposal"))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     modes.forEachIndexed { i, (k, label) ->
                         SegmentedButton(
                             selected = mode == k, onClick = { mode = k },
                             shape = SegmentedButtonDefaults.itemShape(i, modes.size),
                             icon = {}
-                        ) { Text(label, fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                        ) { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false) }
                     }
                 }
             }
@@ -439,7 +440,7 @@ private fun SetRow(s: JsonObject, open: () -> Unit) {
 // ── موضوع: التحميل (أو النسخة المحفوظة) ثم البدء ──
 
 @Composable
-fun SetScreen(id: String) {
+fun SetScreen(id: String, practice: String? = null) {
     val app = LocalApp.current
     val nav = LocalNav.current
     var pkg by remember { mutableStateOf<PlayPackage?>(null) }
@@ -448,7 +449,7 @@ fun SetScreen(id: String) {
     LaunchedEffect(retry) {
         error = null
         try {
-            pkg = app.play.openSet(id)
+            pkg = app.play.openSet(id, practice)
         } catch (e: ApiException) {
             error = if (e.kind == ApiException.Kind.OFFLINE) T("setNeedsInternet") else e.userMessage
         }
@@ -477,7 +478,7 @@ fun SetScreen(id: String) {
                     }
                     item {
                         if (p.steps.isEmpty()) EmptyView(T("playNoSteps"))
-                        else BigButton(T("startSet"), color = Brand.violet) { nav.go("run/" + enc(p.id)) }
+                        else BigButton(T("startSet"), color = Brand.violet) { nav.go("run/" + enc(p.id) + (practice?.let { "?practice=" + enc(it) } ?: "")) }
                     }
                     val attempts = app.play.attempts(p.id)
                     if (attempts.isNotEmpty()) {
@@ -514,7 +515,7 @@ private class Draft {
 }
 
 @Composable
-fun RunnerScreen(id: String) {
+fun RunnerScreen(id: String, practice: String? = null) {
     val app = LocalApp.current
     val nav = LocalNav.current
     var pkg by remember { mutableStateOf<PlayPackage?>(app.play.savedPackage(id)) }
@@ -522,7 +523,7 @@ fun RunnerScreen(id: String) {
     var round by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         if (pkg == null) try {
-            pkg = app.play.openSet(id)
+            pkg = app.play.openSet(id, practice)
         } catch (e: ApiException) {
             error = e.userMessage
         }
@@ -532,13 +533,13 @@ fun RunnerScreen(id: String) {
         when {
             error != null -> Column(Modifier.padding(16.dp)) { FailureView(error!!) { nav.back() } }
             p == null -> LoadingView(T("preparingSet"))
-            else -> androidx.compose.runtime.key(round) { ExamRunner(p, onClose = { nav.back() }, restart = { round++ }) }
+            else -> androidx.compose.runtime.key(round) { ExamRunner(p, practice, onClose = { nav.back() }, restart = { round++ }) }
         }
     }
 }
 
 @Composable
-private fun ExamRunner(pkg: PlayPackage, onClose: () -> Unit, restart: () -> Unit) {
+private fun ExamRunner(pkg: PlayPackage, practice: String?, onClose: () -> Unit, restart: () -> Unit) {
     val app = LocalApp.current
     var index by remember { mutableIntStateOf(0) }
     val answers = remember { mutableStateMapOf<String, StepAnswer>() }
@@ -561,7 +562,7 @@ private fun ExamRunner(pkg: PlayPackage, onClose: () -> Unit, restart: () -> Uni
 
     fun advance() {
         if (index + 1 < pkg.steps.size) index++
-        else finished = app.play.finish(pkg, answers.toMap())
+        else finished = app.play.finish(pkg, answers.toMap(), practice)
     }
 
     Column(

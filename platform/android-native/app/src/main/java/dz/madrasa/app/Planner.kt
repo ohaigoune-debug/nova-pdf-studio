@@ -251,6 +251,8 @@ class PlannerStore(private val context: Context, private val files: AccountFiles
 
 object Reminders {
     const val CHANNEL = "planner"
+    /** المنظّم ليس في المنصة؛ يبقى الكود لإلغاء تذكيرات 1.1.0 فقط. */
+    const val ENABLED = false
     private const val PREFS = "madrasa.reminders"
 
     fun createChannel(context: Context) {
@@ -321,7 +323,8 @@ object Reminders {
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (!Reminders.canNotify(context)) return
+        // المنظّم حُذف في 1.1.1: تذكير قديم لم يُلغَ بعد لا يُظهر إشعارًا
+        if (!Reminders.ENABLED || !Reminders.canNotify(context)) return
         Reminders.createChannel(context)
         val open = PendingIntent.getActivity(
             context, 1, Intent(context, MainActivity::class.java).putExtra("openTab", "planner").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -344,8 +347,7 @@ class ReminderReceiver : BroadcastReceiver() {
 /** بعد إعادة تشغيل الهاتف أو تحديث التطبيق: تُعاد جدولة التذكيرات من خطة الحساب المحفوظ. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val session = SessionVault(context).session ?: return
-        val state = PlannerStore(context, AccountFiles(context)).load(session.accountId)
-        Reminders.schedule(context, state)
+        // بعد التحديث إلى 1.1.1 لا تُعاد جدولة شيء: نلغي ما تبقّى من 1.1.0
+        Reminders.cancelAll(context)
     }
 }

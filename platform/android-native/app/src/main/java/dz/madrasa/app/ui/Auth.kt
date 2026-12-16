@@ -1,5 +1,7 @@
 package dz.madrasa.app.ui
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.ContentScale
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -119,11 +121,16 @@ private fun LoginScreen(onSignup: () -> Unit) {
         }
     }
 
+    // خلفية الدخول في المنصة (auth-backdrop): الكحلي #0F2544 بالنقش الذهبي
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Brand.navy, Brand.blue)))
+            .background(Brand.band)
     ) {
+        Image(
+            painterResource(R.drawable.brand_auth_bg), contentDescription = null,
+            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()
+        )
         Column(
             Modifier
                 .fillMaxSize()
@@ -135,24 +142,28 @@ private fun LoginScreen(onSignup: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Spacer(Modifier.height(24.dp))
-            Surface(shape = RoundedCornerShape(22.dp), color = Color.White) {
+            Surface(shape = RoundedCornerShape(14.dp), color = Brand.warm, shadowElevation = 8.dp) {
                 Image(
                     painterResource(R.drawable.brand_logo), contentDescription = T("appName"),
                     modifier = Modifier
-                        .padding(horizontal = 18.dp, vertical = 8.dp)
-                        .widthIn(max = 230.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .width(168.dp)
                 )
             }
-            Text(T("appTagline"), color = Color.White.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(T("appTagline"), color = Color(0xE0F5EEDF), fontFamily = ElMessiri, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            // بطاقة فاتحة بحافة ذهبية #C29B45 كما في AuthCard
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 12.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 520.dp)
+                    .widthIn(max = 440.dp)
             ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(T("signIn"), fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                Column {
+                Box(Modifier.fillMaxWidth().height(4.dp).background(Color(0xFFC29B45)))
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(T("signIn"), fontFamily = ElMessiri, fontWeight = FontWeight.Bold, fontSize = 26.sp)
                     OutlinedTextField(
                         value = identifier, onValueChange = { identifier = it },
                         label = { Text(T("loginIdentifier")) }, singleLine = true,
@@ -188,6 +199,7 @@ private fun LoginScreen(onSignup: () -> Unit) {
                         Spacer(Modifier.size(8.dp))
                         Text(T("register"), fontWeight = FontWeight.Bold)
                     }
+                }
                 }
             }
             TextButton(onClick = { openUrl(context, siteUrl("/privacy")) }) {
