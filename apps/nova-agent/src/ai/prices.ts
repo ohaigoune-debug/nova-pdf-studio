@@ -63,14 +63,12 @@ export async function priceReply(backend: ToolBackend, ctx: CallContext, group: 
     const lines = [`📚 ${k.title}`]
     if (book) lines.push(`• مع الكتاب: ${fmt(book.amountDzd)}`)
     if (plain.length) lines.push(`• ${book ? 'النسخة الرقمية' : 'السعر'}: ${fmt(Math.min(...plain))}`)
-    if (want) lines.push(`👈 للتسجيل: ${registerLink(k.slug)}`)
     return mine.length ? lines.join('\n') : null
   }).filter(Boolean)
   if (!blocks.length) return null
 
   const head = 'أهلًا بك 🌷 هذه أسعار دوراتنا على منصة مدرسة:'
-  const tail = want
-    ? 'افتح الرابط في Chrome أو Safari (وليس داخل فيسبوك) ليعمل الدفع والدروس جيدًا. وإن احتجت مساعدة اكتب لنا هنا.'
-    : 'ما هي شعبتك؟ (علوم تجريبية، رياضيات، تقني رياضي، تسيير واقتصاد، آداب وفلسفة، لغات أجنبية) نرسل لك رابط التسجيل المناسب.'
+  // 16 ديسمبر: رسالة قصيرة برابط واحد للمنصة بدل رابط تسجيل طويل لكل دورة
+  const tail = `👈 للتسجيل: ${SITE}\nافتح الرابط في Chrome أو Safari، لا من داخل فيسبوك.`
   return `${head}\n\n${blocks.join('\n\n')}\n\n${tail}`
 }

@@ -123,7 +123,7 @@ describe('مسار الاشتراك: Claude عبر MCP أولًا ثم المح�
 })
 
 describe('رد الأسعار من الكتالوج دون نموذج', () => {
-  it('سؤال سعر دون شعبة ⇒ قالب فوري بالأسعار مدمجة ويسأل عن الشعبة؛ ثم ذكر الشعبة ⇒ رابط التسجيل', async () => {
+  it('سؤال سعر دون شعبة ⇒ قالب فوري بالأسعار مدمجة ورابط المنصة وحده؛ وسؤال السعر مع الشعبة ⇒ أسعار الشعبة وحدها ورابط واحد', async () => {
     catalog = true
     await enableLocal()
     const p = await incoming('p1', 'بكم الاشتراك السنوي')
@@ -134,11 +134,14 @@ describe('رد الأسعار من الكتالوج دون نموذج', () => {
     expect(t1).toContain('5900 دج')
     expect(t1.match(/📚/g)).toHaveLength(1) // العلمي والأدبي بالسعر نفسه مرة واحدة
     expect(t1).not.toContain('مجانية')
-    expect(t1).toContain('ما هي شعبتك')
-    const p2 = await incoming('p2', 'علوم تجريبية')
+    expect(t1).toContain('👈 للتسجيل: https://madrasadz.com\n')
+    expect(t1).not.toContain('register?')
+    const p2 = await incoming('p2', 'شحال السعر لشعبة علوم تجريبية؟')
     expect(await processReply(p2, deps())).toBe('template')
     const t2 = (await db.query<any>(`SELECT payload FROM outbox ORDER BY created_at DESC LIMIT 1`)).rows[0].payload.text as string
-    expect(t2).toContain(`register?next=${encodeURIComponent(`/student/courses/${SCI}`)}`)
+    expect(t2).toContain('👈 للتسجيل: https://madrasadz.com\n')
+    expect(t2).not.toContain('register?')
+    expect(t2.match(/https?:\/\//g)).toHaveLength(1)
     expect(t2).not.toContain(encodeURIComponent(LIT))
   })
 })
