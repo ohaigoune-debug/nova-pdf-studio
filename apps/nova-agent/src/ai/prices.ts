@@ -30,8 +30,8 @@ const LIT_STREAMS = ['آداب وفلسفة', 'لغات أجنبية']
 type Offer = { productId: string; label: string; amountDzd: number; includesBook: boolean }
 type Course = { slug: string; title: string; streams: string[] }
 
-const SITE = 'https://madrasadz.com'
-export const registerLink = (slug: string) => `${SITE}/register?next=${encodeURIComponent(`/student/courses/${slug}`)}`
+/** قرار المالك (16 ديسمبر 2026): لا روابط دورات في الرد (لا تعمل أحيانًا) — خطوات التسجيل فقط */
+export const ENROLL_STEPS = 'للاشتراك: سجّل في منصة مدرسة madrasadz.com (من Chrome أو Safari، لا من داخل فيسبوك)، ثم بعد التسجيل ادخل إلى قسم «الكتب والدورات» واختر دورتك.'
 const fmt = (n: number) => `${n} دج`
 
 /** يبني الرد من الكتالوج الحي؛ null إن تعذّر (المنصة غير متاحة) ⇒ يكمل المسار العادي */
@@ -63,14 +63,13 @@ export async function priceReply(backend: ToolBackend, ctx: CallContext, group: 
     const lines = [`📚 ${k.title}`]
     if (book) lines.push(`• مع الكتاب: ${fmt(book.amountDzd)}`)
     if (plain.length) lines.push(`• ${book ? 'النسخة الرقمية' : 'السعر'}: ${fmt(Math.min(...plain))}`)
-    if (want) lines.push(`👈 للتسجيل: ${registerLink(k.slug)}`)
     return mine.length ? lines.join('\n') : null
   }).filter(Boolean)
   if (!blocks.length) return null
 
   const head = 'أهلًا بك 🌷 هذه أسعار دوراتنا على منصة مدرسة:'
   const tail = want
-    ? 'افتح الرابط في Chrome أو Safari (وليس داخل فيسبوك) ليعمل الدفع والدروس جيدًا. وإن احتجت مساعدة اكتب لنا هنا.'
-    : 'ما هي شعبتك؟ (علوم تجريبية، رياضيات، تقني رياضي، تسيير واقتصاد، آداب وفلسفة، لغات أجنبية) نرسل لك رابط التسجيل المناسب.'
+    ? `👈 ${ENROLL_STEPS}\nوإن احتجت مساعدة اكتب لنا هنا.`
+    : 'ما هي شعبتك؟ (علوم تجريبية، رياضيات، تقني رياضي، تسيير واقتصاد، آداب وفلسفة، لغات أجنبية) نخبرك بدورتك المناسبة.'
   return `${head}\n\n${blocks.join('\n\n')}\n\n${tail}`
 }

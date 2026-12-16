@@ -123,7 +123,7 @@ describe('مسار الاشتراك: Claude عبر MCP أولًا ثم المح�
 })
 
 describe('رد الأسعار من الكتالوج دون نموذج', () => {
-  it('سؤال سعر دون شعبة ⇒ قالب فوري بالأسعار مدمجة ويسأل عن الشعبة؛ ثم ذكر الشعبة ⇒ رابط التسجيل', async () => {
+  it('سؤال سعر دون شعبة ⇒ قالب فوري بالأسعار مدمجة ويسأل عن الشعبة؛ ثم ذكر الشعبة ⇒ خطوات الاشتراك دون رابط', async () => {
     catalog = true
     await enableLocal()
     const p = await incoming('p1', 'بكم الاشتراك السنوي')
@@ -138,7 +138,8 @@ describe('رد الأسعار من الكتالوج دون نموذج', () => {
     const p2 = await incoming('p2', 'علوم تجريبية')
     expect(await processReply(p2, deps())).toBe('template')
     const t2 = (await db.query<any>(`SELECT payload FROM outbox ORDER BY created_at DESC LIMIT 1`)).rows[0].payload.text as string
-    expect(t2).toContain(`register?next=${encodeURIComponent(`/student/courses/${SCI}`)}`)
+    expect(t2).toContain("«الكتب والدورات»")
+    expect(t2).not.toMatch(/https?:\/\/|register\?next/)
     expect(t2).not.toContain(encodeURIComponent(LIT))
   })
 })

@@ -139,7 +139,7 @@ export async function processReply(payload: { conversationId: string; idempotenc
   // (طلب موافقة أو تلاعب لا يمرّ من هنا)
   const recentUser = history.filter((h) => h.author === 'user' && h.text).slice(-4).map((h) => h.text!)
   const lastBot = [...history].reverse().find((h) => h.author !== 'user')
-  const askedPriceBefore = recentUser.slice(0, -1).some(isPriceQuestion) && !(lastBot?.text ?? '').includes('للتسجيل:')
+  const askedPriceBefore = recentUser.slice(0, -1).some(isPriceQuestion) && !(lastBot?.text ?? '').includes('«الكتب والدورات»')
   const group = streamOf(msg.text) ?? streamOf(recentUser.join(' '))
   if (!signals.sensitive && !signals.injection && (isPriceQuestion(msg.text) || (askedPriceBefore && streamOf(msg.text)))) {
     const text = await priceReply(deps.engine.backend, { caller: 'agent_auto', conversationId: conv.id, grant: null, now }, group).catch(() => null)
