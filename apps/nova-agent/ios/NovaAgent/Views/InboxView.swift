@@ -126,9 +126,13 @@ struct ConversationView: View {
         .task { await load() }
     }
 
+    private var placeholder: String {
+        summary.channel == "platform" ? "اكتب ردك (يُكتب في المنصة)…" : "اكتب ردك هنا…"
+    }
+
     private var composer: some View {
         HStack(spacing: 8) {
-            TextField(summary.channel == "platform" ? "اكتب ردك (يُكتب في المنصة)…" : "اكتب ردك هنا…", text: $reply, axis: .vertical)
+            TextField(placeholder, text: $reply, axis: .vertical)
                 .lineLimit(1...5)
                 .padding(10)
                 .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
