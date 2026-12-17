@@ -28,7 +28,7 @@ interface Batch {
 const pretty = (c: string) => `${c.slice(0, 3)} ${c.slice(3, 7)} ${c.slice(7)}`
 
 /** توليد أكواد ← اختيار الدورة الموجّهة لها ← طباعة/تصدير. كل كود يفتح تلك الدورة وحدها، مرة واحدة. */
-export function CourseCodesPanel({ courses, batches, defaultCourseId }: { courses: { id: string; title: string }[]; batches: Batch[]; defaultCourseId?: string }) {
+export function CourseCodesPanel({ courses, batches, defaultCourseId, canRelease = true }: { courses: { id: string; title: string }[]; batches: Batch[]; defaultCourseId?: string; /** تحرير كود مستعمل للمشرف وحده */ canRelease?: boolean }) {
   const router = useRouter()
   const [state, action] = useActionState(generateCourseCodesAction, null)
   const [generated, setGenerated] = useState<CourseCodesData | null>(null)
@@ -129,7 +129,7 @@ export function CourseCodesPanel({ courses, batches, defaultCourseId }: { course
         </Card>
       ) : null}
 
-      <CodeLookup />
+      <CodeLookup canRelease={canRelease} />
 
       <Card>
         <CardHeader>
@@ -174,7 +174,7 @@ type Lookup = { status: string; courseTitle: string; batchLabel: string | null; 
 const STATUS_AR: Record<string, string> = { ACTIVE: 'متاح (لم يُستعمل)', USED: 'مستعمل', DISABLED: 'معطَّل' }
 
 /** شكوى «الكود مستعمل»: من استعمله ومتى، وتحريره إن استُعمل خطأً */
-function CodeLookup() {
+function CodeLookup({ canRelease }: { canRelease: boolean }) {
   const router = useRouter()
   const [code, setCode] = useState('')
   const [res, setRes] = useState<Lookup | null | undefined>(undefined)
@@ -223,7 +223,7 @@ function CodeLookup() {
                 {res.usedAt ? ` · ${formatDateTime(new Date(res.usedAt))}` : ''}
               </p>
             ) : null}
-            {res.status === 'USED' ? (
+            {res.status === 'USED' && canRelease ? (
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" loading={pending} onClick={() => release(true)}>
                   تحرير + إلغاء اشتراك المستعمِل

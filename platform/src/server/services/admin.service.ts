@@ -20,7 +20,7 @@ import { hashPassword, isStrongEnough } from '@/server/auth/password'
 import { revokeAllSessions } from '@/server/auth/session'
 import { assertRole, type Actor } from '@/server/lib/actor'
 import { writeAudit } from '@/server/lib/audit'
-import { AppError } from '@/server/lib/errors'
+import { AppError, assertUuid } from '@/server/lib/errors'
 
 export interface CreateTeacherInput {
   email: string
@@ -81,12 +81,18 @@ export async function createTeacher(db: Db, actor: Actor, input: CreateTeacherIn
   })
 }
 
+/** الحسابات التي يعطّلها المدير التنفيذي ويعيد تفعيلها */
+export const EXEC_MANAGED_ROLES = ['STUDENT', 'PARENT', 'PUBLIC'] as const
+
 export async function setUserStatus(db: Db, actor: Actor, userId: string, status: 'ACTIVE' | 'DISABLED') {
-  assertRole(actor, 'SUPER_ADMIN')
+  assertRole(actor, 'SUPER_ADMIN', 'EXECUTIVE')
+  assertUuid(userId, 'NOT_FOUND')
   const rows = await db.select({ status: users.status, role: users.role }).from(users).where(eq(users.id, userId)).limit(1)
   const row = rows[0]
   if (!row) throw new AppError('NOT_FOUND')
   if (row.role === 'SUPER_ADMIN' && status === 'DISABLED') throw new AppError('FORBIDDEN')
+  // المدير التنفيذي (قرار المالك 17 ديسمبر 2026): يعطّل حسابات التلاميذ وأوليائهم ويعيد تفعيلها، لا حسابات الموظفين والأساتذة
+  if (actor.role === 'EXECUTIVE' && !(EXEC_MANAGED_ROLES as readonly string[]).includes(row.role)) throw new AppError('FORBIDDEN')
   await db.transaction(async (tx) => {
     await tx.update(users).set({ status }).where(eq(users.id, userId))
     if (status === 'DISABLED') await revokeAllSessions(tx, userId)
@@ -159,7 +165,7 @@ export async function listUsers(db: Db, actor: Actor, opts: { search?: string; r
 }
 
 export async function listAllStudents(db: Db, actor: Actor, opts: { search?: string; limit?: number } = {}) {
-  assertRole(actor, 'SUPER_ADMIN')
+  assertRole(actor, 'SUPER_ADMIN', 'EXECUTIVE')
   return db
     .select({
       studentId: students.id,

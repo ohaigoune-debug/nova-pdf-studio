@@ -14,7 +14,7 @@ export function TicketStatusBadge({ status }: { status: string }) {
 }
 
 /** عرض التذكرة: الترويسة، الرسائل (الداخلية مميّزة للموظف)، ثم نموذج الردّ */
-export function TicketThread({ view, currentUserId, agents, backHref }: { view: TicketView; currentUserId: string; agents?: { id: string; name: string }[]; backHref: string }) {
+export function TicketThread({ view, currentUserId, agents, backHref, aiControls = true }: { view: TicketView; currentUserId: string; agents?: { id: string; name: string }[]; backHref: string; /** المدير التنفيذي لا يوقف المساعد (للمشرف وحده) */ aiControls?: boolean }) {
   const { ticket, messages, staff } = view
   const closed = ticket.status === 'CLOSED'
   const aiReplied = messages.some((m) => m.isAi && !m.isInternal)
@@ -87,7 +87,7 @@ export function TicketThread({ view, currentUserId, agents, backHref }: { view: 
         })}
       </ol>
 
-      {!ticket.isSensitive && !closed && (staff ? aiActive || ticket.aiPaused : true) ? <AiTicketControls ticketId={ticket.id} staff={staff} aiPaused={ticket.aiPaused} aiReplied={aiReplied} /> : null}
+      {aiControls && !ticket.isSensitive && !closed && (staff ? aiActive || ticket.aiPaused : true) ? <AiTicketControls ticketId={ticket.id} staff={staff} aiPaused={ticket.aiPaused} aiReplied={aiReplied} /> : null}
 
       <Card>
         <CardContent className="pt-5">

@@ -484,7 +484,7 @@ const orderEditFields = {
 }
 
 export async function listOrdersAdmin(db: Db, actor: Actor, f: { status?: OrderStatus | null } = {}, now = new Date()) {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   // حجز الطابور: طلب في مرحلة التأكيد محجوز لزميل يختفي من قائمة الموظف
   const hideOthers = actor.role === 'CONFIRMER' && (await reservationPolicy(db)).enabled
   return db
@@ -503,7 +503,7 @@ export async function listOrdersAdmin(db: Db, actor: Actor, f: { status?: OrderS
  * وكود التفعيل، والإرسال إلى الناقل). طلب في مرحلة التأكيد محجوز لزميل لا يظهر للموظف.
  */
 export async function searchOrdersForWorker(db: Db, actor: Actor, raw: string, now = new Date()) {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   const q = raw.trim()
   if (q.length < 4) return []
   const digits = q.replace(/[\s\-().]/g, '').replace(/^\+?213/, '0')
@@ -559,7 +559,7 @@ export async function listConfirmationQueue(db: Db, actor: Actor, now = new Date
 }
 
 async function confirmationQueueRows(db: Db, actor: Actor, now: Date) {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   // حجز الطابور (قرار المالك 2 نوفمبر 2026): الموظف يرى حجوزاته السارية فقط؛ المشرف يرى الكل ومن حجز
   const mineOnly = actor.role === 'CONFIRMER' && (await reservationPolicy(db)).enabled
   return db
@@ -582,7 +582,7 @@ const reservationFields = (now: Date) => ({
 
 /** تغيير حالة الطلب (المشرف): يمرّ من محرّك الحالات الموحّد (مخزون، تفعيل الدورة، إشعارات) */
 export async function setOrderStatus(db: Db, actor: Actor, id: string, next: OrderStatus, opts: { reason?: string | null; adminNote?: string | null; shippingDzd?: number | null } = {}): Promise<OrderRow> {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   assertUuid(id, 'ORDER_NOT_FOUND')
   if (!ORDER_STATUSES.includes(next)) throw new AppError('VALIDATION', { field: 'status' })
   if (actor.role !== 'CONFIRMER') return (await transitionOrder(db, id, next, { actorUserId: actor.userId, source: 'admin', reason: opts.reason ?? null, adminNote: opts.adminNote, shippingDzd: opts.shippingDzd ?? null })).order
@@ -614,7 +614,7 @@ export async function setOrderStatus(db: Db, actor: Actor, id: string, next: Ord
  * الموظف يقدر على الخطوتين أصلًا من «بحث وتفعيل»؛ هذا يجمعهما بلمسة واحدة بعد تأكيد صريح.
  */
 export async function activateOrderNow(db: Db, actor: Actor, orderId: string): Promise<OrderRow> {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   assertUuid(orderId, 'ORDER_NOT_FOUND')
   const [order] = await db.select({ id: orders.id, status: orders.status, deliveryTrackingId: orders.deliveryTrackingId }).from(orders).where(eq(orders.id, orderId)).limit(1)
   if (!order) throw new AppError('ORDER_NOT_FOUND')

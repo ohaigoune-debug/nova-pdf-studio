@@ -47,6 +47,7 @@ async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
 const revalidate = () => {
   revalidatePath('/admin/callcenter')
   revalidatePath('/admin/callcenter/settings')
+  revalidatePath('/exec', 'layout')
 }
 
 const hhmm = (v: FormDataEntryValue | null, fallback: number) => {
@@ -126,7 +127,7 @@ export async function resolveTaskAction(taskId: string, note: string): Promise<A
   const parsed = z.object({ id: uuid, note: z.string().max(500) }).safeParse({ id: taskId, note })
   if (!parsed.success) return failValidation(parsed.error)
   const result = await run(async () => {
-    await resolveHumanTask(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER'), parsed.data.id, parsed.data.note)
+    await resolveHumanTask(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'), parsed.data.id, parsed.data.note)
     return undefined
   })
   if (result.ok) revalidate()
@@ -137,7 +138,7 @@ export async function retryTaskAction(taskId: string): Promise<ActionResult<unde
   const parsed = uuid.safeParse(taskId)
   if (!parsed.success) return failValidation(parsed.error)
   const result = await run(async () => {
-    await retryTaskNow(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER'), parsed.data)
+    await retryTaskNow(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'), parsed.data)
     return undefined
   })
   if (result.ok) revalidate()
@@ -148,7 +149,7 @@ export async function resolveInboundAction(id: string, note: string): Promise<Ac
   const parsed = z.object({ id: uuid, note: z.string().max(500) }).safeParse({ id, note })
   if (!parsed.success) return failValidation(parsed.error)
   const result = await run(async () => {
-    await resolveInbound(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER'), parsed.data.id, parsed.data.note)
+    await resolveInbound(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'), parsed.data.id, parsed.data.note)
     return undefined
   })
   if (result.ok) revalidate()

@@ -122,7 +122,7 @@ export async function claimOrders(db: Db, actor: Actor, size: number, now = new 
  * المشرف: أي طلب، أو كل حجوزات موظف (forUserId)، أو كل الحجوزات.
  */
 export async function releaseOrders(db: Db, actor: Actor, input: { orderIds?: string[] | null; forUserId?: string | null }): Promise<number> {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   const ids = input.orderIds ?? null
   if (ids) for (const id of ids) assertUuid(id, 'ORDER_NOT_FOUND')
   if (input.forUserId) assertUuid(input.forUserId, 'NOT_FOUND')
@@ -173,7 +173,7 @@ export interface QueueSummary {
 }
 
 export async function queueSummary(db: Db, actor: Actor, now = new Date()): Promise<QueueSummary> {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   const policy = await reservationPolicy(db)
   const [freeRow] = await db.select({ n: count() }).from(orders).where(and(inConfirmQueue(), sql`not coalesce(${orders.reservedByUserId} is not null and ${orders.reservedUntil} > ${now}, false)`))
   const free = Number(freeRow?.n ?? 0)

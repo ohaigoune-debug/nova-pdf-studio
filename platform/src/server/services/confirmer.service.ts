@@ -15,9 +15,9 @@ export interface CreateConfirmerInput {
 }
 
 /** أدوار الموظفين التي ينشئها المشرف من صفحة الموظفين */
-export const STAFF_ROLES = ['CONFIRMER', 'MANAGER'] as const
+export const STAFF_ROLES = ['CONFIRMER', 'MANAGER', 'EXECUTIVE'] as const
 export type StaffRole = (typeof STAFF_ROLES)[number]
-export const STAFF_ROLE_AR: Record<StaffRole, string> = { CONFIRMER: 'موظف تأكيد', MANAGER: 'مدير العمليات' }
+export const STAFF_ROLE_AR: Record<StaffRole, string> = { CONFIRMER: 'موظف تأكيد', MANAGER: 'مدير العمليات', EXECUTIVE: 'مدير تنفيذي' }
 
 /** حساب موظف الطلبات بلا مساحة أستاذ أو ملف تلميذ؛ الدور لا يؤخذ من المتصفح. */
 export async function createConfirmer(db: Db, actor: Actor, input: CreateConfirmerInput): Promise<{ userId: string }> {

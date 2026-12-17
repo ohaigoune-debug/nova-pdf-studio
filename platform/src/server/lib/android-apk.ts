@@ -10,6 +10,8 @@ import { headers } from 'next/headers'
 export const APK_FILENAME = 'madrasa.apk'
 /** تطبيق عامل التأكيد (scripts/build-android-confirm.sh) — منفصل عن تطبيق التلاميذ */
 export const CONFIRM_APK_FILENAME = 'madrasa-confirm.apk'
+/** تطبيق المدير التنفيذي (scripts/build-android-exec.sh) */
+export const EXEC_APK_FILENAME = 'madrasa-exec.apk'
 
 export function apkPath(name: string = APK_FILENAME): string {
   return path.resolve(process.cwd(), process.env.DOWNLOADS_DIR ?? 'data/downloads', name)

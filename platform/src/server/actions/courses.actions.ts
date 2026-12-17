@@ -186,7 +186,7 @@ export async function searchStudentsAction(query: string): Promise<ActionResult<
   const parsed = z.string().min(2).max(100).safeParse(query)
   if (!parsed.success) return failValidation(parsed.error)
   return runAction(async () => {
-    const actor = await requireRole('SUPER_ADMIN')
+    const actor = await requireRole('SUPER_ADMIN', 'EXECUTIVE')
     return searchStudents(await getDb(), actor, parsed.data)
   })
 }
@@ -197,7 +197,7 @@ export async function enrollStudentAction(payload: { courseId: string; studentId
     .safeParse(payload)
   if (!parsed.success) return failValidation(parsed.error)
   const r = await runAction(async () => {
-    const actor = await requireRole('SUPER_ADMIN')
+    const actor = await requireRole('SUPER_ADMIN', 'EXECUTIVE')
     const row = await enrollStudent(await getDb(), actor, {
       courseId: parsed.data.courseId,
       studentId: parsed.data.studentId,
@@ -255,9 +255,12 @@ export async function generateCourseCodesAction(_prev: ActionResult<CourseCodesD
   const exp = parsed.data.expiresOn ? new Date(`${parsed.data.expiresOn}T22:59:59Z`) : null
   const result = await runAction(async () => {
     const { generateCourseCodes } = await import('@/server/services/course-codes.service')
-    return generateCourseCodes(await getDb(), await requireRole('SUPER_ADMIN'), { courseId: parsed.data.courseId, count: parsed.data.count, label: parsed.data.label || null, expiresAt: exp && !Number.isNaN(exp.getTime()) ? exp : null })
+    return generateCourseCodes(await getDb(), await requireRole('SUPER_ADMIN', 'EXECUTIVE'), { courseId: parsed.data.courseId, count: parsed.data.count, label: parsed.data.label || null, expiresAt: exp && !Number.isNaN(exp.getTime()) ? exp : null })
   })
-  if (result.ok) revalidatePath('/admin/courses/codes')
+  if (result.ok) {
+    revalidatePath('/admin/courses/codes')
+    revalidatePath('/exec/courses')
+  }
   return result
 }
 
@@ -266,9 +269,12 @@ export async function disableCourseCodeBatchAction(batchId: string): Promise<Act
   if (!parsed.success) return failValidation(parsed.error)
   const result = await runAction(async () => {
     const { disableCourseCodeBatch } = await import('@/server/services/course-codes.service')
-    return { disabled: await disableCourseCodeBatch(await getDb(), await requireRole('SUPER_ADMIN'), parsed.data) }
+    return { disabled: await disableCourseCodeBatch(await getDb(), await requireRole('SUPER_ADMIN', 'EXECUTIVE'), parsed.data) }
   })
-  if (result.ok) revalidatePath('/admin/courses/codes')
+  if (result.ok) {
+    revalidatePath('/admin/courses/codes')
+    revalidatePath('/exec/courses')
+  }
   return result
 }
 
@@ -278,7 +284,7 @@ export async function lookupCourseCodeAction(code: string): Promise<ActionResult
   if (!parsed.success) return failValidation(parsed.error)
   return runAction(async () => {
     const { lookupCourseCode } = await import('@/server/services/course-codes.service')
-    const r = await lookupCourseCode(await getDb(), await requireRole('SUPER_ADMIN'), parsed.data)
+    const r = await lookupCourseCode(await getDb(), await requireRole('SUPER_ADMIN', 'EXECUTIVE'), parsed.data)
     return r ? { status: r.status, courseTitle: r.courseTitle, batchLabel: r.batchLabel, usedAt: r.usedAt?.toISOString() ?? null, usedBy: r.usedBy ? { fullName: r.usedBy.fullName, phone: r.usedBy.phone } : null } : null
   })
 }
@@ -291,7 +297,10 @@ export async function releaseCourseCodeAction(code: string, revokeEnrollment: bo
     const { releaseCourseCode } = await import('@/server/services/course-codes.service')
     return { released: await releaseCourseCode(await getDb(), await requireRole('SUPER_ADMIN'), parsed.data.code, { revokeEnrollment: parsed.data.revokeEnrollment }) }
   })
-  if (result.ok) revalidatePath('/admin/courses/codes')
+  if (result.ok) {
+    revalidatePath('/admin/courses/codes')
+    revalidatePath('/exec/courses')
+  }
   return result
 }
 

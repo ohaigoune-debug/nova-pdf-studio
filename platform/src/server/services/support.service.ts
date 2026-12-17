@@ -20,6 +20,12 @@ export const SUPPORT_STATUS_AR: Record<SupportStatus, string> = { OPEN: 'مفت�
 
 /** طاقم الدعم = المشرف العام فقط (الأستاذ ومساعده لا يريان التذاكر) */
 const isStaff = (actor: Actor) => actor.role === 'SUPER_ADMIN'
+/**
+ * مكتب الشكاوى: المشرف العام، و«المدير التنفيذي» (قرار المالك 17 ديسمبر 2026) يقرأ ويردّ ويغيّر الحالة،
+ * إلا الشكوى عن أستاذ (isSensitive) فتبقى للمشرف العام وحده. الإسناد وإيقاف المساعد للمشرف وحده.
+ */
+const isDesk = (actor: Actor) => isStaff(actor) || actor.role === 'EXECUTIVE'
+const STAFF_AUTHOR_ROLES = ['SUPER_ADMIN', 'EXECUTIVE']
 
 function assertSubject(s: string): string {
   const v = s.trim()
@@ -42,6 +48,7 @@ async function loadTicket(db: Db, id: string): Promise<SupportTicketRow> {
 /** هل يرى الفاعل هذه التذكرة؟ صاحبها دائماً؛ المشرف العام كل شيء */
 function canView(actor: Actor, t: SupportTicketRow): boolean {
   if (t.userId === actor.userId) return true
+  if (actor.role === 'EXECUTIVE') return !t.isSensitive
   return isStaff(actor)
 }
 
@@ -94,7 +101,7 @@ export async function replyTicket(db: Db, actor: Actor, ticketId: string, body: 
   const t = await loadTicket(db, ticketId)
   if (!canView(actor, t)) throw new AppError('TICKET_NOT_FOUND')
   const text = assertBody(body)
-  const staff = isStaff(actor)
+  const staff = isDesk(actor)
   const internal = Boolean(opts.internal)
   if (internal && !staff) throw new AppError('FORBIDDEN')
   if (t.status === 'CLOSED' && !staff) throw new AppError('TICKET_CLOSED')
@@ -176,7 +183,7 @@ export async function setTicketAiPaused(db: Db, actor: Actor, ticketId: string, 
 export async function setTicketStatus(db: Db, actor: Actor, ticketId: string, status: SupportStatus): Promise<void> {
   const t = await loadTicket(db, ticketId)
   if (!SUPPORT_STATUSES.includes(status)) throw new AppError('VALIDATION', { field: 'status' })
-  const staff = isStaff(actor)
+  const staff = isDesk(actor) && canView(actor, t)
   // صاحب التذكرة يستطيع إغلاقها أو إعادة فتحها فقط
   if (!staff) {
     if (t.userId !== actor.userId) throw new AppError('TICKET_NOT_FOUND')
@@ -238,7 +245,7 @@ export interface TicketView {
 export async function getTicket(db: Db, actor: Actor, ticketId: string): Promise<TicketView> {
   const t = await loadTicket(db, ticketId)
   if (!canView(actor, t)) throw new AppError('TICKET_NOT_FOUND')
-  const staff = isStaff(actor)
+  const staff = isDesk(actor)
   const [owner] = await db.select({ name: profiles.fullName, email: userEmailText, role: users.role }).from(users).leftJoin(profiles, eq(profiles.userId, users.id)).where(eq(users.id, t.userId)).limit(1)
   const assignee = t.assignedToUserId ? (await db.select({ name: profiles.fullName }).from(profiles).where(eq(profiles.userId, t.assignedToUserId)).limit(1))[0] : null
   const course = t.courseId ? (await db.select({ title: courses.title }).from(courses).where(eq(courses.id, t.courseId)).limit(1))[0] : null
@@ -252,7 +259,7 @@ export async function getTicket(db: Db, actor: Actor, ticketId: string): Promise
     .orderBy(supportMessages.createdAt)
   return {
     ticket: { ...t, ownerName: owner?.name ?? '—', ownerEmail: owner?.email ?? '', ownerRole: owner?.role ?? 'STUDENT', assigneeName: assignee?.name ?? null, courseTitle: course?.title ?? null, orderNumber: order?.number ?? null },
-    messages: msgs.map((m) => ({ id: m.id, authorUserId: m.authorUserId, authorName: m.isAi ? SUPPORT_AI_NAME : (m.authorName ?? (m.authorRole === 'SUPER_ADMIN' ? 'فريق الدعم' : '—')), isStaff: m.isAi || m.authorRole === 'SUPER_ADMIN', isInternal: m.isInternal, isAi: m.isAi, body: m.body, fileId: m.fileId, createdAt: m.createdAt })),
+    messages: msgs.map((m) => ({ id: m.id, authorUserId: m.authorUserId, authorName: m.isAi ? SUPPORT_AI_NAME : (m.authorName ?? (STAFF_AUTHOR_ROLES.includes(m.authorRole) ? 'فريق الدعم' : '—')), isStaff: m.isAi || STAFF_AUTHOR_ROLES.includes(m.authorRole), isInternal: m.isInternal, isAi: m.isAi, body: m.body, fileId: m.fileId, createdAt: m.createdAt })),
     staff
   }
 }
@@ -265,8 +272,9 @@ export interface AdminTicketRow extends TicketListRow {
 }
 
 export async function listTicketsAdmin(db: Db, actor: Actor, f: { status?: SupportStatus | null; kind?: SupportKind | null; assignedToUserId?: string | null; q?: string | null } = {}): Promise<AdminTicketRow[]> {
-  if (!isStaff(actor)) throw new AppError('FORBIDDEN')
+  if (!isDesk(actor)) throw new AppError('FORBIDDEN')
   const conds = []
+  if (!isStaff(actor)) conds.push(eq(supportTickets.isSensitive, false))
   if (f.status) conds.push(eq(supportTickets.status, f.status))
   if (f.kind) conds.push(eq(supportTickets.kind, f.kind))
   if (f.assignedToUserId) conds.push(eq(supportTickets.assignedToUserId, f.assignedToUserId))
@@ -286,7 +294,7 @@ export async function listTicketsAdmin(db: Db, actor: Actor, f: { status?: Suppo
 }
 
 export async function supportStats(db: Db, actor: Actor) {
-  if (!isStaff(actor)) throw new AppError('FORBIDDEN')
+  if (!isDesk(actor)) throw new AppError('FORBIDDEN')
   const [r] = await db
     .select({
       open: sql<number>`count(*) filter (where ${supportTickets.status} = 'OPEN')::int`,
@@ -296,6 +304,7 @@ export async function supportStats(db: Db, actor: Actor) {
       total: sql<number>`count(*)::int`
     })
     .from(supportTickets)
+    .where(isStaff(actor) ? undefined : eq(supportTickets.isSensitive, false))
   return { open: r?.open ?? 0, inProgress: r?.inProgress ?? 0, waiting: r?.waiting ?? 0, sensitive: r?.sensitive ?? 0, total: r?.total ?? 0 }
 }
 

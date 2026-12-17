@@ -3,8 +3,13 @@
  * إضافة قيمة جديدة = تعديل هنا + Migration بسيط لقيد CHECK.
  */
 
-/** CONTENT_UPLOADER: رافع محتوى يرى الدورات المسندة إليه فقط (course_staff) — 1 نوفمبر 2026 */
-export const USER_ROLES = ['SUPER_ADMIN', 'CONFIRMER', 'CONTENT_UPLOADER', 'MANAGER', 'POINT_OF_SALE', 'AFFILIATE', 'TEACHER', 'ASSISTANT', 'STUDENT', 'PUBLIC', 'PARENT'] as const
+/**
+ * CONTENT_UPLOADER: رافع محتوى يرى الدورات المسندة إليه فقط (course_staff) — 1 نوفمبر 2026
+ * EXECUTIVE: «المدير التنفيذي» (قرار المالك 17 ديسمبر 2026) — يرى تشغيل المنصة كله ما عدا المداخيل:
+ * الطابور والاتصالات، التلاميذ وتعطيلهم، الشكاوى (سوى الشكوى عن أستاذ)، الدفع الإلكتروني عملية عملية،
+ * الدورات والتفعيل اليدوي والأكواد. واجهته /exec وتطبيق أندرويد android-exec.
+ */
+export const USER_ROLES = ['SUPER_ADMIN', 'CONFIRMER', 'CONTENT_UPLOADER', 'MANAGER', 'EXECUTIVE', 'POINT_OF_SALE', 'AFFILIATE', 'TEACHER', 'ASSISTANT', 'STUDENT', 'PUBLIC', 'PARENT'] as const
 export type UserRole = (typeof USER_ROLES)[number]
 
 /** حالة عضوية مساعد الأستاذ في مساحة العمل */

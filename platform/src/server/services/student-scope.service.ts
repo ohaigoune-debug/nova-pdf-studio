@@ -194,7 +194,7 @@ export interface ScopeRequestRow extends ScopeRequestView {
 
 /** طابور عون التأكيد (والمشرف): المعلَّقة أولًا بالأقدم، ثم آخر القرارات */
 export async function listScopeRequests(db: Db, actor: Actor, status: 'PENDING' | 'DECIDED' = 'PENDING'): Promise<ScopeRequestRow[]> {
-  assertRole(actor, 'CONFIRMER', 'SUPER_ADMIN')
+  assertRole(actor, 'CONFIRMER', 'SUPER_ADMIN', 'EXECUTIVE')
   const decider = alias(profiles, 'decider')
   const rows = await db
     .select({ r: scopeChangeRequests, name: profiles.fullName, phone: profiles.phone, decidedBy: decider.fullName })
@@ -218,7 +218,7 @@ export async function pendingScopeRequestsCount(db: Db): Promise<number> {
  * طلب غير معلَّق (قُرّر أو سُحب) لا يتغيّر.
  */
 export async function decideScopeRequest(db: Db, actor: Actor, id: string, decision: { approve: boolean; note?: string | null }): Promise<ScopeRequestView> {
-  assertRole(actor, 'CONFIRMER', 'SUPER_ADMIN')
+  assertRole(actor, 'CONFIRMER', 'SUPER_ADMIN', 'EXECUTIVE')
   assertUuid(id, 'NOT_FOUND')
   const note = decision.note?.trim().slice(0, 300) || null
   if (!decision.approve && !note) throw new AppError('VALIDATION', { field: 'note' })

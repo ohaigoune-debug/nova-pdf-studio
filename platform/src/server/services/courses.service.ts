@@ -326,7 +326,7 @@ function courseCountColumns() {
 }
 
 export async function listCoursesAdmin(db: Db, actor: Actor): Promise<CourseListItem[]> {
-  assertRole(actor, 'SUPER_ADMIN')
+  assertRole(actor, 'SUPER_ADMIN', 'EXECUTIVE')
   return db
     .select({
       id: courses.id,
@@ -477,7 +477,7 @@ export async function listCourseWorkspaces(db: Db, actor: Actor) {
 
 /** بحث عن تلميذ بالبريد أو الهاتف أو الاسم (للتفعيل اليدوي) */
 export async function searchStudents(db: Db, actor: Actor, query: string, limit = 20) {
-  assertRole(actor, 'SUPER_ADMIN')
+  assertRole(actor, 'SUPER_ADMIN', 'EXECUTIVE')
   const q = query.trim()
   if (q.length < 2) return []
   const like = `%${q}%`
@@ -509,7 +509,7 @@ export interface EnrollInput {
  * يضمن عضوية الفوج الخلفي. `actor` = null للنظام (webhook التوصيل، المهام).
  */
 export async function enrollStudent(db: Db, actor: Actor | null, input: EnrollInput): Promise<CourseEnrollmentRow> {
-  if (actor) assertRole(actor, 'SUPER_ADMIN')
+  if (actor) assertRole(actor, 'SUPER_ADMIN', 'EXECUTIVE')
   if (!ENROLLMENT_SOURCES.includes(input.source)) throw new AppError('VALIDATION', { field: 'source' })
   assertUuid(input.studentId, 'NOT_FOUND')
   const course = await loadCourse(db, input.courseId)
