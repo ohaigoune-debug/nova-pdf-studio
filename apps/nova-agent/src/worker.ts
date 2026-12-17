@@ -33,7 +33,21 @@ export function isPedagogy(t: string): boolean {
   })
 }
 
+/** سؤال عن شكل الحصص (مباشرة/مسجّلة/عددها) — جوابه ثابت في قاعدة المعرفة، لا يحتاج أدوات حية (17 ديسمبر) */
+const SESSION_FORMAT_RE = /(مباشر|مسجل|لايف|ليف|\blive\b|حصه|حصص|direct|enregistr|s[ée]ances?)/
+const OWN_DATA_RE = /(تاعي|ديالي|حسابي|دورتي|طلبي|طلبيتي|اشتراكي|mon |ma |mes )/
+export function isSessionFormatQuestion(text: string): boolean {
+  const t = text.toLowerCase().replace(/[ً-ْـ]/g, '').replace(/ة/g, 'ه')
+  return SESSION_FORMAT_RE.test(t) && !OWN_DATA_RE.test(t) && !isPriceQuestion(text)
+}
+
 export function classifyIntent(text: string): IntentClass {
+  const base = classifyIntentRaw(text)
+  // «الدورة مباشرة ولا مسجّلة؟» ليست طلب سعر ولا بيانات تلميذ: تمر إلى الجواب المعتمد
+  return (base === 'sales' || base === 'student_data') && isSessionFormatQuestion(text) ? 'general' : base
+}
+
+function classifyIntentRaw(text: string): IntentClass {
   const t = text.toLowerCase()
   if (/(سعر|سوم|شحال|بكم|prix|combien|عرض|offre|كيفاش نطلب|commander|الدورة|cours|اشتراك سنوي)/.test(t) && !/(تاعي|ديالي|mon |ma )/.test(t)) return 'sales'
   if (/(اشتراك|طلبي|طلبية|الطلبية|commande|abonnement|الكتب ماوصلو|ليفرور|livraison|حسابي|دورتي)/.test(t)) return 'student_data'
@@ -59,6 +73,16 @@ export async function loadEngineSettings(db: Db): Promise<EngineSettings> {
 export async function settingNumber(db: Db, key: string, dflt: number): Promise<number> {
   const v = (await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key=$1`, [key])).rows[0]?.value
   return typeof v === 'number' && Number.isFinite(v) ? v : dflt
+}
+
+/**
+ * وضع الرد (قرار المالك 17 ديسمبر 2026): «claude_only» هو الافتراضي — لا رد آلي إطلاقًا (لا قاعدة معرفة قديمة،
+ * ولا قوالب، ولا أسعار آلية، ولا نموذج محلي)، وكل رسالة تنتظر Claude عبر MCP في get_review_batch.
+ * «auto» يعيد السلوك القديم، ولا يُفعَّل إلا بإعداد صريح reply.mode="auto".
+ */
+export async function replyMode(db: Db): Promise<'claude_only' | 'auto'> {
+  const v = (await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key='reply.mode'`)).rows[0]?.value
+  return v === 'auto' ? 'auto' : 'claude_only'
 }
 
 async function killSwitch(db: Db) {
@@ -103,7 +127,7 @@ export async function processReply(payload: { conversationId: string; idempotenc
   // حالة الحراس من القاعدة
   const answered = (await db.query(`SELECT 1 FROM messages WHERE idempotency_key=$1`, [`bot:${payload.idempotencyKey}`])).rows.length > 0
   const recent = (await db.query<{ author: string; text: string | null; created_at: Date }>(`SELECT author, text, created_at FROM messages WHERE conversation_id=$1 AND created_at > $2::timestamptz - interval '10 minutes' AND idempotency_key <> $3 ORDER BY created_at`, [conv.id, now, payload.idempotencyKey])).rows
-  const g = guard(
+  const runGuard = (kill: boolean) => guard(
     { idempotencyKey: payload.idempotencyKey, text: msg.text, hasAttachments: Array.isArray(msg.attachments) && msg.attachments.length > 0, now },
     {
       recentUserTexts: recent.filter((r) => r.author === 'user' && r.text).map((r) => ({ text: r.text!, at: new Date(r.created_at) })),
@@ -113,8 +137,23 @@ export async function processReply(payload: { conversationId: string; idempotenc
       lastUserMessageAt: new Date(msg.created_at),
       processedKeys: new Set(answered ? [payload.idempotencyKey] : [])
     },
-    { ...DEFAULT_GUARDS, killSwitch: await killSwitch(db) }
+    { ...DEFAULT_GUARDS, killSwitch: kill }
   )
+
+  // Claude وحده: لا يُرسل شيء آليًا. الإيقاف العام (kill_switch) لا يُسقط الرسالة هنا، لأنه لا يوجد ما يُوقف،
+  // ولو أسقطها لما وصلت إلى Claude. ورسالة تصل والمدير يرد بنفسه تُعرض على Claude أيضًا (يرى رد المدير في السجل).
+  if ((await replyMode(db)) === 'claude_only') {
+    const cg = runGuard(false)
+    if (cg.action === 'skip' && cg.reason !== 'HUMAN_ACTIVE') return `skipped:${cg.reason}`
+    if (cg.action === 'to_human') {
+      await escalate(db, conv.id, cg.reason)
+      return 'human'
+    }
+    await db.query(`UPDATE conversations SET awaiting_claude_since=coalesce(awaiting_claude_since, $2), updated_at=now() WHERE id=$1`, [conv.id, now])
+    return 'deferred_to_claude'
+  }
+
+  const g = runGuard(await killSwitch(db))
   if (g.action === 'skip') return `skipped:${g.reason}`
   if (g.action === 'to_human') {
     await escalate(db, conv.id, g.reason)

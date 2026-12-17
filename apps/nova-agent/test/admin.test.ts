@@ -32,6 +32,7 @@ const call = async (method: string, path: string, body?: unknown, auth = true) =
 
 beforeAll(async () => {
   db = await createDb('pglite://memory')
+  await db.query(`INSERT INTO settings (key, value) VALUES ('reply.mode', '"auto"') ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`)
   const ledger = new DbLedger(db)
   const backend = makeBackend(db, platform)
   const mcp = createMcp(db, backend, dbCallLogger(db), { publicUrl: 'https://agent.madrasadz.com', ownerPassword: PW })

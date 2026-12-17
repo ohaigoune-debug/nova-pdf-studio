@@ -327,5 +327,23 @@ export const MIGRATIONS: string[] = [
     error text
   );
   CREATE INDEX teacher_runs_kind_idx ON teacher_runs (kind, started_at DESC)
+    `,
+  // 17 ديسمبر: قاعدة المعرفة المعتمدة (أسئلة وأجوبة يعتمدها المالك) — يجيب منها Claude وحده عبر MCP
+  `
+  CREATE TABLE kb_entries (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug text NOT NULL UNIQUE,
+    topic text NOT NULL,
+    title text NOT NULL,
+    kind text NOT NULL DEFAULT 'answer' CHECK (kind IN ('answer','rule')),
+    questions jsonb NOT NULL DEFAULT '[]',
+    answer text NOT NULL,
+    notes text,
+    status text NOT NULL DEFAULT 'approved' CHECK (status IN ('approved','archived')),
+    updated_by text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX kb_entries_topic_idx ON kb_entries (topic, slug)
   `
 ]

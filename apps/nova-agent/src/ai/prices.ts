@@ -14,7 +14,13 @@ const norm = (t: string) =>
     .replace(/ة/g, 'ه')
 
 const PRICE_RE = /(بكم|بشحال|شحال|قداش|سعر|ثمن|اسعار|الاسعار|تمن|prix|combien|tarif|price)/
-export const isPriceQuestion = (text: string) => PRICE_RE.test(norm(text))
+/** «شحال من حصة؟» / «combien de séances» سؤال عن العدد لا عن السعر (17 ديسمبر) — إلا إن ذُكر السعر صراحة */
+const COUNT_RE = /(^|\s)(شحال|قداش|كم|combien)\s+(من\s+|de\s+|d['’]\s*)?(ال)?(حصه|حصص|درس|دروس|seances?|séances?|lives?|لايف)/
+const EXPLICIT_PRICE_RE = /(سعر|ثمن|اسعار|تمن|prix|tarif|price|دج|دينار|\bda\b)/
+export const isPriceQuestion = (text: string) => {
+  const t = norm(text)
+  return PRICE_RE.test(t) && !(COUNT_RE.test(t) && !EXPLICIT_PRICE_RE.test(t))
+}
 
 export type StreamGroup = 'sci' | 'lit'
 export function streamOf(text: string): StreamGroup | null {

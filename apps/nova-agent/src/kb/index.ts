@@ -73,12 +73,18 @@ export interface KbHit {
 export async function searchFaq(db: Db, question: string): Promise<KbHit | null> {
   const rows = (await db.query<{ id: string; title: string; questions: string | null; answer: string | null }>(`SELECT id, title, questions, answer FROM kb_documents WHERE kind='faq' AND status='approved' AND answer IS NOT NULL`)).rows
   let best: KbHit | null = null
+  let bestSpec = 0
   for (const r of rows) {
     const variants = [r.title, ...(r.questions ?? '').split('\n')].map((x) => x.trim()).filter(Boolean)
     for (const v of variants) {
       // «*كلمة»: كلمة مفتاحية وحدها تكفي (zoom، زووم…) في رسالة قصيرة
       const score = v.startsWith('*') ? keywordHit(question, v.slice(1)) : Math.max(similarity(question, v), coverage(question, v))
-      if (!best || score > best.score) best = { documentId: r.id, title: r.title, answer: r.answer!, score }
+      // عند التساوي تفوز الصيغة الأدق (كلمات أكثر): «الدروس مسجلة ولا مباشرة» ≠ «الدروس مسجلة»
+      const spec = v.startsWith('*') ? 1 : new Set(tokens(v)).size
+      if (!best || score > best.score || (score > 0 && score === best.score && spec > bestSpec)) {
+        best = { documentId: r.id, title: r.title, answer: r.answer!, score }
+        bestSpec = spec
+      }
     }
   }
   return best

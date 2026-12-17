@@ -1,6 +1,6 @@
 # NOVA AGENT — أدوات MCP
 
-> مولَّد آليًّا من `src/policy/catalog.ts` (46 أداة). لا تعدّله يدويًا.
+> مولَّد آليًّا من `src/policy/catalog.ts` (48 أداة). لا تعدّله يدويًا.
 
 **العنوان:** `https://agent.madrasadz.com/mcp` — OAuth 2.0 (Authorization Code + PKCE، تسجيل عميل ديناميكي) كما في Nova Social.
 
@@ -66,8 +66,9 @@
 |---|---|---|---|---|---|---|
 | `list_pending_messages`<br>المحادثات التي تنتظر ردًّا أو تدخلًا. | قراءة | staff, admin | — | نعم | `{ channel: 'facebook' \| 'instagram' \| 'platform'?, limit: int = 30 }` | `{ conversations: { id: uuid, channel: string, lastText: string, waitingSince: ISO-date, needsHuman: boolean }[] }` |
 | `get_conversation_history`<br>رسائل محادثة واحدة. | قراءة | staff, admin | — | نعم | `{ conversationId: uuid, limit: int = 50 }` | `{ messages: { from: 'user' \| 'bot' \| 'staff', text: string, at: ISO-date }[] }` |
-| `get_review_batch`<br>دفعة واحدة لإشراف Claude: كل المحادثات المنتظرة مع آخر رسائلها ومعطيات التلميذ المتحقَّق منه (مقنّعة) — نداء واحد بدل ثلاثة لكل محادثة. | قراءة | staff, admin | — | نعم | `{ limit: int = 40, historyPerConversation: int = 4 }` | `{ conversations: { id: uuid, channel: string, waitingSince: ISO-date, verified: boolean, studentSummary: string \| null, messages: { from: 'user' \| 'bot' \| 'staff', text: string }[] }[] }` |
-| `send_replies_batch`<br>إرسال عدة ردود يدوية دفعة واحدة (كل رد يوقف الرد الآلي في محادثته ويمر بالتنقية). تحويل محادثة للمدير بدل الرد: escalate=true. | كتابة آمنة | staff, admin | — | — | `{ replies: { conversationId: uuid, text: string?, escalate: boolean = false }[] }` | `{ sent: int, escalated: int, failed: string[] }` |
+| `get_review_batch`<br>دفعة واحدة لإشراف Claude: كل المحادثات المنتظرة مع آخر رسائلها ومعطيات التلميذ المتحقَّق منه (مقنّعة) — نداء واحد بدل ثلاثة لكل محادثة. | قراءة | staff, admin | — | نعم | `{ limit: int = 40, historyPerConversation: int = 4 }` | `{ rule: string?, conversations: { id: uuid, channel: string, waitingSince: ISO-date, verified: boolean, studentSummary: string \| null, messages: { from: 'user' \| 'bot' \| 'staff', text: string }[], knowledge: { slug: string, topic: string, title: string, kind: 'answer' \| 'rule', answer: string, notes: string \| null? }[]?, localDraft: { text: string, by: string \| null, note: string }? }[] }` |
+| `get_knowledge_base`<br>قاعدة المعرفة المعتمدة من المالك: المصدر الوحيد لأجوبة Claude على التلاميذ. بلا مدخلات = كل المداخل المعتمدة بالموضوع؛ query = أقرب المداخل لنص التلميذ؛ topic = موضوع واحد. kind=answer جواب يُرسل للتلميذ بلغته دون إضافة معلومة، kind=rule قاعدة لك لا تُرسل. ما ليس هنا يُحوَّل للمدير (escalate=true). | قراءة | staff, admin | — | — | `{ query: string?, topic: string?, limit: int = 100 }` | `{ rule: string, topics: string[], entries: { slug: string, topic: string, title: string, kind: 'answer' \| 'rule', answer: string, notes: string \| null?, questions: string[], score: number? }[] }` |
+| `send_replies_batch`<br>إرسال عدة ردود يدوية دفعة واحدة (كل رد يمر بالتنقية). text بلا escalate = رد يُرسل للزبون كما هو، فاكتبه للزبون مباشرة. escalate=true = تحويل للمدير: text عندها ملاحظة داخلية للمدير وحده تظهر في التطبيق ولا تُرسل للزبون أبدًا، والزبون يتلقى سطرًا محايدًا ثابتًا من الخادم. أي نص يشبه ملاحظة داخلية (بضمير الغائب عن الزبون، أو يذكر الأدوات/المدير/التحويل) لا يُرسل ويُعامل كتحويل. | كتابة آمنة | staff, admin | — | — | `{ replies: { conversationId: uuid, text: string?, escalate: boolean = false }[] }` | `{ sent: int, escalated: int, failed: string[] }` |
 | `send_social_reply`<br>ردّ يدوي (يوقف الرد الآلي في المحادثة تلقائيًا). | كتابة آمنة | staff, admin | — | — | `{ conversationId: uuid, text: string }` | `{ messageId: string }` |
 | `reply_to_comment`<br>رد عام على تعليق — يُرفض إن حوى معطيات شخصية. | كتابة آمنة | staff, admin | — | — | `{ commentId: string, text: string }` | `{ replyId: string }` |
 | `assign_conversation`<br>إسناد محادثة لموظف. | كتابة آمنة | staff, admin | — | — | `{ conversationId: uuid, staffId: uuid }` | `{ ok: true }` |
@@ -78,6 +79,7 @@
 
 | الأداة | الوصول | المستدعون | تحقق التلميذ | شخصية | المدخلات | المخرجات |
 |---|---|---|---|---|---|---|
+| `update_knowledge_base`<br>إضافة أو تحديث مداخل قاعدة المعرفة المعتمدة (بالمعرّف slug)، أو أرشفة مدخل. للمالك: أضف فقط أجوبة اعتمدها المالك بنفسه. الجواب بلا أسعار (الأسعار من أدوات الأسعار) وبلا روابط. | كتابة آمنة | admin | — | — | `{ entries: { slug: string, topic: string, title: string, kind: 'answer' \| 'rule' = "answer", questions: string[] = [], answer: string, notes: string? }[] = [], archive: string[] = [] }` | `{ created: int, updated: int, archived: int }` |
 | `get_daily_report`<br>تقرير اليوم (بتوقيت الجزائر). | قراءة | admin | — | — | `{ date: string? }` | `{ conversations: int, autoResolvedPct: number, topQuestions: string[], techIssues: string[], topCourses: string[], stuck: int, aiCostUsd: number, kbSuggestions: string[] }` |
 | `get_weekly_report`<br>تقرير الأسبوع. | قراءة | admin | — | — | `{ date: string? }` | `{ conversations: int, autoResolvedPct: number, topQuestions: string[], techIssues: string[], topCourses: string[], stuck: int, aiCostUsd: number, kbSuggestions: string[] }` |
 | `get_common_questions`<br>الأسئلة الأكثر تكرارًا. | قراءة | staff, admin | — | — | `{ days: int = 7 }` | `{ items: { question: string, count: int }[] }` |

@@ -10,13 +10,14 @@ import { hasPersonalData, redact } from '../policy/redact.js'
 import type { PlatformClient } from '../platform/client.js'
 import type { ToolBackend } from './executor.js'
 import { notifyAdmin } from '../notify/apns.js'
+import { archiveCurated, listCurated, rankCurated, upsertCurated, CuratedError } from '../kb/curated.js'
 
 type In = Record<string, any>
 
 export const LOCAL_TOOLS = new Set([
   'diagnose_login_issue', 'diagnose_video_issue', 'escalate_to_human', 'request_admin_approval',
   'list_pending_messages', 'get_conversation_history', 'get_review_batch', 'send_social_reply', 'send_replies_batch', 'reply_to_comment',
-  'assign_conversation', 'pause_auto_reply', 'resume_auto_reply',
+  'assign_conversation', 'pause_auto_reply', 'resume_auto_reply', 'get_knowledge_base', 'update_knowledge_base',
   'get_daily_report', 'get_weekly_report', 'get_common_questions', 'get_unresolved_issues', 'get_sales_statistics', 'get_agent_performance', 'get_pending_approvals'
 ])
 
@@ -24,6 +25,10 @@ const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : new Date(Stri
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export class ToolError extends Error {}
+
+/** ما يقوله الخادم لـ Claude مع كل دفعة: الجواب من قاعدة المعرفة المعتمدة وحدها */
+export const KB_ONLY_RULE =
+  'أجب التلاميذ من قاعدة المعرفة المعتمدة وحدها (knowledge / get_knowledge_base)، وبالأسعار من get_course_price أو get_current_offers فقط. كيّف الجواب بلغة التلميذ واختصره دون أن تضيف معلومة ليست فيه. ما لا تجد جوابه فيها لا تجب عنه من عندك: escalate=true بملاحظة داخلية تذكر السؤال. لا روابط للدورات أو الدفع، ولا تخفيض.'
 
 async function conversationChannel(db: Db, id: string): Promise<string | undefined> {
   const r = await db.query<{ channel: string }>('SELECT channel FROM conversations WHERE id=$1', [id])
@@ -172,6 +177,7 @@ export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel
             )
           ).rows
           const out = []
+          const kb = await listCurated(db)
           for (const c of convs) {
             const msgs = (await db.query<{ author: string; text: string | null }>(`SELECT author, text FROM (SELECT * FROM messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT $2) x ORDER BY created_at ASC`, [c.id, i.historyPerConversation ?? 4])).rows
             let verified = false
@@ -186,9 +192,31 @@ export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel
             } catch {
               // المنصة غير متاحة: نعرض المحادثة دون ملخص بدل إسقاطها
             }
-            out.push({ id: c.id, channel: c.channel, waitingSince: iso(c.since), verified, studentSummary, messages: msgs.map((m) => ({ from: m.author, text: redact(m.text ?? '(مرفق)') })), ...(c.draft_text ? { localDraft: { text: c.draft_text, by: c.draft_provider, note: 'مسودة النموذج المحلي — لم تُرسل. أرسلها كما هي أو صحّحها.' } } : {}) })
+            // المداخل المعتمدة الأقرب لآخر رسائل التلميذ (الكاملة في get_knowledge_base)
+            const userText = msgs.filter((m) => m.author === 'user' && m.text).slice(-2).map((m) => m.text).join('\n')
+            const knowledge = rankCurated(kb, userText, 3).map((e) => ({ slug: e.slug, topic: e.topic, title: e.title, kind: e.kind, answer: e.answer, notes: e.notes }))
+            out.push({ id: c.id, channel: c.channel, waitingSince: iso(c.since), verified, studentSummary, messages: msgs.map((m) => ({ from: m.author, text: redact(m.text ?? '(مرفق)') })), knowledge, ...(c.draft_text ? { localDraft: { text: c.draft_text, by: c.draft_provider, note: 'مسودة النموذج المحلي — لم تُرسل. أرسلها كما هي أو صحّحها.' } } : {}) })
           }
-          return { conversations: out }
+          return { rule: KB_ONLY_RULE, conversations: out }
+        }
+        case 'get_knowledge_base': {
+          const all = await listCurated(db, { topic: i.topic })
+          const topics = [...new Set((await listCurated(db)).map((e) => e.topic))]
+          const entries = i.query ? rankCurated(all, String(i.query), i.limit ?? 100, 0.15) : all.slice(0, i.limit ?? 100)
+          return { rule: KB_ONLY_RULE, topics, entries }
+        }
+        case 'update_knowledge_base': {
+          if (ctx.caller !== 'admin') throw new ToolError('ADMIN_ONLY')
+          try {
+            const r = await upsertCurated(db, i.entries ?? [], actorOf(ctx))
+            let archived = 0
+            for (const slug of (i.archive ?? []) as string[]) if (await archiveCurated(db, slug, actorOf(ctx))) archived++
+            await db.query(`INSERT INTO audit_log (actor, action, details) VALUES ($1,$2,$3)`, [actorOf(ctx), tool, JSON.stringify({ slugs: (i.entries ?? []).map((e: { slug: string }) => e.slug), archive: i.archive ?? [] })])
+            return { ...r, archived }
+          } catch (e) {
+            if (e instanceof CuratedError) throw new ToolError(e.message)
+            throw e
+          }
         }
         case 'send_social_reply':
           return { messageId: await staffReply(db, i.conversationId, String(i.text), actorOf(ctx)) }

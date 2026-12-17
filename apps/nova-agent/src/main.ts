@@ -20,11 +20,16 @@ import { pullPlatformInbox } from './platform/inbox.js'
 import { platformClient as teacherClient } from './teacher/client.js'
 import { loadSettings as loadTeacherSettings } from './teacher/settings.js'
 import { syncOnce as teacherSync } from './teacher/sync.js'
+import { seedCurated } from './kb/curated.js'
+import { CURATED_SEED } from './kb/curated-seed.js'
 
 const env = (k: string, d = '') => process.env[k] ?? d
 
 async function main() {
   const db = await createDb(env('DATABASE_URL', 'pglite://./data/nova-agent'))
+  // قاعدة المعرفة المعتمدة: تُزرع المداخل الناقصة فقط (لا تمسّ تعديلات المالك)
+  const seeded = await seedCurated(db, CURATED_SEED).catch((e) => (console.error('curated seed failed', e), 0))
+  if (seeded) console.log(`curated kb: ${seeded} new entries`)
   const platform = platformClient({ baseUrl: env('PLATFORM_BASE_URL', 'https://madrasadz.com'), serviceKey: env('PLATFORM_SERVICE_KEY') })
   const backend = makeBackend(db, platform)
   const logger = dbCallLogger(db)

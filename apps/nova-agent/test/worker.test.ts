@@ -53,6 +53,8 @@ beforeEach(async () => {
   fakeAnswer = 'الاشتراك السنوي 6900 دج (مع الكتب والتوصيل).'
   catalog = false
   await db.exec(`TRUNCATE conversations, messages, jobs, outbox, approvals, settings, inbound_events, mcp_calls, ai_usage CASCADE`)
+  // هذه الاختبارات تغطي السلوك القديم (الرد الآلي)؛ الافتراضي منذ 17 ديسمبر هو «Claude وحده» (test/claude-only.test.ts)
+  await db.query(`INSERT INTO settings (key, value) VALUES ('reply.mode', '"auto"')`)
 })
 
 describe('مسار الاشتراك: Claude عبر MCP أولًا ثم المحلي بعد المهلة', () => {
