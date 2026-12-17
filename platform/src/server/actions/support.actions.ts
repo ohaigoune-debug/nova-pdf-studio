@@ -15,9 +15,11 @@ const optUuid = z.string().uuid().nullish()
 const revalidate = (ticketId?: string) => {
   revalidatePath('/student/support')
   revalidatePath('/admin/support')
+  revalidatePath('/exec/support')
   if (ticketId) {
     revalidatePath(`/student/support/${ticketId}`)
     revalidatePath(`/admin/support/${ticketId}`)
+    revalidatePath(`/exec/support/${ticketId}`)
   }
 }
 

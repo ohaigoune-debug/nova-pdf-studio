@@ -48,7 +48,7 @@ export interface GenerateCourseCodesInput {
 }
 
 export async function generateCourseCodes(db: Db, actor: Actor, input: GenerateCourseCodesInput): Promise<{ batchId: string; courseTitle: string; codes: string[] }> {
-  assertRole(actor, 'SUPER_ADMIN')
+  assertRole(actor, 'SUPER_ADMIN', 'EXECUTIVE')
   assertUuid(input.courseId, 'COURSE_NOT_FOUND')
   const count = Math.floor(input.count)
   if (!Number.isFinite(count) || count < 1 || count > 1000) throw new AppError('VALIDATION', { field: 'count' })
@@ -91,7 +91,7 @@ export interface CourseCodeBatch {
 
 /** الدفعات (لكل الدورات أو لدورة) مع عدد المستعمل والمعطَّل */
 export async function listCourseCodeBatches(db: Db, actor: Actor, courseId?: string | null): Promise<CourseCodeBatch[]> {
-  assertRole(actor, 'SUPER_ADMIN')
+  assertRole(actor, 'SUPER_ADMIN', 'EXECUTIVE')
   if (courseId) assertUuid(courseId, 'COURSE_NOT_FOUND')
   const rows = await db
     .select({
@@ -115,7 +115,7 @@ export async function listCourseCodeBatches(db: Db, actor: Actor, courseId?: str
 
 /** تعطيل ما لم يُستعمل من دفعة (ضياع ورقة الأكواد مثلاً) */
 export async function disableCourseCodeBatch(db: Db, actor: Actor, batchId: string): Promise<number> {
-  assertRole(actor, 'SUPER_ADMIN')
+  assertRole(actor, 'SUPER_ADMIN', 'EXECUTIVE')
   assertUuid(batchId, 'NOT_FOUND')
   const rows = await db.update(courseCodes).set({ status: 'DISABLED' }).where(and(eq(courseCodes.batchId, batchId), eq(courseCodes.status, 'ACTIVE'))).returning({ id: courseCodes.id })
   await writeAudit(db, { actorUserId: actor.userId, workspaceId: null, action: 'course.codes_disable', entityType: 'course_code_batch', entityId: batchId, newValue: { disabled: rows.length } })
@@ -167,7 +167,7 @@ export interface CourseCodeLookup {
 
 /** المشرف يبحث عن كود (شكوى «الكود مستعمل»): لأي دورة، هل استُعمل، متى، ومن استعمله */
 export async function lookupCourseCode(db: Db, actor: Actor, raw: string): Promise<CourseCodeLookup | null> {
-  assertRole(actor, 'SUPER_ADMIN')
+  assertRole(actor, 'SUPER_ADMIN', 'EXECUTIVE')
   const code = normalizeEnrollmentCode(raw)
   if (!/^\d{11}$/.test(code)) return null
   const [r] = await db

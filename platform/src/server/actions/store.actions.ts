@@ -128,7 +128,7 @@ export async function setOrderStatusAction(id: string, status: (typeof ORDER_STA
   const parsed = z.object({ id: uuid, status: z.enum(ORDER_STATUSES), reason: z.string().max(300).nullish(), adminNote: z.string().max(500).nullish(), shippingDzd: z.number().int().min(0).max(100_000).nullish() }).safeParse({ id, status, ...(opts ?? {}) })
   if (!parsed.success) return failValidation(parsed.error)
   const result = await runAction(async () => {
-    await setOrderStatus(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER'), parsed.data.id, parsed.data.status, { reason: parsed.data.reason ?? null, adminNote: parsed.data.adminNote, shippingDzd: parsed.data.shippingDzd ?? null })
+    await setOrderStatus(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'), parsed.data.id, parsed.data.status, { reason: parsed.data.reason ?? null, adminNote: parsed.data.adminNote, shippingDzd: parsed.data.shippingDzd ?? null })
     return undefined
   })
   if (result.ok) {
@@ -149,7 +149,7 @@ export async function sendActivationCodeAction(orderId: string, phone?: string |
   const parsed = z.object({ orderId: uuid, phone: z.string().trim().max(20).nullish() }).safeParse({ orderId, phone })
   if (!parsed.success) return failValidation(parsed.error)
   return runAction(async () => {
-    const actor = await requireRole('SUPER_ADMIN', 'CONFIRMER')
+    const actor = await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
     const { sendActivationCode } = await import('@/server/services/course-activation.service')
     const r = await sendActivationCode(await getDb(), actor.userId, parsed.data.orderId, { phone: parsed.data.phone || null })
     return { phone: r.phone, codes: r.codes.map((c) => ({ courseTitle: c.courseTitle, code: c.code })), smsSent: r.smsSent }
@@ -163,7 +163,7 @@ export async function changeOrderStreamAction(orderId: string, streamId: string)
   const parsed = z.object({ orderId: uuid, streamId: uuid }).safeParse({ orderId, streamId })
   if (!parsed.success) return failValidation(parsed.error)
   const result = await runAction(async () => {
-    await changeOrderStream(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER'), parsed.data.orderId, parsed.data.streamId)
+    await changeOrderStream(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'), parsed.data.orderId, parsed.data.streamId)
     return undefined
   })
   if (result.ok) revalidateOrders(orderId)
@@ -176,7 +176,7 @@ export async function adjustOrderAmountAction(orderId: string, input: { subtotal
   const parsed = z.object({ orderId: uuid, subtotalDzd: amount, shippingDzd: amount, reason: reasonSchema }).safeParse({ orderId, ...input })
   if (!parsed.success) return failValidation(parsed.error)
   const result = await runAction(async () => {
-    await adjustOrderAmount(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER'), parsed.data.orderId, { subtotalDzd: parsed.data.subtotalDzd ?? null, shippingDzd: parsed.data.shippingDzd ?? null, reason: parsed.data.reason })
+    await adjustOrderAmount(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'), parsed.data.orderId, { subtotalDzd: parsed.data.subtotalDzd ?? null, shippingDzd: parsed.data.shippingDzd ?? null, reason: parsed.data.reason })
     return undefined
   })
   if (result.ok) revalidateOrders(orderId)
@@ -188,7 +188,7 @@ export async function banOrderCustomerAction(orderId: string, reason: string): P
   const parsed = z.object({ orderId: uuid, reason: reasonSchema }).safeParse({ orderId, reason })
   if (!parsed.success) return failValidation(parsed.error)
   const result = await runAction(async () => {
-    const r = await banOrderCustomer(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER'), parsed.data.orderId, parsed.data.reason)
+    const r = await banOrderCustomer(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'), parsed.data.orderId, parsed.data.reason)
     return { cancelledOrders: r.cancelledOrders }
   })
   if (result.ok) revalidateOrders(orderId)
@@ -203,7 +203,7 @@ export async function editOrderCustomerAction(orderId: string, input: { customer
   if (!parsed.success) return failValidation(parsed.error)
   const { orderId: id, ...patch } = parsed.data
   const result = await runAction(async () => {
-    await updateOrderCustomer(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER'), id, patch)
+    await updateOrderCustomer(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'), id, patch)
     return undefined
   })
   if (result.ok) revalidateOrders(id)
@@ -215,7 +215,7 @@ export async function activateOrderNowAction(orderId: string): Promise<ActionRes
   const parsed = uuid.safeParse(orderId)
   if (!parsed.success) return failValidation(parsed.error)
   const result = await runAction(async () => {
-    await activateOrderNow(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER'), parsed.data)
+    await activateOrderNow(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'), parsed.data)
     return undefined
   })
   if (result.ok) revalidateOrders(parsed.data)
@@ -252,7 +252,7 @@ export async function releaseOrdersAction(input: { orderIds?: string[] | null; f
   const parsed = z.object({ orderIds: z.array(uuid).min(1).max(300).nullish(), forUserId: optUuid }).safeParse(input)
   if (!parsed.success) return failValidation(parsed.error)
   const result = await runAction(async () => {
-    const released = await releaseOrders(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER'), { orderIds: parsed.data.orderIds ?? null, forUserId: parsed.data.forUserId ?? null })
+    const released = await releaseOrders(await getDb(), await requireRole('SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'), { orderIds: parsed.data.orderIds ?? null, forUserId: parsed.data.forUserId ?? null })
     return { released }
   })
   if (result.ok) revalidateQueue()

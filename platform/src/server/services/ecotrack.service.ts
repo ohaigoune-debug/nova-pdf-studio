@@ -94,7 +94,7 @@ export async function ecotrackClient(db: Db, opts: { fetchImpl?: typeof fetch; i
 
 /** قدرة إرسال فقط؛ لا رابط المنصة ولا تلميح المفتاح أو إعداداته للموظف. */
 export async function ecotrackOperatorStatus(db: Db, actor: Actor): Promise<{ enabled: boolean }> {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   return { enabled: Boolean(await ecotrackClient(db)) }
 }
 
@@ -204,7 +204,7 @@ async function releaseEcotrackSend(db: Db, orderId: string): Promise<void> {
 
 /** ينشئ الطرد عند EcoTrack لطلب مؤكَّد يحتاج شحناً، ويحفظ رقم التتبّع وينقله إلى «في الطريق» */
 export async function sendOrderToEcotrack(db: Db, actor: Actor | null, orderId: string, fetchImpl?: typeof fetch): Promise<{ tracking: string }> {
-  if (actor) assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  if (actor) assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   assertUuid(orderId, 'ORDER_NOT_FOUND')
   const client = await ecotrackClient(db, { fetchImpl })
   if (!client) throw new AppError('ECOTRACK_NOT_CONFIGURED')

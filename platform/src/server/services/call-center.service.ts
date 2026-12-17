@@ -780,7 +780,7 @@ export async function simulateFromDashboard(db: Db, actor: Actor): Promise<{ pla
 
 /* ───────────────────────── لوحة الموظف ───────────────────────── */
 
-const STAFF = ['SUPER_ADMIN', 'CONFIRMER'] as const
+const STAFF = ['SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE'] as const
 
 export interface CallCenterOverview {
   mode: CcMode

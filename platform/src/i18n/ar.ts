@@ -126,7 +126,7 @@ const ar = {
     SUPER_ADMIN: 'مشرف عام',
     TEACHER: 'أستاذ',
     CONFIRMER: 'موظف تأكيد الطلبات', CONTENT_UPLOADER: 'رافع محتوى', ASSISTANT: 'مساعد أستاذ',
-    MANAGER: 'مدير العمليات', POINT_OF_SALE: 'نقطة بيع', AFFILIATE: 'مسوّق بالعمولة',
+    MANAGER: 'مدير العمليات', EXECUTIVE: 'مدير تنفيذي', POINT_OF_SALE: 'نقطة بيع', AFFILIATE: 'مسوّق بالعمولة',
     STUDENT: 'طالب',
     PUBLIC: 'زائر',
     PARENT: 'ولي أمر'

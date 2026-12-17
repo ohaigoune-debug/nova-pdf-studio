@@ -10,10 +10,11 @@ export function EmployeeForm() {
   const [state, action] = useActionState(createConfirmerAction, null)
   return (
     <form action={action} className="space-y-4">
-      <Field label="الدور" htmlFor="employee-role" hint="مدير العمليات: نقاط البيع، والباقات، والأكواد، والمال المستلَم — بلا إعدادات ولا محتوى ولا أسعار.">
+      <Field label="الدور" htmlFor="employee-role" hint="مدير العمليات: نقاط البيع، والباقات، والأكواد، والمال المستلَم — بلا إعدادات ولا محتوى ولا أسعار. المدير التنفيذي: تطبيقه madrasadz.com/exec — الطابور والاتصالات والتلاميذ والشكاوى والدفع الإلكتروني والدورات والأكواد، بلا مداخيل ولا إعدادات.">
         <Select id="employee-role" name="role" defaultValue="CONFIRMER">
           <option value="CONFIRMER">موظف تأكيد الطلبات</option>
           <option value="MANAGER">مدير العمليات</option>
+          <option value="EXECUTIVE">مدير تنفيذي (كل شيء ما عدا المداخيل)</option>
         </Select>
       </Field>
       <Field label="الاسم الكامل" htmlFor="employee-name" error={fieldError(state, 'fullName')}><Input id="employee-name" name="fullName" required minLength={3} maxLength={120} autoComplete="name" /></Field>

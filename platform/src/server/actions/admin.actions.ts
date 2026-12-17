@@ -33,11 +33,14 @@ export async function createTeacherAction(_prev: ActionResult | null, formData: 
 
 export async function setUserStatusAction(userId: string, status: 'ACTIVE' | 'DISABLED'): Promise<ActionResult> {
   const result = await runAction(async () => {
-    const actor = await requireRole('SUPER_ADMIN')
+    const actor = await requireRole('SUPER_ADMIN', 'EXECUTIVE')
     await setUserStatus(await getDb(), actor, userId, status)
     return undefined
   })
-  if (result.ok) revalidatePath('/admin', 'layout')
+  if (result.ok) {
+    revalidatePath('/admin', 'layout')
+    revalidatePath('/exec', 'layout')
+  }
   return result
 }
 

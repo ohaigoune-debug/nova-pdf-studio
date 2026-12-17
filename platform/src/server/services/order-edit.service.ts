@@ -43,7 +43,7 @@ async function lockEditable(tx: Db, orderId: string): Promise<OrderRow> {
  * يجب أن تكون الشعبة الجديدة من شعب الدورة — القاعدة نفسها التي يطبّقها الطلب عند إنشائه.
  */
 export async function changeOrderStream(db: Db, actor: Actor, orderId: string, streamId: string): Promise<OrderRow> {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   assertUuid(streamId, 'VALIDATION')
   return db.transaction(async (tx) => {
     const order = await lockEditable(tx, orderId)
@@ -76,7 +76,7 @@ export async function changeOrderStream(db: Db, actor: Actor, orderId: string, s
  * (محرّك الحالات يعيد حسابه بالطريقة نفسها). السبب إلزامي ويُحفظ في سجلّ التدقيق.
  */
 export async function adjustOrderAmount(db: Db, actor: Actor, orderId: string, input: { subtotalDzd?: number | null; shippingDzd?: number | null; reason: string }): Promise<OrderRow> {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   const reason = cleanReason(input.reason)
   const valid = (v: number | null | undefined) => v == null || (Number.isInteger(v) && v >= 0 && v <= MAX_AMOUNT_DZD)
   if (!valid(input.subtotalDzd)) throw new AppError('VALIDATION', { field: 'subtotalDzd' })
@@ -117,7 +117,7 @@ export interface OrderCustomerPatch {
  * «المبلغ» بسبب مسجَّل. القيمة القديمة والجديدة في سجلّ التدقيق.
  */
 export async function updateOrderCustomer(db: Db, actor: Actor, orderId: string, patch: OrderCustomerPatch): Promise<OrderRow> {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   const next: Partial<Pick<OrderRow, 'customerName' | 'phone' | 'wilayaId' | 'commune' | 'address'>> = {}
   if (patch.customerName != null) {
     const name = patch.customerName.trim().replace(/\s+/g, ' ')
@@ -159,7 +159,7 @@ export async function updateOrderCustomer(db: Db, actor: Actor, orderId: string,
  * في مرحلة التأكيد. للزبائن فقط (تلميذ/وليّ/عام)، لا للأساتذة ولا للطاقم. رفع الحظر للمشرف وحده.
  */
 export async function banOrderCustomer(db: Db, actor: Actor, orderId: string, reasonInput: string): Promise<{ userId: string; cancelledOrders: number }> {
-  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER')
+  assertRole(actor, 'SUPER_ADMIN', 'CONFIRMER', 'EXECUTIVE')
   const reason = cleanReason(reasonInput)
   assertUuid(orderId, 'ORDER_NOT_FOUND')
   const [order] = await db.select({ id: orders.id, number: orders.number, userId: orders.userId }).from(orders).where(eq(orders.id, orderId)).limit(1)
