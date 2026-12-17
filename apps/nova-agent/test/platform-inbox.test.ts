@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createAdminApi } from '../src/admin/api.js'
 import { DbLedger } from '../src/ai/ledger.js'
 import { createDb, type Db } from '../src/db/index.js'
-import { makeBackend, staffReply } from '../src/mcp/backend.js'
+import { ESCALATION_HOLDING_LINE, looksLikeInternalNote, makeBackend, staffReply } from '../src/mcp/backend.js'
 import { sendPending } from '../src/meta/sender.js'
 import { PlatformError, type PlatformClient } from '../src/platform/client.js'
 import { pullPlatformInbox, type InboxEvent } from '../src/platform/inbox.js'
@@ -121,22 +121,68 @@ describe('تبويب المنصة: الشكاوى والمكالمات', () => {
     expect(after.conversations).toHaveLength(0)
   })
 
-  it('send_replies_batch: نص مع تحويل يُرسل النص ثم يحوّل، والمحوَّلة لا تعود في الدفعة التالية', async () => {
+  it('send_replies_batch: نص مع تحويل = ملاحظة داخلية للمدير لا تُرسل، والزبون يتلقى السطر المحايد فقط، والمحوَّلة لا تعود في الدفعة التالية', async () => {
     events = [ticket('m1', '2026-12-16T19:00:00.000Z', { isFirst: true })]
     await pullPlatformInbox(db, platform)
     const [t] = await convs()
     const backend = makeBackend(db, platform)
     const ctx = { studentId: null, ctx: { caller: 'claude_mcp', conversationId: null, grant: null, now: new Date() } } as any
-    const res = (await backend.call('send_replies_batch', { replies: [{ conversationId: t.id, text: 'وصلنا طلبك، فريقنا يرد قريبًا', escalate: true }] }, ctx)) as any
+    const note = 'تلميذ يسأل عن موعد دروس الزوم. لا معلومة في الأدوات؛ يحتاج رد المدير.'
+    const res = (await backend.call('send_replies_batch', { replies: [{ conversationId: t.id, text: note, escalate: true }] }, ctx)) as any
     expect(res).toEqual({ sent: 1, escalated: 1, failed: [] })
     const [c] = await convs()
     expect(c.needs_human).toBe(true)
+    expect(c.needs_human_reason).toContain('يحتاج رد المدير')
+    expect(c.needs_human_reason.startsWith('حوّلها Claude للمدير')).toBe(true)
+    const out = (await msgs(t.id)).filter((m: any) => m.direction === 'out')
+    expect(out.map((m: any) => m.text)).toEqual([ESCALATION_HOLDING_LINE])
+    const ob = (await db.query<any>(`SELECT payload FROM outbox WHERE conversation_id=$1`, [t.id])).rows
+    expect(ob.map((o: any) => (typeof o.payload === 'string' ? JSON.parse(o.payload) : o.payload).text)).toEqual([ESCALATION_HOLDING_LINE])
     const again = (await backend.call('get_review_batch', {}, ctx)) as { conversations: unknown[] }
     expect(again.conversations).toHaveLength(0)
+    // تحويل ثانٍ في المهلة نفسها: لا سطر محايد مكرر
+    const res2 = (await backend.call('send_replies_batch', { replies: [{ conversationId: t.id, text: 'ملاحظة أخرى', escalate: true }] }, ctx)) as any
+    expect(res2).toEqual({ sent: 0, escalated: 1, failed: [] })
+    expect((await msgs(t.id)).filter((m: any) => m.direction === 'out')).toHaveLength(1)
     events = [ticket('m2', '2026-12-16T20:00:00.000Z', { text: 'وصلني رقم الطلب' })]
     await pullPlatformInbox(db, platform)
     const back = (await backend.call('get_review_batch', {}, ctx)) as { conversations: unknown[] }
     expect(back.conversations).toHaveLength(1)
+  })
+
+  it('نص يشبه ملاحظة داخلية لا يُرسل أبدًا من Claude: send_social_reply يُرفض، والدفعة تحوّله بدل إرساله', async () => {
+    events = [ticket('m1', '2026-12-16T19:00:00.000Z', { isFirst: true })]
+    await pullPlatformInbox(db, platform)
+    const [t] = await convs()
+    const backend = makeBackend(db, platform)
+    const ctx = { studentId: null, ctx: { caller: 'claude_mcp', conversationId: null, grant: null, now: new Date() } } as any
+    const leak = 'شخص يقدّم نفسه كأستاذ يطلب رقم هاتف الدكتور. لا نعطي بيانات شخصية؛ القرار للمدير.'
+    await expect(staffReply(db, t.id, leak, 'claude')).rejects.toThrow('INTERNAL_NOTE_NOT_SENT')
+    const res = (await backend.call('send_replies_batch', { replies: [{ conversationId: t.id, text: leak }] }, ctx)) as any
+    expect(res).toEqual({ sent: 1, escalated: 1, failed: [] })
+    const out = (await msgs(t.id)).filter((m: any) => m.direction === 'out').map((m: any) => m.text)
+    expect(out).toEqual([ESCALATION_HOLDING_LINE])
+    // المدير نفسه من التطبيق يكتب ما يشاء
+    await staffReply(db, t.id, 'القرار للمدير', 'owner')
+  })
+
+  it('looksLikeInternalNote: يلتقط ملاحظات 17 ديسمبر ولا يلتقط ردودًا عادية للزبون', () => {
+    const leaks = [
+      'شخص يقدّم نفسه كأستاذ العلوم الفيزيائية يطلب رقم هاتف الدكتور حيقون للتواصل المباشر. لا نعطي بيانات شخصية؛ القرار للمدير.',
+      'تلميذ (آداب وفلسفة) يسأل هل الأستاذ حيقون موجود في «منصة ألفا التعليمية». لا معلومة في الأدوات عن منصة ألفا؛ يحتاج رد المدير.',
+      'التلميذ (آداب وفلسفة) أكّد سؤاله: هل الأستاذ يدرّس أيضًا في «منصة ألفا التعليمية»؟ لا توجد معلومة في الأدوات — يحتاج رد المدير.',
+      'سؤال عن استمرار الأستاذ في منصة Alpha (منصة أخرى) — يحتاج جواب المدير، لا معلومة عنه في الأدوات.',
+      'التلميذ (إنستغرام، غير متحقَّق منه) أرسل مرفقًا فقط دون نص. لا يمكن الاطلاع على المرفق من الأدوات؛ يحتاج مراجعة بشرية للمرفق.',
+      'تلميذ مهتم بعرض الفصلين بلا بطاقة ذهبية، يسأل عن الدفع عبر CCP. الدفع بـ CCP غير موجود في الأدوات؛ يحتاج قرار المدير.'
+    ]
+    for (const l of leaks) expect(looksLikeInternalNote(l), l).toBe(true)
+    const ok = [
+      'مرحبا بك 🌷 سجّل في madrasadz.com ثم ادخل إلى «الكتب والدورات» واختر دورتك.',
+      'الاشتراك السنوي 6900 دج مع الكتب والتوصيل.',
+      'وعليكم السلام ورحمة الله 🌷 أهلًا بك في منصة مدرسة. كيف نقدر نساعدك؟',
+      ESCALATION_HOLDING_LINE
+    ]
+    for (const o of ok) expect(looksLikeInternalNote(o), o).toBe(false)
   })
 
   it('رسالة صوتية ⇒ محادثة بالرقم، والمكالمات من الرقم نفسه في محادثة واحدة، و«الرد» يغلقها في المنصة', async () => {

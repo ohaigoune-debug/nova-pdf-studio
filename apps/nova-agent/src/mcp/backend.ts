@@ -30,12 +30,48 @@ async function conversationChannel(db: Db, id: string): Promise<string | undefin
   return r.rows[0]?.channel
 }
 
+/**
+ * ملاحظة داخلية مكتوبة للمدير (بضمير الغائب عن الزبون، أو تذكر الأدوات/المدير/التحويل)؟
+ * هذه لا تُرسل إلى الزبون أبدًا مهما كان المسار (حادثة 17 ديسمبر 2026: ملاحظات الإشراف وصلت للزبائن كـ«رد يدوي»).
+ */
+const INTERNAL_NOTE_PATTERNS: RegExp[] = [
+  /(يحتاج|تحتاج|يتطلب)\s+(إلى\s+)?(رد|ردّ|جواب|قرار|مراجعة|تدخل|تدخّل)\s+(ال)?(مدير|بشري|بشرية|إدارة)/,
+  /(يحتاج|تحتاج)\s+مراجعة\s+بشرية/,
+  /القرار\s+للمدير/,
+  /(في|من|عن)\s+الأدوات/,
+  /لا\s+(توجد\s+)?معلومة\s+(عنه\s+|عنها\s+)?(في|من)\s+الأدوات/,
+  /حوّلها\s+Claude|حولها\s+Claude/,
+  /غير\s+متحق[َّ]*ق\s+منه/,
+  /\b(Claude|MCP|escalate|get_[a-z_]+|send_[a-z_]+)\b/i,
+  /^\s*[«"]?(ال)?(تلميذ|تلميذة|زبون|زبونة|طالب|طالبة|شخص|ولي|متابع|مستخدم)[^.؟!\n]{0,80}?(يسأل|تسأل|يطلب|تطلب|أرسل|أرسلت|أكّد|أكد|أكدت|مهتم|مهتمة|يقدّم|يقدم|يريد|تريد|يشتكي|تشتكي|يستفسر|تستفسر)/
+]
+
+export function looksLikeInternalNote(text: string): boolean {
+  return INTERNAL_NOTE_PATTERNS.some((re) => re.test(text))
+}
+
+/** السطر المحايد الوحيد الذي قد يراه الزبون عند التحويل (ثابت في الخادم، لا يكتبه النموذج) */
+export const ESCALATION_HOLDING_LINE = 'شكرًا على رسالتك 🌷 وصلنا سؤالك وسنردّ عليك في أقرب وقت إن شاء الله.'
+
+/** يُرسل السطر المحايد مرة واحدة على الأكثر كل 12 ساعة في المحادثة، ولا يُرسل في المكالمات/الرسائل الصوتية */
+async function sendHoldingLine(db: Db, conversationId: string, actor: string): Promise<boolean> {
+  const conv = (await db.query<{ channel: string; page_id: string }>('SELECT channel, page_id FROM conversations WHERE id=$1', [conversationId])).rows[0]
+  if (!conv) return false
+  if (conv.channel === 'platform' && conv.page_id !== 'ticket') return false
+  const recent = await db.query(`SELECT 1 FROM messages WHERE conversation_id=$1 AND direction='out' AND text=$2 AND created_at > now() - interval '12 hours' LIMIT 1`, [conversationId, ESCALATION_HOLDING_LINE])
+  if (recent.rows.length) return false
+  await staffReply(db, conversationId, ESCALATION_HOLDING_LINE, actor)
+  return true
+}
+
 /** ردّ موظف (أو Claude كمشرف): يُحفظ، يدخل صندوق الإرسال، ويُسكت الرد الآلي في المحادثة */
 export async function staffReply(db: Db, conversationId: string, text: string, actor: string) {
   const conv = await db.query<{ id: string; channel: string; page_id: string }>('SELECT id, channel, page_id FROM conversations WHERE id=$1', [conversationId])
   if (!conv.rows[0]) throw new ToolError('NOT_FOUND')
   // تذاكر المنصة يرد عليها Claude كمشرف (قرار المالك 16 ديسمبر)؛ المكالمات والرسائل الصوتية تبقى للمدير وحده
   if (conv.rows[0].channel === 'platform' && conv.rows[0].page_id !== 'ticket' && actor !== 'owner') throw new ToolError('OWNER_ONLY')
+  // لا يخرج إلى الزبون نص يشبه ملاحظة داخلية إلا إذا كتبه المدير نفسه من التطبيق
+  if (actor !== 'owner' && looksLikeInternalNote(text)) throw new ToolError('INTERNAL_NOTE_NOT_SENT')
   const key = `staff:${conversationId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`
   const m = await db.query<{ id: string }>(`INSERT INTO messages (conversation_id, direction, author, idempotency_key, text) VALUES ($1,'out','staff',$2,$3) RETURNING id`, [conversationId, key, text])
   await db.query(`INSERT INTO outbox (idempotency_key, conversation_id, kind, payload) VALUES ($1,$2,'message',$3)`, [key, conversationId, JSON.stringify({ text, actor })])
@@ -46,7 +82,7 @@ export async function staffReply(db: Db, conversationId: string, text: string, a
 }
 
 export async function escalate(db: Db, conversationId: string, reason: string) {
-  await db.query(`UPDATE conversations SET needs_human=true, needs_human_reason=$2, status='waiting_human', awaiting_claude_since=NULL, updated_at=now() WHERE id=$1`, [conversationId, reason.slice(0, 300)])
+  await db.query(`UPDATE conversations SET needs_human=true, needs_human_reason=$2, status='waiting_human', awaiting_claude_since=NULL, updated_at=now() WHERE id=$1`, [conversationId, reason.slice(0, 500)])
   void notifyAdmin({ kind: reason.startsWith('طلب موافقة') ? 'approval' : 'human', title: reason.startsWith('طلب موافقة') ? 'طلب موافقة جديد' : 'محادثة تحتاج تدخلك', body: reason.slice(0, 120), dedupeKey: `conv:${conversationId}` }).catch(() => {})
 }
 
@@ -166,14 +202,23 @@ export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel
                 failed.push(r.conversationId)
                 continue
               }
-              // نص + تحويل: يُرسل الرد المؤقت للتلميذ أولًا ثم تُحوَّل المحادثة للمدير (كان النص يُهمل سابقًا)
-              if (r.text) {
+              // تحويل: النص ملاحظة داخلية للمدير (تظهر في التطبيق كسبب التحويل) ولا تُرسل للزبون أبدًا؛
+              // الزبون يتلقى فقط السطر المحايد الثابت ESCALATION_HOLDING_LINE (مرة كل 12 ساعة على الأكثر).
+              // ونص بلا تحويل يشبه ملاحظة داخلية يُعامل كتحويل بدل إرساله.
+              const asNote = r.escalate || (r.text ? looksLikeInternalNote(r.text) : false)
+              if (asNote) {
+                const note = r.text ? `حوّلها Claude للمدير: ${redact(r.text)}` : 'حوّلها Claude للمدير'
+                try {
+                  if (await sendHoldingLine(db, r.conversationId, actorOf(ctx))) sent++
+                } catch {
+                  // السطر المحايد اختياري: فشله لا يُسقط التحويل
+                }
+                // بعد السطر المحايد (staffReply يمسح علامة التحويل)
+                await escalate(db, r.conversationId, note)
+                escalated++
+              } else if (r.text) {
                 await staffReply(db, r.conversationId, r.text, actorOf(ctx))
                 sent++
-              }
-              if (r.escalate) {
-                await escalate(db, r.conversationId, 'حوّلها Claude للمدير')
-                escalated++
               }
             } catch {
               failed.push(r.conversationId)

@@ -154,7 +154,7 @@ export const TOOLS = [
     input: z.object({ limit: z.number().int().min(1).max(60).default(40), historyPerConversation: z.number().int().min(1).max(10).default(4) }).strict(),
     output: z.object({ conversations: z.array(z.object({ id: z.string().uuid(), channel: z.string(), waitingSince: iso, verified: z.boolean(), studentSummary: z.string().nullable(), messages: z.array(z.object({ from: z.enum(['user', 'bot', 'staff']), text: z.string() })) })) }) }),
   t({ name: 'send_replies_batch', category: 'social', access: 'safe_write', callers: STAFF, needsVerifiedStudent: false, personal: false,
-    description: 'إرسال عدة ردود يدوية دفعة واحدة (كل رد يوقف الرد الآلي في محادثته ويمر بالتنقية). تحويل محادثة للمدير بدل الرد: escalate=true.',
+    description: 'إرسال عدة ردود يدوية دفعة واحدة (كل رد يمر بالتنقية). text بلا escalate = رد يُرسل للزبون كما هو، فاكتبه للزبون مباشرة. escalate=true = تحويل للمدير: text عندها ملاحظة داخلية للمدير وحده تظهر في التطبيق ولا تُرسل للزبون أبدًا، والزبون يتلقى سطرًا محايدًا ثابتًا من الخادم. أي نص يشبه ملاحظة داخلية (بضمير الغائب عن الزبون، أو يذكر الأدوات/المدير/التحويل) لا يُرسل ويُعامل كتحويل.',
     input: z.object({ replies: z.array(z.object({ conversationId: z.string().uuid(), text: z.string().min(1).max(2000).optional(), escalate: z.boolean().default(false) }).strict()).min(1).max(60) }).strict(),
     output: z.object({ sent: z.number().int(), escalated: z.number().int(), failed: z.array(z.string()) }) }),
   t({ name: 'send_social_reply', category: 'social', access: 'safe_write', callers: STAFF, needsVerifiedStudent: false, personal: false,
