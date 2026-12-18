@@ -223,6 +223,14 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
         canvas.setZoomScale(fitScale, animated: animated)
     }
 
+    /// The page across the full width of the canvas — for a tall page on a wide iPad, like the audience sees it.
+    func zoomToWidth(animated: Bool = true) {
+        let b = canvas.bounds.size
+        guard b.width > 20, stack.pageSize.width > 0 else { return }
+        let z = (b.width / stack.pageSize.width * (fillsBounds ? 1 : 0.97)).clamped(canvas.minimumZoomScale, canvas.maximumZoomScale)
+        canvas.setZoomScale(z, animated: animated)
+    }
+
     func zoom(by factor: CGFloat) {
         let z = (canvas.zoomScale * factor).clamped(canvas.minimumZoomScale, canvas.maximumZoomScale)
         canvas.setZoomScale(z, animated: true)

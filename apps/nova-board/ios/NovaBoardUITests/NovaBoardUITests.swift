@@ -413,5 +413,9 @@ final class NovaBoardUITests: XCTestCase {
         sleep(2)
         snap(app, "74-whiteboard-on-a-tall-notebook")
         tap(app, "mode-clean")
+        tap(app, "page-prev")
+        tap(app, "zoom-width")
+        sleep(2)
+        snap(app, "75-page-at-full-width-on-the-ipad")
     }
 }

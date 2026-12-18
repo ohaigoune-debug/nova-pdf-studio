@@ -384,6 +384,9 @@ struct EditorView: View {
             Button { model.canvas.zoomToFit() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 36, height: 32) }
                 .accessibilityLabel(L("ملاءمة الصفحة"))
                 .accessibilityIdentifier("zoom-fit")
+            Button { model.canvas.zoomToWidth() } label: { Image(systemName: "arrow.left.and.right").frame(width: 36, height: 32) }
+                .accessibilityLabel(L("ملاءمة عرض الصفحة"))
+                .accessibilityIdentifier("zoom-width")
             Button { model.canvas.zoom(by: 1.4) } label: { Image(systemName: "plus.magnifyingglass").frame(width: 36, height: 32) }
                 .accessibilityLabel(L("تكبير"))
                 .accessibilityIdentifier("zoom-in")

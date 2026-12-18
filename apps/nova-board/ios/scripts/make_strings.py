@@ -234,6 +234,7 @@ T = {
     "تصفير المؤقت": ("Reset timer", "Remettre le minuteur à zéro"),
     "ملاحظاتي لهذه الصفحة": ("My notes for this page", "Mes notes pour cette page"),
     "لا تظهر للجمهور": ("Hidden from the audience", "Invisible pour le public"),
+    "ملاءمة عرض الصفحة": ("Fit page width", "Ajuster à la largeur de la page"),
     # Live studio
     "استوديو البث": ("Live studio", "Studio de diffusion"),
     "أنا يسارًا + السبورة": ("Me on the left + board", "Moi à gauche + tableau"),
