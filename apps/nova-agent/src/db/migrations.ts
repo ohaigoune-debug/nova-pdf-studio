@@ -345,5 +345,28 @@ export const MIGRATIONS: string[] = [
     updated_at timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX kb_entries_topic_idx ON kb_entries (topic, slug)
+  `,
+  // 18 ديسمبر: الرد على التعليقات العامة — حالة كل تعليق، ونص المنشور (ذاكرة مؤقتة) ليُفهم السياق
+  `
+  ALTER TABLE comments ADD COLUMN parent_id text;
+  ALTER TABLE comments ADD COLUMN from_name text;
+  ALTER TABLE comments ADD COLUMN commented_at timestamptz;
+  ALTER TABLE comments ADD COLUMN status text NOT NULL DEFAULT 'new' CHECK (status IN ('new','queued','replied','skipped','failed'));
+  ALTER TABLE comments ADD COLUMN reply_text text;
+  ALTER TABLE comments ADD COLUMN reply_by text;
+  ALTER TABLE comments ADD COLUMN skip_reason text;
+  ALTER TABLE comments ADD COLUMN handled_at timestamptz;
+  UPDATE comments SET status='replied', handled_at=now() WHERE replied;
+  -- ما خُزّن قبل تفعيل الرد على التعليقات لا يُعرض للرد: لا نردّ على تعليقات قديمة دفعة واحدة
+  UPDATE comments SET status='skipped', skip_reason='قبل تفعيل الرد على التعليقات', handled_at=now() WHERE status='new';
+  CREATE INDEX comments_status_idx ON comments (status, created_at);
+  CREATE TABLE comment_posts (
+    post_id text PRIMARY KEY,
+    channel text NOT NULL,
+    page_id text NOT NULL,
+    text text,
+    permalink text,
+    fetched_at timestamptz NOT NULL DEFAULT now()
+  )
   `
 ]

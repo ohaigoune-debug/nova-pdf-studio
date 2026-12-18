@@ -14,6 +14,20 @@ export async function upsertConversation(db: Db, channel: string, pageId: string
   return r.rows[0]!.id
 }
 
+/**
+ * هل هذا التعليق هو ردّنا نحن؟ (webhook.ts يستبعد ما كتبته الصفحة بمعرّفها؛ هذا حزام ثانٍ
+ * لحالات يختلف فيها المعرّف، كإنستغرام بتسجيل الدخول الموحّد.)
+ *  - معرّفه هو معرّف ردّ أرسلناه؛ أو
+ *  - ردّ على تعليق أجبنا عنه (أو ننتظر إرسال جوابه) ونصّه هو نصّ جوابنا.
+ */
+async function isOurOwnReply(db: Db, commentId: string, parentId: string | null, text: string): Promise<boolean> {
+  const byId = await db.query(`SELECT 1 FROM comments WHERE reply_external_id=$1 LIMIT 1`, [commentId])
+  if (byId.rows.length) return true
+  if (!parentId) return false
+  const byText = await db.query(`SELECT 1 FROM comments WHERE external_comment_id=$1 AND status IN ('queued','replied') AND trim(reply_text)=trim($2) LIMIT 1`, [parentId, text])
+  return byText.rows.length > 0
+}
+
 export async function ingestEvents(db: Db, events: InboundEvent[]): Promise<{ stored: number; duplicates: number }> {
   let stored = 0
   let duplicates = 0
@@ -34,7 +48,16 @@ export async function ingestEvents(db: Db, events: InboundEvent[]): Promise<{ st
       const conv = await upsertConversation(db, e.channel, e.pageOrIgId, e.userId)
       await db.query(`UPDATE conversations SET human_took_over_at=$2, awaiting_claude_since=NULL, updated_at=now() WHERE id=$1`, [conv, e.at])
     } else {
-      await db.query(`INSERT INTO comments (channel, page_id, external_comment_id, post_id, from_external_id, text) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (external_comment_id) DO NOTHING`, [e.channel, e.pageOrIgId, e.commentId, e.postId, e.fromId, e.text])
+      // ردّنا نحن يعود إلينا من Meta كتعليق جديد: لا يُخزَّن كتعليق ينتظر ردًّا (وإلا ردّ الوكيل على نفسه)
+      if (!(await isOurOwnReply(db, e.commentId, e.parentId ?? null, e.text))) {
+        // وقت Meta يُحفظ للعرض فقط إن كان معقولًا؛ الترتيب والنافذة الزمنية على وقت الاستقبال (created_at)
+        const t = e.at.getTime()
+        const at = Number.isFinite(t) && t > 0 && t < Date.now() + 86_400_000 ? e.at : null
+        await db.query(
+          `INSERT INTO comments (channel, page_id, external_comment_id, post_id, parent_id, from_external_id, from_name, text, commented_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (external_comment_id) DO NOTHING`,
+          [e.channel, e.pageOrIgId, e.commentId, e.postId, e.parentId ?? null, e.fromId, e.fromName ?? null, e.text, at]
+        )
+      }
     }
     await db.query(`UPDATE inbound_events SET processed_at=now() WHERE idempotency_key=$1`, [e.idempotencyKey])
   }

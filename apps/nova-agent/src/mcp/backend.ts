@@ -11,12 +11,13 @@ import type { PlatformClient } from '../platform/client.js'
 import type { ToolBackend } from './executor.js'
 import { notifyAdmin } from '../notify/apns.js'
 import { archiveCurated, listCurated, rankCurated, upsertCurated, CuratedError } from '../kb/curated.js'
+import { postContext, type PostLookup } from '../meta/posts.js'
 
 type In = Record<string, any>
 
 export const LOCAL_TOOLS = new Set([
   'diagnose_login_issue', 'diagnose_video_issue', 'escalate_to_human', 'request_admin_approval',
-  'list_pending_messages', 'get_conversation_history', 'get_review_batch', 'send_social_reply', 'send_replies_batch', 'reply_to_comment',
+  'list_pending_messages', 'get_conversation_history', 'get_review_batch', 'send_social_reply', 'send_replies_batch', 'reply_to_comment', 'list_pending_comments', 'reply_comments_batch',
   'assign_conversation', 'pause_auto_reply', 'resume_auto_reply', 'get_knowledge_base', 'update_knowledge_base',
   'get_daily_report', 'get_weekly_report', 'get_common_questions', 'get_unresolved_issues', 'get_sales_statistics', 'get_agent_performance', 'get_pending_approvals'
 ])
@@ -29,6 +30,26 @@ export class ToolError extends Error {}
 /** ما يقوله الخادم لـ Claude مع كل دفعة: الجواب من قاعدة المعرفة المعتمدة وحدها */
 export const KB_ONLY_RULE =
   'أجب التلاميذ من قاعدة المعرفة المعتمدة وحدها (knowledge / get_knowledge_base)، وبالأسعار من get_course_price أو get_current_offers فقط. كيّف الجواب بلغة التلميذ واختصره دون أن تضيف معلومة ليست فيه. ما لا تجد جوابه فيها لا تجب عنه من عندك: escalate=true بملاحظة داخلية تذكر السؤال. لا روابط للدورات أو الدفع، ولا تخفيض.'
+
+/** ما يقوله الخادم لـ Claude مع كل دفعة تعليقات: الرد علني، قصير، ومن المعتمد وحده */
+export const COMMENT_RULE =
+  'هذه ردود علنية يراها الجميع تحت المنشور. اكتب جملة أو جملتين بلغة صاحب التعليق وبنبرة ودّية طبيعية، ونوّع الصياغة ولا تكرّر الرد نفسه تحت المنشور الواحد. المعلومة من قاعدة المعرفة المعتمدة وحدها (get_knowledge_base) والسعر من get_current_offers أو get_course_price فقط؛ وما لا جواب له فيها skip=true ولا تخمّن. لا معطيات شخصية ولا روابط ولا تخفيض ولا وعد بتفعيل أو استرجاع. ما يخص حسابًا أو دفعًا أو طلبية بعينها: ادعُ صاحبه لمراسلة الصفحة في الخاص. لا تشرح الدروس في التعليقات. الشكر والدعاء والتشجيع: ردّ قصير دافئ. الإساءة والسبام والإعلانات والتعليق الذي لا يحوي إلا إشارة إلى صديق: skip=true. تعليق تحت ردّنا (underOurReply) لا يُجاب إلا إذا حمل سؤالًا جديدًا.'
+
+/** لماذا لا يصلح هذا النص ردًّا علنيًا؟ null = يصلح */
+export function publicReplyProblem(text: string): string | null {
+  if (hasPersonalData(text)) return 'PERSONAL_DATA_IN_PUBLIC_REPLY'
+  if (/https?:\/\/|\bwww\./i.test(text)) return 'LINK_IN_PUBLIC_REPLY'
+  if (looksLikeInternalNote(text)) return 'INTERNAL_NOTE_NOT_SENT'
+  return null
+}
+
+/** يضع الرد العلني في صندوق الإرسال (مرة واحدة لكل تعليق) ويعلّم التعليق «في الإرسال» */
+async function queueCommentReply(db: Db, commentId: string, text: string, actor: string): Promise<string> {
+  const key = `comment:${commentId}`
+  await db.query(`INSERT INTO outbox (idempotency_key, kind, payload) VALUES ($1,'comment_reply',$2) ON CONFLICT (idempotency_key) DO NOTHING`, [key, JSON.stringify({ commentId, text, actor })])
+  await db.query(`UPDATE comments SET status='queued', reply_text=$2, reply_by=$3, handled_at=now() WHERE external_comment_id=$1 AND status='new'`, [commentId, text, actor])
+  return key
+}
 
 async function conversationChannel(db: Db, id: string): Promise<string | undefined> {
   const r = await db.query<{ channel: string }>('SELECT channel FROM conversations WHERE id=$1', [id])
@@ -121,7 +142,7 @@ export async function report(db: Db, dateStr: string | undefined, days: number) 
   }
 }
 
-export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel?: (ctx: CallContext) => string } = {}): ToolBackend {
+export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel?: (ctx: CallContext) => string; postInfo?: PostLookup } = {}): ToolBackend {
   const actorOf = (ctx: CallContext) => opts.actorLabel?.(ctx) ?? ctx.caller
   return {
     async call(tool: string, input: unknown, meta: { studentId: string | null; ctx: CallContext }) {
@@ -256,9 +277,82 @@ export function makeBackend(db: Db, platform: PlatformClient, opts: { actorLabel
         }
         case 'reply_to_comment': {
           if (hasPersonalData(String(i.text))) throw new ToolError('PERSONAL_DATA_IN_PUBLIC_REPLY')
-          const key = `comment:${i.commentId}`
-          await db.query(`INSERT INTO outbox (idempotency_key, kind, payload) VALUES ($1,'comment_reply',$2) ON CONFLICT (idempotency_key) DO NOTHING`, [key, JSON.stringify({ commentId: i.commentId, text: i.text, actor: actorOf(ctx) })])
-          return { replyId: key }
+          return { replyId: await queueCommentReply(db, String(i.commentId), String(i.text), actorOf(ctx)) }
+        }
+        case 'list_pending_comments': {
+          const args = [String(i.sinceHours ?? 48), i.channel ?? null]
+          const where = `c.status='new' AND c.created_at > now() - ($1 || ' hours')::interval AND ($2::text IS NULL OR c.channel=$2)`
+          const pending = (await db.query<{ n: number }>(`SELECT count(*)::int n FROM comments c WHERE ${where}`, args)).rows[0]?.n ?? 0
+          const rows = (
+            await db.query<{ id: string; channel: 'facebook' | 'instagram'; page_id: string; post_id: string | null; parent_id: string | null; from_name: string | null; text: string; at: Date; under_ours: boolean }>(
+              `SELECT c.external_comment_id id, c.channel, c.page_id, c.post_id, c.parent_id, c.from_name, c.text, coalesce(c.commented_at, c.created_at) at,
+                 (c.parent_id IS NOT NULL AND EXISTS (SELECT 1 FROM comments p WHERE p.reply_external_id = c.parent_id)) under_ours
+               FROM comments c WHERE ${where} ORDER BY c.created_at ASC LIMIT $3`,
+              [...args, i.limit ?? 40]
+            )
+          ).rows
+          const pages = (await db.query<{ page_id: string; page_name: string | null; ig_user_id: string | null }>(`SELECT page_id, page_name, ig_user_id FROM page_tokens`)).rows
+          const accountOf = (channel: string, owner: string) => pages.find((p) => (channel === 'instagram' ? p.ig_user_id : p.page_id) === owner)?.page_name ?? null
+          // نص المنشور: من الذاكرة المؤقتة، وجلب محدود من Graph في النداء الواحد حتى لا يطول
+          const posts = new Map<string, string | null>()
+          let fetches = 0
+          for (const r of rows) {
+            if (!r.post_id || posts.has(r.post_id)) continue
+            const { info, fetched } = await postContext(db, opts.postInfo, r.channel, r.page_id, r.post_id, fetches < 6)
+            if (fetched) fetches++
+            posts.set(r.post_id, info?.text ? redact(info.text).replace(/\s+/g, ' ').trim().slice(0, 400) : null)
+          }
+          return {
+            rule: COMMENT_RULE,
+            pending,
+            comments: rows.map((r) => ({
+              commentId: r.id,
+              channel: r.channel,
+              account: accountOf(r.channel, r.page_id),
+              postId: r.post_id,
+              postText: r.post_id ? (posts.get(r.post_id) ?? null) : null,
+              isReply: Boolean(r.parent_id),
+              underOurReply: r.under_ours,
+              from: r.from_name ? redact(r.from_name).trim().split(/\s+/)[0]!.slice(0, 40) || null : null,
+              text: redact(r.text).slice(0, 500) || '(بلا نص)',
+              at: iso(r.at)
+            }))
+          }
+        }
+        case 'reply_comments_batch': {
+          let queued = 0
+          let skipped = 0
+          const failed: { commentId: string; error: string }[] = []
+          for (const r of i.replies as { commentId: string; text?: string; skip?: boolean; reason?: string }[]) {
+            const id = String(r.commentId)
+            try {
+              const row = (await db.query<{ status: string }>(`SELECT status FROM comments WHERE external_comment_id=$1`, [id])).rows[0]
+              if (!row) {
+                failed.push({ commentId: id, error: 'NOT_FOUND' })
+                continue
+              }
+              if (row.status !== 'new') {
+                failed.push({ commentId: id, error: 'ALREADY_HANDLED' })
+                continue
+              }
+              if (r.skip) {
+                await db.query(`UPDATE comments SET status='skipped', skip_reason=$2, reply_by=$3, handled_at=now() WHERE external_comment_id=$1 AND status='new'`, [id, r.reason ? redact(r.reason).slice(0, 200) : null, actorOf(ctx)])
+                skipped++
+                continue
+              }
+              const text = String(r.text ?? '').trim()
+              const problem = text ? publicReplyProblem(text) : 'NO_TEXT'
+              if (problem) {
+                failed.push({ commentId: id, error: problem })
+                continue
+              }
+              await queueCommentReply(db, id, text, actorOf(ctx))
+              queued++
+            } catch {
+              failed.push({ commentId: id, error: 'FAILED' })
+            }
+          }
+          return { queued, skipped, failed }
         }
         case 'assign_conversation':
           await db.query(`UPDATE conversations SET assigned_staff=$2, updated_at=now() WHERE id=$1`, [i.conversationId, i.staffId])

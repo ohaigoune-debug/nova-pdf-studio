@@ -14,6 +14,7 @@ import { CircuitBreaker } from './router/router.js'
 import { runOnce } from './worker.js'
 import { configureApns } from './notify/apns.js'
 import { sendPending } from './meta/sender.js'
+import { makePostLookup } from './meta/posts.js'
 import { keyFromEnv } from './meta/tokens.js'
 import { handleUpdate, sendBroadcastBatch } from './telegram/bot.js'
 import { pullPlatformInbox } from './platform/inbox.js'
@@ -31,7 +32,8 @@ async function main() {
   const seeded = await seedCurated(db, CURATED_SEED).catch((e) => (console.error('curated seed failed', e), 0))
   if (seeded) console.log(`curated kb: ${seeded} new entries`)
   const platform = platformClient({ baseUrl: env('PLATFORM_BASE_URL', 'https://madrasadz.com'), serviceKey: env('PLATFORM_SERVICE_KEY') })
-  const backend = makeBackend(db, platform)
+  const metaKey = keyFromEnv(env('TOKEN_ENCRYPTION_KEY'))
+  const backend = makeBackend(db, platform, { postInfo: makePostLookup({ db, key: metaKey, graphVersion: env('META_GRAPH_VERSION', 'v23.0') }) })
   const logger = dbCallLogger(db)
   const ownerPassword = env('ADMIN_PASSWORD') || env('MCP_OWNER_PASSWORD')
   configureApns(db, { keyId: env('APNS_KEY_ID'), teamId: env('APNS_TEAM_ID'), keyP8: env('APNS_KEY_P8_BASE64') ? Buffer.from(env('APNS_KEY_P8_BASE64'), 'base64').toString('utf8') : '', bundleId: env('APNS_BUNDLE_ID', 'com.haigoune.novaagent') })
@@ -76,7 +78,7 @@ async function main() {
   }, 1000)
 
   // المرسل: صندوق الصادر ⇒ Meta Graph API (كل ثانيتين)
-  const senderDeps = { db, platform, key: keyFromEnv(env('TOKEN_ENCRYPTION_KEY')), graphVersion: env('META_GRAPH_VERSION', 'v23.0') }
+  const senderDeps = { db, platform, key: metaKey, graphVersion: env('META_GRAPH_VERSION', 'v23.0') }
   if (!senderDeps.key) console.warn('[sender] TOKEN_ENCRYPTION_KEY غير مضبوط: الردود تبقى في الصادر ولا تُرسل')
   let sending = false
   const sendTick = setInterval(async () => {
