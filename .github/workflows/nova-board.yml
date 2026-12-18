@@ -1,0 +1,213 @@
+# NOVA Board — بناء التطبيق واختباره على محاكي iPad مع لقطات شاشة + رفعه إلى TestFlight
+#
+# الأسرار (نفسها المستعملة في NOVA Docs و Nova Social و Nova Studio):
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (أو ASC_KEY_P8_BASE64)
+# متغيّر اختياري (Settings → Variables): NOVA_SUPPORT_EMAIL — بريد الملاحظات في TestFlight
+#
+# TestFlight: تشغيل يدوي (Run workflow) أو إيداع رسالته تحتوي [testflight].
+# كل إيداع آخر: بناء + اختبارات وحدة وواجهة على محاكي iPad مع لقطات شاشة تُنشر في الفرع nova-board-shots.
+name: NOVA Board
+
+on:
+  push:
+    branches: [nova-board]
+    paths: ['apps/nova-board/**', '.github/workflows/nova-board.yml']
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: 'رفع نسخة إلى TestFlight'
+        type: boolean
+        default: true
+      wait_minutes:
+        description: 'دقائق انتظار إنشاء سجل التطبيق في App Store Connect'
+        type: number
+        default: 240
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nova-board-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ios-test:
+    name: التطبيق — بناء + اختبارات (iPad)
+    runs-on: macos-15
+    timeout-minutes: 75
+    defaults: { run: { working-directory: apps/nova-board/ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
+      - name: Localization table covers every string
+        run: python3 scripts/make_strings.py --check
+      - run: brew install xcodegen >/dev/null && DEVELOPMENT_TEAM="" xcodegen generate
+      - name: Pick an iPad simulator
+        id: sims
+        run: |
+          IPAD=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          n=sorted({x['name'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPad')})
+          pro13=[x for x in n if x.startswith('iPad Pro 13')]
+          pro=[x for x in n if x.startswith('iPad Pro')]
+          print((pro13 or pro or n)[-1])")
+          echo "ipad=$IPAD" >> $GITHUB_OUTPUT
+          echo "iPad: $IPAD"
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild -project NovaBoard.xcodeproj -scheme NovaBoard -configuration Debug \
+            -destination "platform=iOS Simulator,name=${{ steps.sims.outputs.ipad }}" CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath build/dd build-for-testing > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -80 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -40 build.log; exit 1; }
+          grep -E "warning:" build.log | grep -v "deprecated" | sort -u | head -30 || true
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          xcodebuild -project NovaBoard.xcodeproj -scheme NovaBoard -derivedDataPath build/dd \
+            -destination "platform=iOS Simulator,name=${{ steps.sims.outputs.ipad }}" CODE_SIGNING_ALLOWED=NO \
+            -only-testing:NovaBoardTests -resultBundlePath build/unit.xcresult test-without-building > test-unit.log 2>&1 \
+            || { grep -E "error:|failed|XCTAssert|Fatal|crash" test-unit.log | sort -u | head -60 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -80 test-unit.log; exit 1; }
+          grep -E "Executed [0-9]+ tests" test-unit.log | tail -2
+      - name: UI tests (screenshots)
+        run: |
+          set -o pipefail
+          xcodebuild -project NovaBoard.xcodeproj -scheme NovaBoard -derivedDataPath build/dd \
+            -destination "platform=iOS Simulator,name=${{ steps.sims.outputs.ipad }}" CODE_SIGNING_ALLOWED=NO \
+            -only-testing:NovaBoardUITests -resultBundlePath build/ui.xcresult test-without-building > test-ui.log 2>&1 \
+            || { grep -E "error:|failed|XCTAssert" test-ui.log | sort -u | head -60 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -80 test-ui.log; exit 1; }
+          grep -E "Executed [0-9]+ tests" test-ui.log | tail -2
+      - name: Export screenshots
+        if: always()
+        run: |
+          [ -d build/ui.xcresult ] || exit 0
+          mkdir -p shots/raw
+          xcrun xcresulttool export attachments --path build/ui.xcresult --output-path shots/raw >/dev/null 2>&1 || true
+          python3 - <<'PY'
+          import json, os, re, shutil
+          src = "shots/raw"
+          try:
+              manifest = json.load(open(os.path.join(src, "manifest.json")))
+          except Exception as e:
+              print("no manifest:", e); manifest = []
+          n = 0
+          for test in manifest:
+              for a in test.get("attachments", []):
+                  f = a.get("exportedFileName"); name = a.get("suggestedHumanReadableName") or f
+                  if not f or not os.path.exists(os.path.join(src, f)): continue
+                  name = re.sub(r"_\d+_[0-9A-Fa-f-]{36}", "", name)
+                  shutil.copy(os.path.join(src, f), os.path.join("shots", name)); n += 1
+          shutil.rmtree(src, ignore_errors=True)
+          print(n, "screenshots")
+          PY
+          for f in shots/*.png; do [ -f "$f" ] && sips -Z 1600 "$f" >/dev/null 2>&1 || true; done
+          ls shots | head -60 || true
+          cp test-ui.log shots/test-ui.log 2>/dev/null || true
+          cp test-unit.log shots/test-unit.log 2>/dev/null || true
+      - name: Publish screenshots to branch nova-board-shots
+        if: always()
+        run: |
+          [ -d shots ] || mkdir -p shots
+          cp build.log shots/build-tail.log 2>/dev/null && tail -c 200000 shots/build-tail.log > shots/build.log && rm shots/build-tail.log || true
+          D=$(mktemp -d); cp -R shots/. "$D/"
+          cd "$D" && git init -q -b nova-board-shots && git add -A && \
+            git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screenshots ${{ github.sha }}" && \
+            git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" nova-board-shots || true
+
+  asc-prepare:
+    name: App Store Connect — المعرّف وسجل التطبيق
+    if: (github.event_name == 'workflow_dispatch' && inputs.testflight) || contains(github.event.head_commit.message, '[testflight]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    environment: apple-release
+    defaults: { run: { working-directory: apps/nova-board/ios } }
+    outputs:
+      app_id: ${{ steps.prep.outputs.app_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apple key
+        env: { KEY: '${{ secrets.ASC_KEY_ID }}', P8_RAW: '${{ secrets.ASC_KEY_P8 }}', P8_B64: '${{ secrets.ASC_KEY_P8_BASE64 }}' }
+        run: |
+          mkdir -p ~/.asc && P="$HOME/.asc/AuthKey_${KEY}.p8"
+          if [ -n "$P8_RAW" ]; then printf '%s\n' "$P8_RAW" | tr -d '\r' > "$P"; else echo "$P8_B64" | base64 --decode > "$P"; fi
+          grep -q "BEGIN PRIVATE KEY" "$P" || { echo "::error::ASC_KEY_P8 غير صالح"; exit 1; }
+          echo "ASC_KEY_PATH=$P" >> "$GITHUB_ENV"
+      - run: python3 -m pip install --quiet pyjwt cryptography
+      - id: prep
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          WAIT_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.wait_minutes || 240 }}
+          FEEDBACK_EMAIL: ${{ vars.NOVA_SUPPORT_EMAIL }}
+        run: python3 scripts/asc.py prepare
+      - if: always()
+        run: rm -rf ~/.asc
+
+  testflight:
+    name: TestFlight — أرشفة ورفع وتوزيع
+    needs: [ios-test, asc-prepare]
+    runs-on: macos-15
+    timeout-minutes: 90
+    environment: apple-release
+    defaults: { run: { working-directory: apps/nova-board/ios } }
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      VERSION: "1.0.0"
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
+      - name: Apple key
+        env: { KEY: '${{ secrets.ASC_KEY_ID }}', P8_RAW: '${{ secrets.ASC_KEY_P8 }}', P8_B64: '${{ secrets.ASC_KEY_P8_BASE64 }}' }
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys && P="$HOME/.appstoreconnect/private_keys/AuthKey_${KEY}.p8"
+          if [ -n "$P8_RAW" ]; then printf '%s\n' "$P8_RAW" | tr -d '\r' > "$P"; else echo "$P8_B64" | base64 --decode > "$P"; fi
+          chmod 600 "$P"; echo "ASC_KEY_PATH=$P" >> "$GITHUB_ENV"
+      - name: Generate project
+        env: { DEVELOPMENT_TEAM: '${{ secrets.APPLE_TEAM_ID }}' }
+        run: brew install xcodegen >/dev/null && xcodegen generate
+      - name: Archive (Release)
+        env: { TEAM_ID: '${{ secrets.APPLE_TEAM_ID }}' }
+        run: |
+          set -o pipefail
+          xcodebuild -project NovaBoard.xcodeproj -scheme NovaBoard -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/NovaBoard.xcarchive DEVELOPMENT_TEAM=$TEAM_ID CURRENT_PROJECT_VERSION=$BUILD_NUMBER MARKETING_VERSION=$VERSION \
+            CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive > archive.log 2>&1 \
+            || { grep -E "error:" archive.log | sort -u | head -30 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -60 archive.log; exit 1; }
+          tail -3 archive.log
+      - name: Export (cloud signing) → upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          cat > ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/NovaBoard.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > export.log 2>&1 \
+            || { grep -E "error:|Error Domain|ITMS-" export.log | sort -u | head -30 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -60 export.log; exit 1; }
+          IPA=$(ls build/export/*.ipa | head -1)
+          xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --output-format json | tee upload.log
+          if grep -q '"product-errors"' upload.log; then echo "::error::الرفع فشل"; exit 1; fi
+          echo "::notice::رُفعت النسخة $VERSION ($BUILD_NUMBER)"
+      - name: Wait for processing → internal TestFlight group
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet pyjwt cryptography
+          python3 scripts/asc.py distribute
+      - name: Cleanup key
+        if: always()
+        run: rm -f ~/.appstoreconnect/private_keys/AuthKey_*.p8

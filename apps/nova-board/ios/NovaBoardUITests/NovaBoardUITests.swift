@@ -1,0 +1,202 @@
+import XCTest
+
+/// Drives the real app on an iPad simulator (finger input) and attaches screenshots for review.
+final class NovaBoardUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+
+    private func launch(_ language: String, locale: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+        app.launch()
+        return app
+    }
+
+    private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func tap(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let e = el(app, id)
+        XCTAssertTrue(e.waitForExistence(timeout: 8), "missing \(id)", file: file, line: line)
+        e.tap()
+    }
+
+    private func snap(_ app: XCUIApplication, _ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    /// Finger stroke across the page, in window-relative coordinates.
+    private func draw(_ app: XCUIApplication, from a: CGVector, to b: CGVector) {
+        let w = app.windows.firstMatch
+        w.coordinate(withNormalizedOffset: a).press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: b))
+    }
+
+    private func openDemo(_ app: XCUIApplication) {
+        tap(app, "notebook-card-0")
+        XCTAssertTrue(el(app, "toggle-pages").waitForExistence(timeout: 10))
+        sleep(1)
+    }
+
+    @MainActor
+    func testWritingPensAndPages() throws {
+        let app = launch("ar", locale: "ar_DZ")
+        XCTAssertTrue(el(app, "notebook-card-0").waitForExistence(timeout: 15))
+        snap(app, "01-library-ar")
+
+        openDemo(app)
+        snap(app, "02-editor-board")
+
+        // Ballpoint, then NOVA Board's own pens.
+        tap(app, "pen-ballpoint")
+        draw(app, from: CGVector(dx: 0.30, dy: 0.80), to: CGVector(dx: 0.55, dy: 0.84))
+        tap(app, "pen-calligraphy")
+        draw(app, from: CGVector(dx: 0.30, dy: 0.70), to: CGVector(dx: 0.50, dy: 0.62))
+        tap(app, "pen-neon")
+        draw(app, from: CGVector(dx: 0.55, dy: 0.70), to: CGVector(dx: 0.70, dy: 0.78))
+        tap(app, "pen-geometric")
+        draw(app, from: CGVector(dx: 0.60, dy: 0.60), to: CGVector(dx: 0.78, dy: 0.61))
+        tap(app, "pen-highlighter")
+        draw(app, from: CGVector(dx: 0.30, dy: 0.76), to: CGVector(dx: 0.50, dy: 0.76))
+        sleep(1)
+        snap(app, "03-after-drawing")
+
+        // Pen settings (tap the selected pen again).
+        tap(app, "pen-calligraphy")
+        tap(app, "pen-calligraphy")
+        XCTAssertTrue(el(app, "pen-add-favorite").waitForExistence(timeout: 5))
+        snap(app, "04-pen-settings")
+        tap(app, "pen-add-favorite")
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap()
+        sleep(1)
+
+        // Undo removes the last stroke; pages panel; navigation.
+        tap(app, "undo")
+        tap(app, "toggle-pages")
+        XCTAssertTrue(el(app, "page-row-0").waitForExistence(timeout: 5))
+        snap(app, "05-pages-panel")
+        tap(app, "page-next")
+        sleep(1)
+        XCTAssertEqual(el(app, "page-counter").label, "2 / 4")
+        snap(app, "06-math-page")
+        tap(app, "page-next")
+        sleep(1)
+        snap(app, "07-arabic-writing-page")
+        tap(app, "board-new")
+        sleep(1)
+        XCTAssertEqual(el(app, "page-counter").label, "4 / 5")
+        snap(app, "08-new-board-page")
+
+        // Templates.
+        tap(app, "open-backgrounds")
+        XCTAssertTrue(el(app, "template-cornell").waitForExistence(timeout: 5))
+        snap(app, "09-backgrounds")
+        tap(app, "template-cornell")
+        tap(app, "paper-#1E4D3B")
+        tap(app, "background-apply")
+        sleep(1)
+        snap(app, "10-cornell-green-board")
+
+        tap(app, "editor-close")
+        XCTAssertTrue(el(app, "notebook-card-0").waitForExistence(timeout: 10))
+        sleep(1)
+        snap(app, "11-library-after")
+    }
+
+    @MainActor
+    func testPresenterModes() throws {
+        let app = launch("ar", locale: "ar_DZ")
+        XCTAssertTrue(el(app, "notebook-card-0").waitForExistence(timeout: 15))
+        openDemo(app)
+
+        tap(app, "toggle-presenter")
+        XCTAssertTrue(el(app, "mode-mirror").waitForExistence(timeout: 5))
+        sleep(1)
+        snap(app, "20-presenter-clean")
+
+        // Clean mode: zooming on the iPad must not change the audience picture.
+        tap(app, "zoom-in")
+        tap(app, "zoom-in")
+        sleep(1)
+        snap(app, "21-clean-teacher-zoomed")
+
+        // Mirror: the audience follows the teacher's viewport.
+        tap(app, "mode-mirror")
+        sleep(1)
+        snap(app, "22-mirror-zoomed")
+
+        // Presenter: lock the audience frame on the zoomed region, then zoom back out.
+        tap(app, "mode-presenter")
+        tap(app, "region-lock")
+        tap(app, "zoom-fit")
+        sleep(1)
+        snap(app, "23-presenter-locked-region")
+        tap(app, "mode-clean")
+        sleep(1)
+
+        // Freeze: new ink stays on the iPad only.
+        tap(app, "toggle-freeze")
+        tap(app, "pen-bold")
+        draw(app, from: CGVector(dx: 0.45, dy: 0.70), to: CGVector(dx: 0.75, dy: 0.74))
+        sleep(1)
+        snap(app, "24-frozen-new-ink-not-on-audience")
+        tap(app, "toggle-freeze")
+        sleep(1)
+        snap(app, "25-unfrozen")
+
+        tap(app, "toggle-blackout")
+        sleep(1)
+        snap(app, "26-blackout")
+        tap(app, "toggle-blackout")
+
+        tap(app, "toggle-spotlight")
+        draw(app, from: CGVector(dx: 0.50, dy: 0.40), to: CGVector(dx: 0.62, dy: 0.46))
+        sleep(1)
+        snap(app, "27-spotlight")
+        tap(app, "toggle-spotlight")
+
+        // Laser and timer.
+        tap(app, "pen-laser")
+        tap(app, "timer-toggle")
+        draw(app, from: CGVector(dx: 0.50, dy: 0.50), to: CGVector(dx: 0.65, dy: 0.55))
+        tap(app, "presenter-next")
+        sleep(2)
+        snap(app, "28-next-page-with-timer")
+        XCTAssertEqual(el(app, "page-counter").label, "2 / 4")
+        XCTAssertNotEqual(el(app, "lesson-timer").label, "00:00")
+    }
+
+    @MainActor
+    func testNewNotebookAndOtherLanguages() throws {
+        var app = launch("fr", locale: "fr_FR")
+        XCTAssertTrue(el(app, "library-new").waitForExistence(timeout: 15))
+        snap(app, "30-library-fr")
+        tap(app, "library-new")
+        XCTAssertTrue(el(app, "new-create").waitForExistence(timeout: 5))
+        snap(app, "31-new-notebook-fr")
+        tap(app, "new-create")
+        XCTAssertTrue(el(app, "toggle-pages").waitForExistence(timeout: 10))
+        sleep(1)
+        draw(app, from: CGVector(dx: 0.35, dy: 0.45), to: CGVector(dx: 0.6, dy: 0.55))
+        tap(app, "toggle-presenter")
+        sleep(1)
+        snap(app, "32-editor-fr")
+        app.terminate()
+
+        app = launch("en", locale: "en_US")
+        XCTAssertTrue(el(app, "quick-board").waitForExistence(timeout: 15))
+        tap(app, "quick-board")
+        XCTAssertTrue(el(app, "toggle-pages").waitForExistence(timeout: 10))
+        sleep(1)
+        tap(app, "pen-brush")
+        draw(app, from: CGVector(dx: 0.3, dy: 0.4), to: CGVector(dx: 0.65, dy: 0.6))
+        tap(app, "toggle-pages")
+        sleep(1)
+        snap(app, "33-quick-board-en")
+    }
+}

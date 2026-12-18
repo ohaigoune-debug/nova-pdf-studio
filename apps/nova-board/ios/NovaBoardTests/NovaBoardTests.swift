@@ -1,0 +1,447 @@
+import Combine
+import PencilKit
+import XCTest
+@testable import NovaBoard
+
+private func tempStore() -> DocumentStore {
+    DocumentStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("nb-tests-\(UUID().uuidString)", isDirectory: true))
+}
+
+private func makePDF(sizes: [CGSize]) -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("test-\(UUID().uuidString).pdf")
+    let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: sizes[0]))
+    try? renderer.writePDF(to: url) { ctx in
+        for (i, s) in sizes.enumerated() {
+            ctx.beginPage(withBounds: CGRect(origin: .zero, size: s), pageInfo: [:])
+            ("Page \(i + 1)" as NSString).draw(at: CGPoint(x: 40, y: 40), withAttributes: [.font: UIFont.systemFont(ofSize: 32)])
+        }
+    }
+    return url
+}
+
+private func ghostStroke(_ pts: [CGPoint]) -> PKStroke {
+    let cps = pts.enumerated().map { i, p in
+        PKStrokePoint(location: p, timeOffset: Double(i) * 0.01, size: CGSize(width: 3, height: 3), opacity: 1, force: 0.5, azimuth: 0, altitude: .pi / 2)
+    }
+    return PKStroke(ink: PKInk(.pen, color: InkFactory.ghostColor), path: PKStrokePath(controlPoints: cps, creationDate: Date()))
+}
+
+private func linePoints(_ a: CGPoint, _ b: CGPoint, n: Int = 40) -> [CGPoint] {
+    (0...n).map { i in
+        let t = CGFloat(i) / CGFloat(n)
+        return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+    }
+}
+
+final class ShapeRecognizerTests: XCTestCase {
+    func testCircleBecomesEllipse() {
+        var pts: [CGPoint] = []
+        for i in 0...80 {
+            let t = CGFloat(i) / 80 * 2 * .pi
+            let wobble: CGFloat = 1 + 0.03 * sin(t * 7)
+            pts.append(CGPoint(x: 400 + cos(t) * 120 * wobble, y: 300 + sin(t) * 120 * wobble))
+        }
+        guard case .ellipse(let r)? = ShapeRecognizer.recognize(pts) else { return XCTFail("expected an ellipse") }
+        XCTAssertEqual(r.midX, 400, accuracy: 8)
+        XCTAssertEqual(r.width, 240, accuracy: 20)
+    }
+
+    func testRoughRectangle() {
+        let c = [CGPoint(x: 100, y: 100), CGPoint(x: 420, y: 106), CGPoint(x: 414, y: 300), CGPoint(x: 96, y: 294), CGPoint(x: 102, y: 104)]
+        var pts: [CGPoint] = []
+        for i in 0..<4 { pts += linePoints(c[i], c[i + 1], n: 30) }
+        guard case .rectangle(let r)? = ShapeRecognizer.recognize(pts) else { return XCTFail("expected a rectangle, got \(String(describing: ShapeRecognizer.recognize(pts)))") }
+        XCTAssertEqual(r.width, 324, accuracy: 12)
+    }
+
+    func testTriangle() {
+        let c = [CGPoint(x: 300, y: 100), CGPoint(x: 500, y: 400), CGPoint(x: 120, y: 380), CGPoint(x: 300, y: 100)]
+        var pts: [CGPoint] = []
+        for i in 0..<3 { pts += linePoints(c[i], c[i + 1], n: 30) }
+        guard case .triangle? = ShapeRecognizer.recognize(pts) else { return XCTFail("expected a triangle, got \(String(describing: ShapeRecognizer.recognize(pts)))") }
+    }
+
+    func testAlmostHorizontalLineSnaps() {
+        let pts = linePoints(CGPoint(x: 100, y: 200), CGPoint(x: 600, y: 212)).enumerated().map { i, p in CGPoint(x: p.x, y: p.y + (i % 2 == 0 ? 1.5 : -1.5)) }
+        guard case .line(let a, let b)? = ShapeRecognizer.recognize(pts) else { return XCTFail("expected a line") }
+        XCTAssertEqual(a.y, b.y, accuracy: 0.001)
+    }
+
+    func testDiagonalLineKeepsItsAngle() {
+        guard case .line(let a, let b)? = ShapeRecognizer.recognize(linePoints(CGPoint(x: 0, y: 0), CGPoint(x: 300, y: 300))) else { return XCTFail("expected a line") }
+        XCTAssertEqual(b.x - a.x, b.y - a.y, accuracy: 0.5)
+    }
+
+    func testTinyScribbleIsIgnored() {
+        XCTAssertNil(ShapeRecognizer.recognize([CGPoint(x: 1, y: 1), CGPoint(x: 3, y: 2)]))
+    }
+
+    func testOutlinesAreDense() {
+        let o = ShapeRecognizer.outlines(.rectangle(CGRect(x: 0, y: 0, width: 200, height: 100)))
+        XCTAssertEqual(o.count, 4)
+        XCTAssertGreaterThan(o[0].count, 20)
+    }
+}
+
+final class StrokeFXTests: XCTestCase {
+    func testGhostDetectionAndRemoval() {
+        let ghost = ghostStroke(linePoints(CGPoint(x: 10, y: 10), CGPoint(x: 200, y: 10)))
+        XCTAssertTrue(StrokeFX.isGhost(ghost))
+        let real = StrokeFX.uniform(linePoints(.zero, CGPoint(x: 50, y: 50)), width: 5, color: .red, opacity: 1)!
+        XCTAssertFalse(StrokeFX.isGhost(real))
+        XCTAssertEqual(StrokeFX.withoutGhosts(PKDrawing(strokes: [ghost, real])).strokes.count, 1)
+    }
+
+    func testCustomPensProduceRealStrokes() {
+        let ghost = ghostStroke(linePoints(CGPoint(x: 100, y: 100), CGPoint(x: 500, y: 300), n: 60))
+        XCTAssertEqual(StrokeFX.transform(ghost, pen: .standard(.calligraphy)).count, 1)
+        XCTAssertEqual(StrokeFX.transform(ghost, pen: .standard(.brush)).count, 1)
+        XCTAssertEqual(StrokeFX.transform(ghost, pen: .standard(.neon)).count, 3)
+        XCTAssertEqual(StrokeFX.transform(ghost, pen: .standard(.geometric)).count, 1)
+        XCTAssertTrue(StrokeFX.transform(ghost, pen: .standard(.laser)).isEmpty)
+        XCTAssertTrue(StrokeFX.transform(ghost, pen: .standard(.fading)).isEmpty)
+        for s in StrokeFX.transform(ghost, pen: .standard(.neon)) { XCTAssertFalse(StrokeFX.isGhost(s)) }
+    }
+
+    func testCalligraphyIsThickAcrossTheNibAndThinAlongIt() {
+        var pen = PenPreset.standard(.calligraphy)
+        pen.nibAngle = 45
+        pen.pressure = false
+        // Along the nib (up-right on screen) → thin; across it (down-right) → thick.
+        let along = linePoints(CGPoint(x: 0, y: 300), CGPoint(x: 300, y: 0)).map { InkSample(p: $0) }
+        let across = linePoints(CGPoint(x: 0, y: 0), CGPoint(x: 300, y: 300)).map { InkSample(p: $0) }
+        let thin = StrokeGeometry.calligraphyWidths(along, pen: pen)[20]
+        let thick = StrokeGeometry.calligraphyWidths(across, pen: pen)[20]
+        XCTAssertLessThan(thin, CGFloat(pen.width) * 0.25)
+        XCTAssertGreaterThan(thick, CGFloat(pen.width) * 0.9)
+    }
+
+    func testBrushTapersAtBothEnds() {
+        let s = linePoints(.zero, CGPoint(x: 400, y: 0), n: 80).enumerated().map { i, p in InkSample(p: p, force: 0.8, altitude: .pi / 2, time: Double(i) * 0.01) }
+        let w = StrokeGeometry.brushWidths(s, pen: .standard(.brush))
+        XCTAssertLessThan(w[0], w[40])
+        XCTAssertLessThan(w[80], w[40])
+    }
+
+    func testInkToolsAreValid() {
+        for kind in PenKind.allCases {
+            var pen = PenPreset.standard(kind)
+            pen.width = 500 // far outside every valid range: must be clamped, not crash
+            _ = InkFactory.pkTool(for: pen)
+        }
+        _ = InkFactory.eraser(partial: true, width: 1000)
+        _ = InkFactory.eraser(partial: false, width: 10)
+    }
+}
+
+final class DocumentStoreTests: XCTestCase {
+    func testCreateSaveReloadDrawing() throws {
+        let store = tempStore()
+        let doc = try store.create(title: "درس", format: .wide, background: .board, pageCount: 2)
+        let loaded = try store.load(doc.id)
+        XCTAssertEqual(loaded.pages.count, 2)
+        XCTAssertEqual(loaded.title, "درس")
+        XCTAssertEqual(loaded.pages[0].size, CGSize(width: 1920, height: 1080))
+
+        let stroke = StrokeFX.uniform(linePoints(.zero, CGPoint(x: 100, y: 100)), width: 4, color: .black, opacity: 1)!
+        try store.saveDrawing(PKDrawing(strokes: [stroke, stroke]).dataRepresentation(), notebook: doc.id, page: doc.pages[0].id)
+        XCTAssertEqual(store.loadDrawing(doc.id, page: doc.pages[0].id).strokes.count, 2)
+        XCTAssertEqual(store.loadDrawing(doc.id, page: doc.pages[1].id).strokes.count, 0)
+        XCTAssertEqual(store.allNotebookIDs(), [doc.id])
+    }
+
+    func testDuplicateAndDelete() throws {
+        let store = tempStore()
+        let doc = try store.create(title: "A", format: .a4, background: .paper)
+        let copy = try store.duplicate(doc.id, title: "B")
+        XCTAssertNotEqual(copy.id, doc.id)
+        XCTAssertEqual(try store.load(copy.id).title, "B")
+        store.delete(doc.id)
+        XCTAssertThrowsError(try store.load(doc.id))
+        XCTAssertEqual(store.allNotebookIDs(), [copy.id])
+    }
+
+    func testImportPDFCreatesOnePagePerPDFPage() throws {
+        let store = tempStore()
+        let doc = try store.create(title: "PDF", format: .a4, background: .paper)
+        let pdf = makePDF(sizes: [CGSize(width: 595, height: 842), CGSize(width: 595, height: 842), CGSize(width: 960, height: 540)])
+        let pages = try store.importPDF(from: pdf, notebook: doc.id)
+        XCTAssertEqual(pages.count, 3)
+        XCTAssertEqual(pages[0].background.kind, .pdf)
+        XCTAssertEqual(pages[2].background.pdfPage, 2)
+        XCTAssertEqual(pages[0].size.width, 1240, accuracy: 1.5) // A4 keeps its proportions
+        XCTAssertEqual(pages[0].size.height, 1754, accuracy: 0.5)
+        XCTAssertEqual(pages[2].size, CGSize(width: 1920, height: 1080))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.assetsURL(doc.id).appendingPathComponent(pages[0].background.asset!).path))
+    }
+
+    func testUnreadablePDFIsRejected() throws {
+        let store = tempStore()
+        let doc = try store.create(title: "X", format: .a4, background: .paper)
+        let bad = FileManager.default.temporaryDirectory.appendingPathComponent("bad-\(UUID().uuidString).pdf")
+        try Data("not a pdf".utf8).write(to: bad)
+        XCTAssertThrowsError(try store.importPDF(from: bad, notebook: doc.id))
+    }
+}
+
+final class RenderingTests: XCTestCase {
+    func testEveryTemplateRendersOnPaperAndOnBoard() {
+        for kind in PaperKind.library {
+            for hex in ["#FFFFFF", "#14161A"] {
+                let page = BoardPage(format: .wide, background: BackgroundSpec(kind: kind, paperHex: hex))
+                let img = PageRenderer.image(page: page, drawing: nil, assets: nil, maxDimension: 320)
+                XCTAssertEqual(img.size.width, 320, "\(kind)")
+                XCTAssertEqual(img.size.height, 180, "\(kind)")
+            }
+        }
+    }
+
+    func testMissingAssetsDoNotCrash() {
+        let page = BoardPage(format: .a4, background: BackgroundSpec(kind: .pdf, paperHex: "#FFFFFF", asset: "missing.pdf", pdfPage: 3))
+        XCTAssertEqual(PageRenderer.image(page: page, drawing: nil, assets: FileManager.default.temporaryDirectory, maxDimension: 100).size.height, 100)
+    }
+
+    func testExportPDFKeepsPagesAndSkipsHiddenOnes() throws {
+        let store = tempStore()
+        var doc = try store.create(title: "E", format: .wide, background: .board, pageCount: 3)
+        doc.pages[1].isHidden = true
+        let pdf = makePDF(sizes: [CGSize(width: 595, height: 842)])
+        doc.pages += try store.importPDF(from: pdf, notebook: doc.id)
+        try store.save(doc)
+        let stroke = StrokeFX.uniform(linePoints(CGPoint(x: 100, y: 100), CGPoint(x: 900, y: 600)), width: 8, color: .white, opacity: 1)!
+        try store.saveDrawing(PKDrawing(strokes: [stroke]).dataRepresentation(), notebook: doc.id, page: doc.pages[0].id)
+
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("out-\(UUID().uuidString).pdf")
+        try PageRenderer.exportPDF(doc: doc, store: store, includeInk: true, includeHidden: false, to: out)
+        let result = try XCTUnwrap(CGPDFDocument(out as CFURL))
+        XCTAssertEqual(result.numberOfPages, 3) // 3 board pages − 1 hidden + 1 PDF page
+        let last = try XCTUnwrap(result.page(at: 3)).getBoxRect(.mediaBox)
+        XCTAssertEqual(last.width, 1240, accuracy: 1.5)
+        XCTAssertEqual(last.height, 1754, accuracy: 0.5)
+    }
+}
+
+@MainActor
+final class PresentationTests: XCTestCase {
+    func testTargetRectPerMode() {
+        let page = CGSize(width: 1920, height: 1080)
+        let viewport = CGRect(x: 400, y: 200, width: 600, height: 300)
+        let full = CGRect(origin: .zero, size: page)
+        XCTAssertEqual(PresentationHub.targetRect(mode: .mirror, pageSize: page, teacherViewport: viewport, customRegion: nil), viewport)
+        // The teacher's zoom must not move the audience picture outside mirror mode.
+        XCTAssertEqual(PresentationHub.targetRect(mode: .clean, pageSize: page, teacherViewport: viewport, customRegion: nil), full)
+        XCTAssertEqual(PresentationHub.targetRect(mode: .whiteboard, pageSize: page, teacherViewport: viewport, customRegion: viewport), full)
+        XCTAssertEqual(PresentationHub.targetRect(mode: .presenter, pageSize: page, teacherViewport: viewport, customRegion: nil), full)
+        let region = CGRect(x: 0, y: 0, width: 960, height: 540)
+        XCTAssertEqual(PresentationHub.targetRect(mode: .presenter, pageSize: page, teacherViewport: viewport, customRegion: region), region)
+        XCTAssertEqual(PresentationHub.targetRect(mode: .mirror, pageSize: page, teacherViewport: .zero, customRegion: nil), full)
+    }
+
+    func testLetterboxLayout() {
+        // 16:9 page on a 4K screen: fills it exactly at 2×.
+        var l = PresentationHub.layout(target: CGRect(x: 0, y: 0, width: 1920, height: 1080), screen: CGSize(width: 3840, height: 2160))
+        XCTAssertEqual(l.scale, 2, accuracy: 0.0001)
+        XCTAssertEqual(l.frame, CGRect(x: 0, y: 0, width: 3840, height: 2160))
+        // 4:3 page on a 16:9 screen: pillar-boxed and centred.
+        l = PresentationHub.layout(target: CGRect(x: 0, y: 0, width: 1600, height: 1200), screen: CGSize(width: 1920, height: 1080))
+        XCTAssertEqual(l.scale, 0.9, accuracy: 0.0001)
+        XCTAssertEqual(l.frame.minX, 240, accuracy: 0.01)
+        XCTAssertEqual(l.frame.height, 1080, accuracy: 0.01)
+        // 9:16 page.
+        l = PresentationHub.layout(target: CGRect(x: 0, y: 0, width: 1080, height: 1920), screen: CGSize(width: 1920, height: 1080))
+        XCTAssertEqual(l.frame.width, 607.5, accuracy: 0.01)
+    }
+
+    func testViewportOnlyMovesAudienceInMirrorMode() {
+        let hub = PresentationHub.shared
+        hub.mode = .clean
+        hub.setContent(page: BoardPage(format: .wide, background: .board), assets: nil, drawing: PKDrawing())
+        var layouts = 0
+        let c = hub.changes.sink { if case .layout = $0 { layouts += 1 } }
+        hub.updateViewport(CGRect(x: 10, y: 10, width: 500, height: 300))
+        XCTAssertEqual(layouts, 0)
+        hub.mode = .mirror
+        let afterModeChange = layouts
+        hub.updateViewport(CGRect(x: 20, y: 20, width: 500, height: 300))
+        XCTAssertEqual(layouts, afterModeChange + 1)
+        XCTAssertEqual(hub.currentTarget, CGRect(x: 20, y: 20, width: 500, height: 300))
+        c.cancel()
+        hub.mode = .clean
+        hub.clearContent()
+    }
+
+    func testAudienceNeverReceivesTrackingStrokes() {
+        let hub = PresentationHub.shared
+        let ghost = ghostStroke(linePoints(.zero, CGPoint(x: 100, y: 0)))
+        hub.updateDrawing(PKDrawing(strokes: [ghost]))
+        XCTAssertTrue(hub.drawing.strokes.isEmpty)
+        hub.clearContent()
+    }
+}
+
+@MainActor
+final class EditorModelTests: XCTestCase {
+    private func makeModel() throws -> (EditorModel, DocumentStore, NotebookRecord) {
+        let store = tempStore()
+        let doc = try store.create(title: "T", format: .wide, background: .board, pageCount: 3)
+        let rec = NotebookRecord(uid: doc.id, title: "T", folderID: nil, pageCount: 3, formatID: "16:9")
+        let tools = ToolState(defaults: UserDefaults(suiteName: "nb-tests-\(UUID().uuidString)")!)
+        let model = try XCTUnwrap(EditorModel(record: rec, context: nil, tools: tools, store: store))
+        return (model, store, rec)
+    }
+
+    func testPageOperations() throws {
+        let (model, store, rec) = try makeModel()
+        let ids = model.pages.map(\.id)
+        model.addPage()
+        XCTAssertEqual(model.pages.count, 4)
+        XCTAssertEqual(model.pageIndex, 1)
+
+        model.duplicatePage(ids[2])
+        XCTAssertEqual(model.pages.count, 5)
+
+        model.deletePage(ids[1])
+        XCTAssertEqual(model.pages.count, 4)
+        XCTAssertEqual(model.doc.deletedPages.first?.id, ids[1])
+        model.restorePage(ids[1])
+        XCTAssertEqual(model.pages.count, 5)
+        XCTAssertTrue(model.doc.deletedPages.isEmpty)
+
+        let currentID = model.page.id
+        model.movePages(from: IndexSet(integer: 0), to: model.pages.count)
+        XCTAssertEqual(model.pages.last?.id, ids[0])
+        XCTAssertEqual(model.page.id, currentID)
+
+        model.close()
+        XCTAssertEqual(try store.load(model.notebookID).pages.count, 5)
+        XCTAssertEqual(rec.pageCount, 5)
+    }
+
+    func testHiddenPagesAreSkippedAndNotesPersist() throws {
+        let (model, store, _) = try makeModel()
+        let ids = model.pages.map(\.id)
+        model.toggleHidden(ids[1])
+        XCTAssertEqual(model.nextVisiblePage?.id, ids[2])
+        model.step(1)
+        XCTAssertEqual(model.page.id, ids[2])
+        model.step(-1)
+        XCTAssertEqual(model.page.id, ids[0])
+        model.setNotes("ملاحظة سرية")
+        model.close()
+        let saved = try store.load(model.notebookID)
+        XCTAssertEqual(saved.pages[0].notes, "ملاحظة سرية")
+        XCTAssertTrue(saved.pages[1].isHidden)
+    }
+
+    func testInkIsSavedPerPageAndSurvivesReopening() throws {
+        let (model, store, rec) = try makeModel()
+        let stroke = StrokeFX.uniform(linePoints(CGPoint(x: 100, y: 100), CGPoint(x: 800, y: 500)), width: 6, color: .white, opacity: 1)!
+        model.canvas.canvas.drawing = PKDrawing(strokes: [stroke])
+        model.canvas.canvasViewDrawingDidChange(model.canvas.canvas)
+        model.go(to: 1)
+        XCTAssertTrue(model.canvas.drawing.strokes.isEmpty)
+        model.close()
+        XCTAssertEqual(store.loadDrawing(model.notebookID, page: model.pages[0].id).strokes.count, 1)
+        XCTAssertEqual(store.loadDrawing(model.notebookID, page: model.pages[1].id).strokes.count, 0)
+
+        let tools = ToolState(defaults: UserDefaults(suiteName: "nb-tests-\(UUID().uuidString)")!)
+        let again = try XCTUnwrap(EditorModel(record: rec, context: nil, tools: tools, store: store))
+        XCTAssertEqual(again.canvas.drawing.strokes.count, 1)
+        again.close()
+    }
+
+    func testStrokesOutsideThePageAreDropped() throws {
+        let (model, _, _) = try makeModel()
+        let outside = StrokeFX.uniform(linePoints(CGPoint(x: -500, y: -500), CGPoint(x: -300, y: -300)), width: 6, color: .white, opacity: 1)!
+        let inside = StrokeFX.uniform(linePoints(CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 300)), width: 6, color: .white, opacity: 1)!
+        model.canvas.canvas.drawing = PKDrawing(strokes: [inside, outside])
+        model.canvas.canvasViewDrawingDidChange(model.canvas.canvas)
+        XCTAssertEqual(model.canvas.drawing.strokes.count, 1)
+        model.close()
+    }
+
+    func testBoardPageAndBackgroundChange() throws {
+        let (model, store, _) = try makeModel()
+        model.addBoardPage()
+        XCTAssertTrue(model.page.background.isDark)
+        model.setBackground(BackgroundSpec(kind: .cornell, paperHex: "#FFFFFF"), allPages: false)
+        XCTAssertEqual(model.page.background.kind, .cornell)
+        model.setBackground(BackgroundSpec(kind: .grid, paperHex: "#FBF5E6"), allPages: true)
+        model.close()
+        XCTAssertTrue(try store.load(model.notebookID).pages.allSatisfy { $0.background.kind == .grid })
+    }
+}
+
+@MainActor
+final class ToolStateTests: XCTestCase {
+    private func fresh() -> (ToolState, UserDefaults) {
+        let d = UserDefaults(suiteName: "nb-tools-\(UUID().uuidString)")!
+        return (ToolState(defaults: d), d)
+    }
+
+    func testSettingsArePerPenAndPersist() {
+        let (tools, defaults) = fresh()
+        tools.select(.calligraphy)
+        tools.pen.width = 44
+        tools.pen.nibAngle = 30
+        tools.select(.neon)
+        tools.setColor("#FF00FF")
+        tools.addFavorite()
+        tools.select(.calligraphy)
+        XCTAssertEqual(tools.pen.width, 44)
+        XCTAssertEqual(tools.pen.nibAngle, 30)
+
+        let reloaded = ToolState(defaults: defaults)
+        XCTAssertEqual(reloaded.pen.kind, .calligraphy)
+        XCTAssertEqual(reloaded.pen.width, 44)
+        XCTAssertEqual(reloaded.favorites.count, 1)
+        XCTAssertEqual(reloaded.favorites.first?.colorHex, "#FF00FF")
+    }
+
+    func testInkAdaptsToBoardAndPaper() {
+        let (tools, _) = fresh()
+        tools.select(.ballpoint)
+        tools.setColor("#111111")
+        tools.adaptInk(toDarkPaper: true)
+        XCTAssertEqual(tools.pen.colorHex, "#FFFFFF")
+        tools.adaptInk(toDarkPaper: false)
+        XCTAssertEqual(tools.pen.colorHex, "#111111")
+        tools.setColor("#E0483A")
+        tools.adaptInk(toDarkPaper: true)
+        XCTAssertEqual(tools.pen.colorHex, "#E0483A")
+    }
+
+    func testPencilTurnsOffFingerDrawingOnlyOnce() {
+        let (tools, _) = fresh()
+        tools.setFingerDraws(true)
+        tools.pencilDetected()
+        XCTAssertTrue(tools.fingerDraws, "an explicit choice by the user must be respected")
+        let (other, _) = fresh()
+        if !ProcessInfo.processInfo.arguments.contains("-uitest") {
+            other.pencilDetected()
+            XCTAssertFalse(other.fingerDraws)
+        }
+    }
+
+    func testPencilGestures() {
+        let (tools, _) = fresh()
+        tools.select(.ballpoint)
+        tools.toggleEraser()
+        XCTAssertEqual(tools.active, .eraserStroke)
+        tools.toggleEraser()
+        XCTAssertEqual(tools.active, .pen)
+    }
+}
+
+final class LocalizationTests: XCTestCase {
+    func testThreeLanguagesShipAndAreTranslated() throws {
+        let main = Bundle(for: PageCanvasViewController.self)
+        for lang in ["ar", "en", "fr"] {
+            XCTAssertNotNil(main.path(forResource: lang, ofType: "lproj"), "missing \(lang).lproj")
+        }
+        let en = try XCTUnwrap(Bundle(path: try XCTUnwrap(main.path(forResource: "en", ofType: "lproj"))))
+        let fr = try XCTUnwrap(Bundle(path: try XCTUnwrap(main.path(forResource: "fr", ofType: "lproj"))))
+        XCTAssertEqual(en.localizedString(forKey: "دفتر جديد", value: nil, table: nil), "New notebook")
+        XCTAssertEqual(fr.localizedString(forKey: "دفتر جديد", value: nil, table: nil), "Nouveau carnet")
+    }
+}

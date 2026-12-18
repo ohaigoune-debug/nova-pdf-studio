@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Generates Localizable.strings for ar / en / fr.
+
+The app's source strings are Arabic: code calls L("…") with the Arabic text as key.
+This table gives the English and French text for every key. Run from apps/nova-board/ios:
+
+    python3 scripts/make_strings.py          # writes NovaBoard/Resources/{ar,en,fr}.lproj/Localizable.strings
+    python3 scripts/make_strings.py --check  # fails if a key used in the code has no translation (CI)
+"""
+import os, re, sys
+
+T = {
+    # Library
+    "كل الدفاتر": ("All notebooks", "Tous les carnets"),
+    "الأخيرة": ("Recents", "Récents"),
+    "المفضلة": ("Favourites", "Favoris"),
+    "المجلدات": ("Folders", "Dossiers"),
+    "مجلد": ("Folder", "Dossier"),
+    "مجلد جديد": ("New folder", "Nouveau dossier"),
+    "مجلد فرعي": ("Subfolder", "Sous-dossier"),
+    "اسم المجلد": ("Folder name", "Nom du dossier"),
+    "حذف المجلد (تبقى محتوياته)": ("Delete folder (contents are kept)", "Supprimer le dossier (le contenu est conservé)"),
+    "سلة المحذوفات": ("Trash", "Corbeille"),
+    "السلة فارغة": ("Trash is empty", "La corbeille est vide"),
+    "إفراغ السلة": ("Empty trash", "Vider la corbeille"),
+    "لا توجد دفاتر هنا بعد": ("No notebooks here yet", "Aucun carnet ici pour l’instant"),
+    "لا نتائج": ("No results", "Aucun résultat"),
+    "أنشئ سبورة أو دفترًا جديدًا، أو استورد ملف PDF لتكتب عليه.": ("Create a board or a notebook, or import a PDF to write on.", "Créez un tableau ou un carnet, ou importez un PDF pour écrire dessus."),
+    "ابحث في العناوين والتصنيفات والملاحظات": ("Search titles, tags and notes", "Rechercher dans les titres, étiquettes et notes"),
+    "استيراد PDF": ("Import PDF", "Importer un PDF"),
+    "دفتر جديد": ("New notebook", "Nouveau carnet"),
+    "سبورة جديدة": ("New board", "Nouveau tableau"),
+    "ابدأ الدرس فورًا": ("Start teaching right away", "Commencez le cours tout de suite"),
+    "اختر المقاس والقالب": ("Choose size and template", "Choisissez le format et le modèle"),
+    "اكتب فوق ملفاتك": ("Write on your documents", "Écrivez sur vos documents"),
+    "سبورة": ("Board", "Tableau"),
+    "استعادة": ("Restore", "Restaurer"),
+    "حذف نهائي": ("Delete permanently", "Supprimer définitivement"),
+    "إعادة التسمية": ("Rename", "Renommer"),
+    "إزالة من المفضلة": ("Remove from favourites", "Retirer des favoris"),
+    "إضافة إلى المفضلة": ("Add to favourites", "Ajouter aux favoris"),
+    "التصنيفات": ("Tags", "Étiquettes"),
+    "مثال: بلاغة، ثالثة ثانوي": ("e.g. rhetoric, final year", "ex. : rhétorique, terminale"),
+    "افصل بين التصنيفات بفاصلة.": ("Separate tags with a comma.", "Séparez les étiquettes par une virgule."),
+    "بلا مجلد": ("No folder", "Aucun dossier"),
+    "نقل إلى مجلد": ("Move to folder", "Déplacer vers un dossier"),
+    "تكرار": ("Duplicate", "Dupliquer"),
+    "نقل إلى السلة": ("Move to trash", "Mettre à la corbeille"),
+    "نسخة": ("copy", "copie"),
+    "دفتر مسترجع": ("Recovered notebook", "Carnet récupéré"),
+    "اسم الدفتر": ("Notebook name", "Nom du carnet"),
+    "حفظ": ("Save", "Enregistrer"),
+    "إلغاء": ("Cancel", "Annuler"),
+    "إنشاء": ("Create", "Créer"),
+    "حسنًا": ("OK", "OK"),
+    "إغلاق": ("Close", "Fermer"),
+    "تنبيه": ("Notice", "Attention"),
+    "تعذّر استيراد ملف PDF.": ("The PDF could not be imported.", "Impossible d’importer le PDF."),
+    "تعذّر فتح هذا الدفتر.": ("This notebook could not be opened.", "Impossible d’ouvrir ce carnet."),
+    "درس تجريبي": ("Sample lesson", "Leçon d’exemple"),
+    "ملاحظة خاصة بالأستاذ: ذكّر التلاميذ بالواجب.": ("Teacher’s private note: remind the students about homework.", "Note privée de l’enseignant : rappeler le devoir aux élèves."),
+    # New notebook
+    "العنوان": ("Title", "Titre"),
+    "مثال: البلاغة — الحصة 3": ("e.g. Rhetoric — lesson 3", "ex. : Rhétorique — séance 3"),
+    "مقاس الصفحة": ("Page size", "Format de page"),
+    "المقاس": ("Size", "Format"),
+    "مقاس مخصص": ("Custom size", "Format personnalisé"),
+    "مخصص": ("Custom", "Personnalisé"),
+    "A4 أفقي": ("A4 landscape", "A4 paysage"),
+    "العرض": ("Width", "Largeur"),
+    "الارتفاع": ("Height", "Hauteur"),
+    "الخلفية": ("Background", "Fond"),
+    "اللون": ("Colour", "Couleur"),
+    "القالب": ("Template", "Modèle"),
+    "دفتر بلا عنوان": ("Untitled notebook", "Carnet sans titre"),
+    # Papers and templates
+    "ورقة بيضاء": ("White paper", "Papier blanc"),
+    "ورقة عاجية": ("Ivory paper", "Papier ivoire"),
+    "سبورة سوداء": ("Blackboard", "Tableau noir"),
+    "سبورة خضراء": ("Green board", "Tableau vert"),
+    "أزرق داكن": ("Dark blue", "Bleu nuit"),
+    "فارغة": ("Blank", "Vierge"),
+    "مسطرة": ("Ruled", "Ligné"),
+    "مربعات": ("Squared", "Quadrillé"),
+    "منقطة": ("Dotted", "Pointillé"),
+    "هندسية": ("Isometric", "Isométrique"),
+    "ورق ميليمتري": ("Graph paper", "Papier millimétré"),
+    "Cornell": ("Cornell", "Cornell"),
+    "رياضيات (معلم)": ("Maths (axes)", "Maths (repère)"),
+    "كتابة عربية": ("Arabic writing", "Écriture arabe"),
+    "خريطة ذهنية": ("Mind map", "Carte mentale"),
+    "جدول مقارنة": ("Comparison table", "Tableau comparatif"),
+    "محاضرة": ("Lecture", "Cours"),
+    "عرض تعليمي": ("Teaching slide", "Diapositive"),
+    "تصوير الدروس": ("Lesson filming", "Tournage de cours"),
+    "صورة": ("Image", "Image"),
+    "الخلفية والقوالب": ("Background & templates", "Fond et modèles"),
+    "لون الورقة أو السبورة": ("Paper or board colour", "Couleur du papier ou du tableau"),
+    "لون آخر": ("Other colour", "Autre couleur"),
+    "وضوح الخطوط": ("Line visibility", "Visibilité des lignes"),
+    "المسافة بين الخطوط": ("Line spacing", "Espacement des lignes"),
+    "اتجاه من اليمين إلى اليسار (الهامش يمينًا)": ("Right-to-left layout (margin on the right)", "Disposition de droite à gauche (marge à droite)"),
+    "خلفياتي المحفوظة": ("My saved backgrounds", "Mes fonds enregistrés"),
+    "حفظ الإعداد الحالي": ("Save current setup", "Enregistrer ce réglage"),
+    "احفظ خلفية بألوانك ومسافاتك لتعيد استعمالها في أي دفتر.": ("Save a background with your colours and spacing to reuse it in any notebook.", "Enregistrez un fond avec vos couleurs et espacements pour le réutiliser dans n’importe quel carnet."),
+    "استعمال صورة أو PDF خلفيةً ثابتة لهذه الصفحة": ("Use an image or a PDF as this page’s fixed background", "Utiliser une image ou un PDF comme fond fixe de cette page"),
+    "كل الصفحات": ("All pages", "Toutes les pages"),
+    "هذه الصفحة": ("This page", "Cette page"),
+    "حذف": ("Delete", "Supprimer"),
+    # Pens and tools
+    "حبر جاف": ("Ballpoint", "Stylo à bille"),
+    "حبر سائل": ("Fountain pen", "Stylo-plume"),
+    "قلم رصاص": ("Pencil", "Crayon"),
+    "قلم الخط العربي": ("Arabic calligraphy pen", "Calame (calligraphie arabe)"),
+    "خط عريض": ("Bold marker", "Feutre large"),
+    "فرشاة": ("Brush", "Pinceau"),
+    "قلم تحديد": ("Highlighter", "Surligneur"),
+    "نيون": ("Neon", "Néon"),
+    "رسم هندسي": ("Geometry pen", "Stylo géométrique"),
+    "كتابة متلاشية": ("Fading ink", "Encre éphémère"),
+    "ليزر": ("Laser pointer", "Pointeur laser"),
+    "ممحاة جزئية": ("Partial eraser", "Gomme partielle"),
+    "ممحاة الخط الكامل": ("Stroke eraser", "Gomme de trait"),
+    "تحديد وتحريك": ("Lasso: select and move", "Lasso : sélectionner et déplacer"),
+    "حجم الممحاة": ("Eraser size", "Taille de la gomme"),
+    "قلم مفضل": ("Favourite pen", "Stylo favori"),
+    "إلى المفضلة": ("Add to favourites", "Aux favoris"),
+    "السماكة": ("Thickness", "Épaisseur"),
+    "الشفافية": ("Opacity", "Opacité"),
+    "زاوية القَطّة": ("Nib angle", "Angle du bec"),
+    "تنعيم الخط": ("Smoothing", "Lissage"),
+    "مدة البقاء": ("Lifetime", "Durée"),
+    "حساسية الضغط": ("Pressure sensitivity", "Sensibilité à la pression"),
+    "حساسية ميل القلم": ("Tilt sensitivity", "Sensibilité à l’inclinaison"),
+    "الضغط وميل القلم يعملان تلقائيًا مع Apple Pencil في هذا القلم.": ("Pressure and tilt work automatically with Apple Pencil for this pen.", "La pression et l’inclinaison fonctionnent automatiquement avec l’Apple Pencil pour ce stylo."),
+    "لون مخصص": ("Custom colour", "Couleur personnalisée"),
+    "اسحب لتحريك شريط الأدوات": ("Drag to move the toolbar", "Faites glisser pour déplacer la barre d’outils"),
+    # Editor
+    "المكتبة": ("Library", "Bibliothèque"),
+    "تراجع": ("Undo", "Annuler l’action"),
+    "إعادة": ("Redo", "Rétablir"),
+    "الصفحة السابقة": ("Previous page", "Page précédente"),
+    "الصفحة التالية": ("Next page", "Page suivante"),
+    "إضافة صفحة": ("Add page", "Ajouter une page"),
+    "صفحة جديدة بالخلفية نفسها": ("New page with the same background", "Nouvelle page avec le même fond"),
+    "إدراج صفحات من PDF": ("Insert pages from a PDF", "Insérer les pages d’un PDF"),
+    "الصفحات": ("Pages", "Pages"),
+    "صفحة": ("Page", "Page"),
+    "تصدير ومشاركة": ("Export & share", "Exporter et partager"),
+    "PDF مع الكتابة": ("PDF with ink", "PDF avec l’écriture"),
+    "PDF دون الكتابة": ("PDF without ink", "PDF sans l’écriture"),
+    "الصفحة الحالية صورةً": ("Current page as image", "Page actuelle en image"),
+    "جارٍ التصدير…": ("Exporting…", "Exportation…"),
+    "تعذّر التصدير.": ("Export failed.", "Échec de l’exportation."),
+    "الإعدادات": ("Settings", "Réglages"),
+    "الكتابة بالإصبع": ("Draw with finger", "Écrire au doigt"),
+    "موضع شريط الأدوات": ("Toolbar position", "Position de la barre d’outils"),
+    "يسار": ("Left", "Gauche"),
+    "يمين": ("Right", "Droite"),
+    "أسفل": ("Bottom", "Bas"),
+    "تصغير": ("Zoom out", "Zoom arrière"),
+    "تكبير": ("Zoom in", "Zoom avant"),
+    "ملاءمة الصفحة": ("Fit page", "Ajuster la page"),
+    "محذوفة مؤخرًا": ("Recently deleted", "Supprimées récemment"),
+    "استعادة الصفحة": ("Restore page", "Restaurer la page"),
+    "إظهار في العرض": ("Show in presentation", "Afficher dans la présentation"),
+    "إخفاء من العرض": ("Hide from presentation", "Masquer dans la présentation"),
+    "تعذّر حفظ الصفحة. تحقق من المساحة المتاحة على الجهاز.": ("The page could not be saved. Check the free space on this device.", "Impossible d’enregistrer la page. Vérifiez l’espace disponible sur l’appareil."),
+    "تعذّر حفظ الدفتر. تحقق من المساحة المتاحة على الجهاز.": ("The notebook could not be saved. Check the free space on this device.", "Impossible d’enregistrer le carnet. Vérifiez l’espace disponible sur l’appareil."),
+    "تعذّر استيراد الملف.": ("The file could not be imported.", "Impossible d’importer le fichier."),
+    "تعذّر قراءة ملف PDF.": ("The PDF could not be read.", "Impossible de lire le PDF."),
+    # Presentation
+    "شاشة الجمهور": ("Audience screen", "Écran du public"),
+    "مطابق": ("Mirror", "Miroir"),
+    "عرض نظيف": ("Clean", "Épuré"),
+    "وضع المقدِّم": ("Presenter", "Présentateur"),
+    "الجمهور يرى الجزء نفسه الذي تراه، مع تكبيرك وتحريكك، دون الأدوات.": ("The audience sees the same part of the page as you, zoom and scroll included, without the tools.", "Le public voit la même partie de la page que vous, zoom et défilement compris, sans les outils."),
+    "الصفحة كاملة دون أدوات. تكبيرك على الآيباد لا يغيّر ما يراه الجمهور.": ("The whole page without tools. Zooming on the iPad does not change what the audience sees.", "La page entière sans outils. Zoomer sur l’iPad ne change pas ce que voit le public."),
+    "كادر مستقل للجمهور يمكنك تثبيته على جزء من الصفحة، مع ملاحظاتك والمؤقت عندك.": ("A separate frame for the audience that you can lock on part of the page, with your notes and timer on the iPad.", "Un cadre distinct pour le public, verrouillable sur une partie de la page, avec vos notes et le minuteur sur l’iPad."),
+    "تفتح سبورة جديدة فورًا وتعرضها كاملة للجمهور.": ("Opens a new board immediately and shows it whole to the audience.", "Ouvre aussitôt un nouveau tableau et l’affiche en entier au public."),
+    "شاشة خارجية متصلة": ("External display connected", "Écran externe connecté"),
+    "نافذة الجمهور مفتوحة": ("Audience window open", "Fenêtre du public ouverte"),
+    "لا توجد شاشة خارجية": ("No external display", "Aucun écran externe"),
+    "صِل الآيباد بالشاشة عبر USB-C أو HDMI أو AirPlay. إن ظهر التطبيق كاملًا على الشاشة بدل العرض المستقل، افتح نافذة الجمهور واسحبها إلى الشاشة الخارجية.": ("Connect the iPad to the screen with USB-C, HDMI or AirPlay. If the whole app appears on the screen instead of the separate picture, open the audience window and drag it to the external display.", "Reliez l’iPad à l’écran en USB-C, HDMI ou AirPlay. Si toute l’app apparaît sur l’écran au lieu de l’image séparée, ouvrez la fenêtre du public et faites-la glisser sur l’écran externe."),
+    "افتح نافذة الجمهور": ("Open audience window", "Ouvrir la fenêtre du public"),
+    "ما يراه الجمهور الآن": ("What the audience sees now", "Ce que voit le public"),
+    "وضع العرض": ("Display mode", "Mode d’affichage"),
+    "إظلام": ("Blackout", "Écran noir"),
+    "تجميد": ("Freeze", "Figer"),
+    "تسليط": ("Spotlight", "Projecteur"),
+    "حجم دائرة التسليط — اسحب على الصفحة لتحريكها": ("Spotlight size — drag on the page to move it", "Taille du projecteur — faites glisser sur la page pour le déplacer"),
+    "كادر الجمهور": ("Audience frame", "Cadre du public"),
+    "ثبّت ما أراه الآن": ("Lock on my current view", "Verrouiller sur ma vue"),
+    "الصفحة كاملة": ("Whole page", "Page entière"),
+    "بعد التثبيت يمكنك التكبير والتحريك على الآيباد للكتابة الدقيقة دون أن يتغير ما يراه الجمهور.": ("Once locked, you can zoom and move on the iPad for precise writing without changing what the audience sees.", "Une fois verrouillé, vous pouvez zoomer et vous déplacer sur l’iPad pour écrire avec précision sans changer ce que voit le public."),
+    "التالي": ("Next", "Suivant"),
+    "السابق": ("Previous", "Précédent"),
+    "هذه آخر صفحة": ("This is the last page", "C’est la dernière page"),
+    "إيقاف المؤقت": ("Pause timer", "Mettre le minuteur en pause"),
+    "تشغيل المؤقت": ("Start timer", "Lancer le minuteur"),
+    "تصفير المؤقت": ("Reset timer", "Remettre le minuteur à zéro"),
+    "ملاحظاتي لهذه الصفحة": ("My notes for this page", "Mes notes pour cette page"),
+    "لا تظهر للجمهور": ("Hidden from the audience", "Invisible pour le public"),
+}
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "NovaBoard")
+
+
+def used_keys():
+    keys = set()
+    pat = re.compile(r'(?<![A-Za-z0-9_])L\("((?:[^"\\]|\\.)*)"\)')
+    for d, _, files in os.walk(ROOT):
+        for f in files:
+            if f.endswith(".swift"):
+                keys.update(pat.findall(open(os.path.join(d, f), encoding="utf-8").read()))
+    return keys
+
+
+def esc(s):
+    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def main():
+    used = used_keys()
+    missing = sorted(used - set(T))
+    unused = sorted(set(T) - used)
+    if missing:
+        print("Missing translations:\n  " + "\n  ".join(missing))
+    if unused:
+        print("Unused entries:\n  " + "\n  ".join(unused))
+    if "--check" in sys.argv:
+        sys.exit(1 if missing else 0)
+    for i, lang in enumerate(["ar", "en", "fr"]):
+        d = os.path.join(ROOT, "Resources", f"{lang}.lproj")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "Localizable.strings"), "w", encoding="utf-8") as f:
+            f.write("/* Generated by scripts/make_strings.py — do not edit by hand. */\n")
+            for k in sorted(T):
+                v = k if lang == "ar" else T[k][i - 1]
+                f.write(f'"{esc(k)}" = "{esc(v)}";\n')
+    print(f"{len(T)} strings × 3 languages written; {len(used)} keys used in code.")
+    sys.exit(1 if missing else 0)
+
+
+if __name__ == "__main__":
+    main()
