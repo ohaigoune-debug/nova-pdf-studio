@@ -366,6 +366,148 @@ final class PresentationTests: XCTestCase {
         XCTAssertEqual(PresentationHub.targetRect(mode: .mirror, pageSize: page, teacherViewport: .zero, customRegion: nil), full)
     }
 
+    func testTallPagesFillTheWidthOfALandscapeScreen() {
+        let screen = CGSize(width: 1920, height: 1080)
+        XCTAssertTrue(PresentationHub.fillsWidth(pageSize: PageFormat.a4.size, screen: screen))
+        XCTAssertTrue(PresentationHub.fillsWidth(pageSize: PageFormat.vertical.size, screen: screen))
+        XCTAssertFalse(PresentationHub.fillsWidth(pageSize: PageFormat.wide.size, screen: screen))
+        XCTAssertFalse(PresentationHub.fillsWidth(pageSize: PageFormat.classic.size, screen: screen))
+        XCTAssertFalse(PresentationHub.fillsWidth(pageSize: PageFormat.a4Landscape.size, screen: screen))
+        XCTAssertFalse(PresentationHub.fillsWidth(pageSize: PageFormat.broadcast.size, screen: screen))
+        // An A4 page on an old 4:3 projector would also be a strip in the middle.
+        XCTAssertTrue(PresentationHub.fillsWidth(pageSize: PageFormat.a4.size, screen: CGSize(width: 1024, height: 768)))
+        XCTAssertFalse(PresentationHub.fillsWidth(pageSize: .zero, screen: screen))
+        XCTAssertFalse(PresentationHub.fillsWidth(pageSize: PageFormat.a4.size, screen: .zero))
+    }
+
+    func testWidthBandHasTheShapeOfTheScreenAndFollowsThePen() {
+        let page = PageFormat.a4.size // 1240 × 1754
+        let screen = CGSize(width: 1920, height: 1080)
+        let h = 1240.0 * 1080 / 1920 // 697.5
+        // A new page starts at its top.
+        var band = PresentationHub.widthBand(pageSize: page, screen: screen, focus: CGRect(x: 0, y: 0, width: 1240, height: 1), previous: nil)
+        XCTAssertEqual(band, CGRect(x: 0, y: 0, width: 1240, height: h))
+        XCTAssertEqual(band.width / band.height, 16.0 / 9.0, accuracy: 0.0001)
+        // The band fills the screen exactly: no bars.
+        let fit = PresentationHub.layout(target: band, screen: screen).frame
+        XCTAssertEqual(fit.minX, 0, accuracy: 0.01)
+        XCTAssertEqual(fit.minY, 0, accuracy: 0.01)
+        XCTAssertEqual(fit.width, 1920, accuracy: 0.01)
+        XCTAssertEqual(fit.height, 1080, accuracy: 0.01)
+
+        // Writing inside the band does not move it.
+        let inside = PresentationHub.widthBand(pageSize: page, screen: screen, focus: CGRect(x: 500, y: 300, width: 220, height: 220), previous: band)
+        XCTAssertEqual(inside, band)
+
+        // Writing lower on the page scrolls just enough to show the pen.
+        band = PresentationHub.widthBand(pageSize: page, screen: screen, focus: CGRect(x: 500, y: 1390, width: 220, height: 220), previous: band)
+        XCTAssertEqual(band.maxY, 1610, accuracy: 0.01)
+        XCTAssertEqual(band.height, h, accuracy: 0.01)
+        // Going back up scrolls up just enough as well.
+        band = PresentationHub.widthBand(pageSize: page, screen: screen, focus: CGRect(x: 500, y: 890, width: 220, height: 220), previous: band)
+        XCTAssertEqual(band.minY, 890, accuracy: 0.01)
+        // The band never leaves the page.
+        band = PresentationHub.widthBand(pageSize: page, screen: screen, focus: CGRect(x: 500, y: 1700, width: 220, height: 220), previous: band)
+        XCTAssertEqual(band.maxY, 1754, accuracy: 0.01)
+        // A zoomed view taller than the band is centred.
+        band = PresentationHub.widthBand(pageSize: page, screen: screen, focus: CGRect(x: 0, y: 500, width: 1240, height: 800), previous: band)
+        XCTAssertEqual(band.midY, 900, accuracy: 0.01)
+        // Nothing to follow: stay.
+        XCTAssertEqual(PresentationHub.widthBand(pageSize: page, screen: screen, focus: .null, previous: band), band)
+    }
+
+    func testMirrorIsExtendedToTheShapeOfTheScreen() {
+        let wide = PageFormat.wide.size
+        let screen = CGSize(width: 1920, height: 1080)
+        // A square view gets more of the page on both sides.
+        var r = PresentationHub.expanded(CGRect(x: 400, y: 300, width: 300, height: 300), toShapeOf: screen, pageSize: wide)
+        XCTAssertEqual(r.height, 300, accuracy: 0.01)
+        XCTAssertEqual(r.width, 300 * 16.0 / 9.0, accuracy: 0.01)
+        XCTAssertEqual(r.midX, 550, accuracy: 0.01)
+        let fit = PresentationHub.layout(target: r, screen: screen).frame
+        XCTAssertEqual(fit.width, 1920, accuracy: 0.01)
+        XCTAssertEqual(fit.height, 1080, accuracy: 0.01)
+        // At the edge of the page it grows inwards.
+        r = PresentationHub.expanded(CGRect(x: 0, y: 0, width: 200, height: 400), toShapeOf: screen, pageSize: wide)
+        XCTAssertEqual(r.minX, 0, accuracy: 0.01)
+        XCTAssertEqual(r.width, 400 * 16.0 / 9.0, accuracy: 0.01)
+        // It never shows more than the page has.
+        r = PresentationHub.expanded(CGRect(x: 100, y: 200, width: 600, height: 900), toShapeOf: screen, pageSize: PageFormat.a4.size)
+        XCTAssertEqual(r, CGRect(x: 0, y: 200, width: 1240, height: 900))
+        // A view wider than the screen grows in height.
+        r = PresentationHub.expanded(CGRect(x: 0, y: 0, width: 1000, height: 200), toShapeOf: screen, pageSize: wide)
+        XCTAssertEqual(r.height, 562.5, accuracy: 0.01)
+        XCTAssertEqual(r.minY, 0, accuracy: 0.01)
+        // Already the right shape: unchanged.
+        let same = CGRect(x: 100, y: 100, width: 960, height: 540)
+        XCTAssertEqual(PresentationHub.expanded(same, toShapeOf: screen, pageSize: wide), same)
+    }
+
+    func testAudienceRectPerModeOnATallPage() {
+        let page = PageFormat.a4.size
+        let screen = CGSize(width: 1920, height: 1080)
+        let full = CGRect(origin: .zero, size: page)
+        let view = CGRect(x: 200, y: 600, width: 500, height: 500)
+        let top = CGRect(x: 0, y: 0, width: page.width, height: 1)
+        func rect(_ mode: PresentationMode, region: CGRect? = nil) -> CGRect {
+            PresentationHub.audienceRect(mode: mode, pageSize: page, teacherViewport: view, customRegion: region, focus: top, screen: screen, previous: nil)
+        }
+        XCTAssertEqual(rect(.clean), CGRect(x: 0, y: 0, width: 1240, height: 697.5))
+        XCTAssertEqual(rect(.whiteboard), CGRect(x: 0, y: 0, width: 1240, height: 697.5))
+        // Presenter mode keeps the overview, or the locked region.
+        XCTAssertEqual(rect(.presenter), full)
+        XCTAssertEqual(rect(.presenter, region: view), view)
+        // Mirror: the teacher's view, widened to 16:9.
+        let m = rect(.mirror)
+        XCTAssertEqual(m.height, 500, accuracy: 0.01)
+        XCTAssertEqual(m.width, 500 * 16.0 / 9.0, accuracy: 0.01)
+        XCTAssertTrue(m.contains(view))
+
+        // A page that fits the screen is still shown whole.
+        let wide = PageFormat.wide.size
+        XCTAssertEqual(PresentationHub.audienceRect(mode: .clean, pageSize: wide, teacherViewport: view, customRegion: nil, focus: view, screen: screen, previous: nil),
+                       CGRect(origin: .zero, size: wide))
+    }
+
+    func testOutlineOnlyWhenTheAudienceSeesPartOfThePage() {
+        let page = PageFormat.a4.size
+        let band = CGRect(x: 0, y: 300, width: 1240, height: 697.5)
+        XCTAssertEqual(PresentationHub.outline(target: band, pageSize: page, mode: .clean), band)
+        XCTAssertNil(PresentationHub.outline(target: band, pageSize: page, mode: .mirror))
+        XCTAssertNil(PresentationHub.outline(target: CGRect(origin: .zero, size: page), pageSize: page, mode: .clean))
+        XCTAssertNil(PresentationHub.outline(target: nil, pageSize: page, mode: .clean))
+    }
+
+    func testPenMovesTheAudienceOnATallPageOnly() {
+        let hub = PresentationHub.shared
+        let screen = CGSize(width: 1920, height: 1080)
+        hub.mode = .clean
+        hub.setContent(page: BoardPage(format: .a4, background: .board), assets: nil, drawing: PKDrawing())
+        var layouts = 0
+        let c = hub.changes.sink { if case .layout = $0 { layouts += 1 } }
+        var band = hub.target(screen: screen, previous: nil)
+        XCTAssertEqual(band.minY, 0, accuracy: 0.01)
+        hub.live(.append([InkSample(p: CGPoint(x: 600, y: 1500))]))
+        XCTAssertEqual(layouts, 1)
+        band = hub.target(screen: screen, previous: band)
+        XCTAssertTrue(band.contains(CGPoint(x: 600, y: 1500)))
+        XCTAssertEqual(band.width, 1240, accuracy: 0.01)
+        // Zooming in on another part of the page moves the audience there too.
+        hub.updateViewport(CGRect(x: 100, y: 100, width: 600, height: 400))
+        XCTAssertEqual(layouts, 2)
+        band = hub.target(screen: screen, previous: band)
+        XCTAssertTrue(band.contains(CGRect(x: 100, y: 100, width: 600, height: 400)))
+
+        // A page that fits the screen does not move with the pen.
+        hub.setContent(page: BoardPage(format: .wide, background: .board), assets: nil, drawing: PKDrawing())
+        let before = layouts
+        hub.live(.append([InkSample(p: CGPoint(x: 600, y: 900))]))
+        XCTAssertEqual(layouts, before)
+        XCTAssertEqual(hub.target(screen: screen, previous: nil), CGRect(x: 0, y: 0, width: 1920, height: 1080))
+        c.cancel()
+        hub.clearContent()
+    }
+
     func testLetterboxLayout() {
         // 16:9 page on a 4K screen: fills it exactly at 2×.
         var l = PresentationHub.layout(target: CGRect(x: 0, y: 0, width: 1920, height: 1080), screen: CGSize(width: 3840, height: 2160))
@@ -460,6 +602,18 @@ final class EditorModelTests: XCTestCase {
         let saved = try store.load(model.notebookID)
         XCTAssertEqual(saved.pages[0].notes, "ملاحظة سرية")
         XCTAssertTrue(saved.pages[1].isHidden)
+    }
+
+    func testWhiteboardPageTakesTheShapeOfTheAudienceScreen() throws {
+        let (model, _, _) = try makeModel()
+        model.addBoardPage(fitting: CGSize(width: 1920, height: 1200))
+        XCTAssertEqual(model.page.size, CGSize(width: 1920, height: 1200))
+        model.addBoardPage(fitting: CGSize(width: 1080, height: 1920))
+        XCTAssertEqual(model.page.size, CGSize(width: 1080, height: 1920))
+        // Without a screen, the notebook's own format.
+        model.addBoardPage()
+        XCTAssertEqual(model.page.size, model.pages[0].size)
+        model.close()
     }
 
     func testBroadcastPageHasTheSizeOfTheBoardAreaBesideTheCamera() throws {

@@ -6,6 +6,10 @@ import UIKit
 @MainActor
 enum DemoContent {
     static func seed(_ ctx: ModelContext) {
+        if ProcessInfo.processInfo.arguments.contains("-demo-portrait") {
+            seedPortrait(ctx)
+            return
+        }
         guard let rec = Library.createNotebook(ctx, title: L("درس تجريبي"), format: .wide, background: .board, folder: nil) else { return }
         let store = DocumentStore.shared
         guard var doc = try? store.load(rec.uid) else { return }
@@ -19,6 +23,27 @@ enum DemoContent {
         let board = PKDrawing(strokes: boardStrokes())
         try? store.saveDrawing(board.dataRepresentation(), notebook: rec.uid, page: doc.pages[0].id)
         let img = PageRenderer.image(page: doc.pages[0], drawing: board, assets: nil, maxDimension: 480)
+        if let data = img.jpegData(compressionQuality: 0.8) {
+            store.saveThumb(data, notebook: rec.uid, page: doc.pages[0].id, isCover: true)
+        }
+        try? ctx.save()
+    }
+
+    /// An A4 portrait page with a mark at the top, in the middle and at the bottom: on a landscape screen
+    /// it is shown at full width, one part at a time.
+    private static func seedPortrait(_ ctx: ModelContext) {
+        let paper = BackgroundSpec(kind: .ruled, paperHex: "#FFFFFF")
+        guard let rec = Library.createNotebook(ctx, title: "A4", format: .a4, background: paper, folder: nil) else { return }
+        let store = DocumentStore.shared
+        guard let doc = try? store.load(rec.uid) else { return }
+        var strokes: [PKStroke] = []
+        for (y, hex) in [(140.0, "#1C50F9"), (877.0, "#17703F"), (1620.0, "#E0483A")] {
+            let pts = wave(from: 120, to: 1120, y: CGFloat(y), amplitude: 36, cycles: 4).map(\.p)
+            if let s = StrokeFX.uniform(pts, width: 12, color: UIColor(hex: hex), opacity: 1) { strokes.append(s) }
+        }
+        let drawing = PKDrawing(strokes: strokes)
+        try? store.saveDrawing(drawing.dataRepresentation(), notebook: rec.uid, page: doc.pages[0].id)
+        let img = PageRenderer.image(page: doc.pages[0], drawing: drawing, assets: nil, maxDimension: 480)
         if let data = img.jpegData(compressionQuality: 0.8) {
             store.saveThumb(data, notebook: rec.uid, page: doc.pages[0].id, isCover: true)
         }

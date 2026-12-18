@@ -380,4 +380,38 @@ final class NovaBoardUITests: XCTestCase {
         sleep(2)
         snap(app, "62-back-to-the-editor")
     }
+
+    /// A4 page on a landscape audience screen: shown at the full width of the screen (not as a strip in the
+    /// middle), following the pen, with the shown area outlined on the teacher's page.
+    @MainActor
+    func testAudienceFillsTheScreenOnATallPage() throws {
+        let app = launch("ar", locale: "ar_DZ", extra: ["-demo-portrait"])
+        XCTAssertTrue(el(app, "notebook-card-0").waitForExistence(timeout: 15))
+        openDemo(app)
+        tap(app, "toggle-presenter")
+        XCTAssertTrue(el(app, "mode-mirror").waitForExistence(timeout: 5))
+        sleep(2)
+        snap(app, "70-tall-page-clean-shows-the-top-at-full-width")
+
+        // Writing near the bottom of the page brings that part to the audience.
+        drawOnCanvas(app, from: CGVector(dx: 0.25, dy: 0.86), to: CGVector(dx: 0.75, dy: 0.88))
+        sleep(2)
+        snap(app, "71-tall-page-follows-the-pen")
+
+        tap(app, "mode-presenter")
+        sleep(2)
+        snap(app, "72-presenter-keeps-the-whole-page")
+
+        tap(app, "mode-mirror")
+        tap(app, "zoom-in")
+        tap(app, "zoom-in")
+        sleep(2)
+        snap(app, "73-mirror-fills-the-screen")
+
+        tap(app, "zoom-fit")
+        tap(app, "mode-whiteboard")
+        sleep(2)
+        snap(app, "74-whiteboard-on-a-tall-notebook")
+        tap(app, "mode-clean")
+    }
 }

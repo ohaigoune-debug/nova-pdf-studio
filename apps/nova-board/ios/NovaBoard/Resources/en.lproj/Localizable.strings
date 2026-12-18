@@ -57,7 +57,7 @@
 "التسجيلات" = "Recordings";
 "التصنيفات" = "Tags";
 "التقاط صورة بالكاميرا" = "Take a photo";
-"الجمهور يرى الجزء نفسه الذي تراه، مع تكبيرك وتحريكك، دون الأدوات." = "The audience sees the same part of the page as you, zoom and scroll included, without the tools.";
+"الجمهور يرى ما تراه بتكبيرك وتحريكك، ممتدًّا ليملأ الشاشة، دون الأدوات." = "The audience sees what you see, with your zoom and scrolling, extended to fill the screen, without the tools.";
 "الحل" = "Solution";
 "الخروج من وضع البث" = "Leave broadcast mode";
 "الخلفية" = "Background";
@@ -72,8 +72,9 @@
 "الصفحة التالية" = "Next page";
 "الصفحة الحالية صورةً" = "Current page as image";
 "الصفحة السابقة" = "Previous page";
+"الصفحة بعرض الشاشة كاملًا دون أدوات. الصفحة الطويلة تتبع موضع كتابتك، وتكبيرك لا يغيّر حجمها عند الجمهور." = "The page across the full width of the screen, without tools. A tall page follows where you write, and your zoom does not change its size for the audience.";
 "الصفحة كاملة" = "Whole page";
-"الصفحة كاملة دون أدوات. تكبيرك على الآيباد لا يغيّر ما يراه الجمهور." = "The whole page without tools. Zooming on the iPad does not change what the audience sees.";
+"الصفحة كاملة، أو كادر تثبّته على جزء منها، مع ملاحظاتك والمؤقت عندك." = "The whole page, or a frame you lock on part of it, with your notes and timer on the iPad.";
 "الضغط وميل القلم يعملان تلقائيًا مع Apple Pencil في هذا القلم." = "Pressure and tilt work automatically with Apple Pencil for this pen.";
 "العرض" = "Width";
 "العنوان" = "Title";
@@ -115,7 +116,7 @@
 "تعذّر حفظ الصفحة. تحقق من المساحة المتاحة على الجهاز." = "The page could not be saved. Check the free space on this device.";
 "تعذّر فتح هذا الدفتر." = "This notebook could not be opened.";
 "تعذّر قراءة ملف PDF." = "The PDF could not be read.";
-"تفتح سبورة جديدة فورًا وتعرضها كاملة للجمهور." = "Opens a new board immediately and shows it whole to the audience.";
+"تفتح سبورة جديدة بمقاس الشاشة وتعرضها كاملة للجمهور." = "Opens a new board in the shape of the screen and shows it whole to the audience.";
 "تكبير" = "Zoom in";
 "تكرار" = "Duplicate";
 "تم — العودة إلى الكتابة" = "Done — back to writing";
@@ -186,7 +187,6 @@
 "قلم رصاص" = "Pencil";
 "قلم مفضل" = "Favourite pen";
 "كادر الجمهور" = "Audience frame";
-"كادر مستقل للجمهور يمكنك تثبيته على جزء من الصفحة، مع ملاحظاتك والمؤقت عندك." = "A separate frame for the audience that you can lock on part of the page, with your notes and timer on the iPad.";
 "كاميرا الآيباد الأمامية" = "iPad front camera";
 "كاميرا الآيباد الخلفية" = "iPad back camera";
 "كتابة عربية" = "Arabic writing";

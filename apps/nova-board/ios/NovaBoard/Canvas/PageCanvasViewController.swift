@@ -108,7 +108,18 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
             view.backgroundColor = fillsBounds ? .black : Brand.workspace
             needsFit = true
             view.setNeedsLayout()
+            applyAudienceFrame()
         }
+    }
+    /// Part of the page the audience's screen shows, outlined on the page (nil = nothing to outline).
+    var audienceFrame: CGRect? {
+        didSet { if audienceFrame != oldValue { applyAudienceFrame() } }
+    }
+
+    private func applyAudienceFrame() {
+        guard isViewLoaded else { return }
+        // Not in broadcast mode: there the board itself is what people watch.
+        stack.overlay.setAudienceFrame(fillsBounds ? nil : audienceFrame)
     }
     var spotlightRadius: CGFloat = 220
     var spotlightVisible = false {
@@ -147,6 +158,7 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
         canvas.addGestureRecognizer(tap)
         stack.elements.onChange = { [weak self] elements, commit in self?.onElementsChanged?(elements, commit) }
         stack.elements.onSelect = { [weak self] id in self?.onElementSelected?(id) }
+        applyAudienceFrame()
     }
 
     private func replaceStack() {

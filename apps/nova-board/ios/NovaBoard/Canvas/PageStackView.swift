@@ -142,6 +142,7 @@ final class InkOverlayView: UIView {
     private var laserPoints: [CGPoint] = []
 
     private let spotlightLayer = CAShapeLayer()
+    private let audienceFrameLayer = CAShapeLayer()
     /// Darkness outside the spotlight (lighter on the teacher's screen so they can keep reading the page).
     var spotlightDim: CGFloat = 0.3
 
@@ -153,6 +154,11 @@ final class InkOverlayView: UIView {
         spotlightLayer.fillRule = .evenOdd
         spotlightLayer.isHidden = true
         layer.addSublayer(spotlightLayer)
+        audienceFrameLayer.fillColor = nil
+        audienceFrameLayer.strokeColor = UIColor(hex: "#3D8BFF").withAlphaComponent(0.95).cgColor
+        audienceFrameLayer.lineWidth = 6
+        audienceFrameLayer.isHidden = true
+        layer.addSublayer(audienceFrameLayer)
         laserTrail.fillColor = nil
         laserTrail.lineCap = .round
         laserTrail.lineJoin = .round
@@ -312,6 +318,19 @@ final class InkOverlayView: UIView {
     }
 
     // MARK: Spotlight
+
+    /// Outline, in page coordinates, of the part of the page the audience's screen is showing.
+    /// Only the teacher's canvas draws it.
+    func setAudienceFrame(_ rect: CGRect?) {
+        quiet {
+            guard let rect, rect.width > 8, rect.height > 8 else {
+                audienceFrameLayer.isHidden = true
+                return
+            }
+            audienceFrameLayer.path = CGPath(rect: rect.insetBy(dx: 3, dy: 3), transform: nil)
+            audienceFrameLayer.isHidden = false
+        }
+    }
 
     func setSpotlight(center: CGPoint?, radius: CGFloat) {
         quiet {

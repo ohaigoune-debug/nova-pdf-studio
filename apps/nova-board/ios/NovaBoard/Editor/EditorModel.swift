@@ -72,6 +72,15 @@ final class EditorModel: ObservableObject {
         NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
             .sink { [weak self] _ in self?.flush() }
             .store(in: &bag)
+        // Outline on the page what the audience's screen shows, when it is not the whole page.
+        hub.$audienceTarget
+            .combineLatest(hub.$mode)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] target, mode in
+                guard let self else { return }
+                self.canvas.audienceFrame = PresentationHub.outline(target: target, pageSize: self.page.size, mode: mode)
+            }
+            .store(in: &bag)
 
         record.lastOpenedAt = Date()
         showPage(0)
@@ -221,11 +230,19 @@ final class EditorModel: ObservableObject {
     }
 
     /// New board page in the notebook's format — the "quick board" button and whiteboard mode.
-    func addBoardPage() {
+    /// With an audience screen, the board takes the shape of that screen and fills it.
+    func addBoardPage(fitting screen: CGSize? = nil) {
         flush()
         var bg = BackgroundSpec.board
         if page.background.isDark, page.background.kind != .pdf, page.background.kind != .image { bg.paperHex = page.background.paperHex }
-        let new = BoardPage(format: doc.format, background: bg)
+        var new = BoardPage(format: doc.format, background: bg)
+        if let screen, screen.width > 0, screen.height > 0 {
+            let long: Double = 1920
+            let aspect = Double(screen.width / screen.height)
+            new = aspect >= 1
+                ? BoardPage(width: long, height: (long / aspect).rounded(), background: bg)
+                : BoardPage(width: (long * aspect).rounded(), height: long, background: bg)
+        }
         doc.pages.insert(new, at: pageIndex + 1)
         saveManifest()
         showPage(pageIndex + 1)

@@ -57,7 +57,7 @@
 "التسجيلات" = "Enregistrements";
 "التصنيفات" = "Étiquettes";
 "التقاط صورة بالكاميرا" = "Prendre une photo";
-"الجمهور يرى الجزء نفسه الذي تراه، مع تكبيرك وتحريكك، دون الأدوات." = "Le public voit la même partie de la page que vous, zoom et défilement compris, sans les outils.";
+"الجمهور يرى ما تراه بتكبيرك وتحريكك، ممتدًّا ليملأ الشاشة، دون الأدوات." = "Le public voit ce que vous voyez, avec votre zoom et votre défilement, étendu pour remplir l’écran, sans les outils.";
 "الحل" = "Solution";
 "الخروج من وضع البث" = "Quitter le mode diffusion";
 "الخلفية" = "Fond";
@@ -72,8 +72,9 @@
 "الصفحة التالية" = "Page suivante";
 "الصفحة الحالية صورةً" = "Page actuelle en image";
 "الصفحة السابقة" = "Page précédente";
+"الصفحة بعرض الشاشة كاملًا دون أدوات. الصفحة الطويلة تتبع موضع كتابتك، وتكبيرك لا يغيّر حجمها عند الجمهور." = "La page sur toute la largeur de l’écran, sans outils. Une page haute suit l’endroit où vous écrivez, et votre zoom ne change pas sa taille pour le public.";
 "الصفحة كاملة" = "Page entière";
-"الصفحة كاملة دون أدوات. تكبيرك على الآيباد لا يغيّر ما يراه الجمهور." = "La page entière sans outils. Zoomer sur l’iPad ne change pas ce que voit le public.";
+"الصفحة كاملة، أو كادر تثبّته على جزء منها، مع ملاحظاتك والمؤقت عندك." = "La page entière, ou un cadre que vous verrouillez sur une partie, avec vos notes et le minuteur sur l’iPad.";
 "الضغط وميل القلم يعملان تلقائيًا مع Apple Pencil في هذا القلم." = "La pression et l’inclinaison fonctionnent automatiquement avec l’Apple Pencil pour ce stylo.";
 "العرض" = "Largeur";
 "العنوان" = "Titre";
@@ -115,7 +116,7 @@
 "تعذّر حفظ الصفحة. تحقق من المساحة المتاحة على الجهاز." = "Impossible d’enregistrer la page. Vérifiez l’espace disponible sur l’appareil.";
 "تعذّر فتح هذا الدفتر." = "Impossible d’ouvrir ce carnet.";
 "تعذّر قراءة ملف PDF." = "Impossible de lire le PDF.";
-"تفتح سبورة جديدة فورًا وتعرضها كاملة للجمهور." = "Ouvre aussitôt un nouveau tableau et l’affiche en entier au public.";
+"تفتح سبورة جديدة بمقاس الشاشة وتعرضها كاملة للجمهور." = "Ouvre un nouveau tableau au format de l’écran et l’affiche en entier au public.";
 "تكبير" = "Zoom avant";
 "تكرار" = "Dupliquer";
 "تم — العودة إلى الكتابة" = "Terminé — revenir à l’écriture";
@@ -186,7 +187,6 @@
 "قلم رصاص" = "Crayon";
 "قلم مفضل" = "Stylo favori";
 "كادر الجمهور" = "Cadre du public";
-"كادر مستقل للجمهور يمكنك تثبيته على جزء من الصفحة، مع ملاحظاتك والمؤقت عندك." = "Un cadre distinct pour le public, verrouillable sur une partie de la page, avec vos notes et le minuteur sur l’iPad.";
 "كاميرا الآيباد الأمامية" = "Caméra avant de l’iPad";
 "كاميرا الآيباد الخلفية" = "Caméra arrière de l’iPad";
 "كتابة عربية" = "Écriture arabe";

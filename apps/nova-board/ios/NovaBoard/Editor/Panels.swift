@@ -175,8 +175,9 @@ struct PresenterPanel: View {
     private var preview: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L("ما يراه الجمهور الآن")).font(.caption).foregroundStyle(.secondary)
+            // Same shape as the connected screen, so the preview shows what the audience really gets.
             AudienceRepresentable(isPreview: true)
-                .aspectRatio(16 / 9, contentMode: .fit)
+                .aspectRatio(hub.audienceScreen.width / hub.audienceScreen.height, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
         }
@@ -189,7 +190,7 @@ struct PresenterPanel: View {
                 ForEach(PresentationMode.allCases) { mode in
                     let selected = hub.mode == mode
                     Button {
-                        if mode == .whiteboard, hub.mode != .whiteboard { model.addBoardPage() }
+                        if mode == .whiteboard, hub.mode != .whiteboard { model.addBoardPage(fitting: hub.externalSize) }
                         hub.mode = mode
                     } label: {
                         HStack(spacing: 6) {

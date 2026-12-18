@@ -17,6 +17,9 @@ final class AudienceViewController: UIViewController {
     private let frozenBadge = UILabel()
     private var bag = Set<AnyCancellable>()
     private var wasFrozen = false
+    private var lastTarget: CGRect?
+    private var applied: (target: CGRect, size: CGSize)?
+    private var bandPage: UUID?
     private var attached = false
 
     override func viewDidLoad() {
@@ -73,6 +76,7 @@ final class AudienceViewController: UIViewController {
     }
 
     func detach() {
+        hub.reportTarget(nil, from: self, isPreview: isPreview)
         if attached {
             attached = false
             hub.outputDetached()
@@ -93,6 +97,7 @@ final class AudienceViewController: UIViewController {
         stack.removeFromSuperview()
         stack = PageStackView(frame: stage.bounds)
         stage.addSubview(stack)
+        applied = nil
         stack.isUserInteractionEnabled = false
         stack.canvas.isUserInteractionEnabled = false
         stack.canvas.minimumZoomScale = 0.02
@@ -139,6 +144,7 @@ final class AudienceViewController: UIViewController {
         guard let content = hub.content else {
             stage.isHidden = true
             idle.isHidden = false
+            hub.reportTarget(nil, from: self, isPreview: isPreview)
             return
         }
         stage.isHidden = false
@@ -157,10 +163,20 @@ final class AudienceViewController: UIViewController {
     /// Shows the hub's target rectangle of the page, letter-boxed on black. Independent of the teacher's own zoom
     /// unless the mode is "mirror".
     private func relayout() {
-        guard isViewLoaded, hub.content != nil else { return }
-        let target = hub.currentTarget
+        guard isViewLoaded, let content = hub.content else { return }
+        // The band of a tall page is remembered per page, so it only moves when the lesson moves.
+        if bandPage != content.page.id {
+            bandPage = content.page.id
+            lastTarget = nil
+        }
+        let target = hub.target(screen: view.bounds.size, previous: lastTarget)
+        lastTarget = target
+        hub.reportTarget(target, from: self, isPreview: isPreview)
+        // The pen asks for a new layout many times a second; nothing to do while the picture stays put.
+        if let a = applied, a.target == target, a.size == view.bounds.size { return }
         let (scale, frame) = PresentationHub.layout(target: target, screen: view.bounds.size)
         guard scale > 0, frame.width > 1 else { return }
+        applied = (target, view.bounds.size)
         stage.frame = frame
         stack.frame = stage.bounds
         let canvas = stack.canvas
@@ -217,7 +233,8 @@ final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
         w.isHidden = false
         window = w
         let px = screen.nativeBounds.size
-        PresentationHub.shared.externalScreenChanged("\(Int(px.width))×\(Int(px.height))")
+        // Isolated left-to-right, so that "1920×1080" does not read "1080×1920" inside Arabic text.
+        PresentationHub.shared.externalScreenChanged("\u{2066}\(Int(px.width))×\(Int(px.height))\u{2069}", size: px)
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
