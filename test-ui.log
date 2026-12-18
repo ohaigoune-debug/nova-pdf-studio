@@ -1,0 +1,1835 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild -project NovaBoard.xcodeproj -scheme NovaBoard -derivedDataPath build/dd -destination "platform=iOS Simulator,name=iPad Pro 13-inch (M5)" CODE_SIGNING_ALLOWED=NO "-only-testing:NovaBoardUITests" -resultBundlePath build/ui.xcresult test-without-building
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/Users/runner/work/nova-pdf-studio/nova-pdf-studio/apps/nova-board/ios/build/ui.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495, OS:26.2, name:iPad Pro 13-inch (M5) }
+{ platform:iOS Simulator, arch:x86_64, id:D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495, OS:26.2, name:iPad Pro 13-inch (M5) }
+2026-12-18 16:18:47.825279+0000 NovaBoardUITests-Runner[15998:52180] [Default] Running tests...
+2026-12-18 16:18:47.917696+0000 NovaBoardUITests-Runner[15998:52180] [UIKit App Config] Update the Info.plist: Launch screens will soon be required.
+2026-12-18 16:18:47.922451+0000 NovaBoardUITests-Runner[15998:53313] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-18 16:18:47.968634+0000 NovaBoardUITests-Runner[15998:53309] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-18 16:18:58.405.
+Test Suite 'NovaBoardUITests.xctest' started at 2026-12-18 16:18:58.408.
+Test Suite 'NovaBoardUITests' started at 2026-12-18 16:18:58.408.
+Test Case '-[NovaBoardUITests.NovaBoardUITests testAudienceFillsTheScreenOnATallPage]' started.
+    t =     0.00s Start Test at 2026-12-18 16:18:58.412
+    t =     1.34s Set Up
+    t =     1.35s Open com.haigoune.novaboard
+    t =     1.35s     Launch com.haigoune.novaboard
+    t =    20.35s         Setting up automation session
+    t =    23.87s         Wait for com.haigoune.novaboard to idle
+    t =    28.41s Waiting 15.0s for "notebook-card-0" Any to exist
+    t =    29.42s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =    29.42s         Checking existence of `"notebook-card-0" Any`
+    t =    29.71s Waiting 8.0s for "notebook-card-0" Any to exist
+    t =    30.72s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =    30.72s         Checking existence of `"notebook-card-0" Any`
+    t =    30.93s Tap "notebook-card-0" Any
+    t =    30.93s     Wait for com.haigoune.novaboard to idle
+    t =    30.93s     Find the "notebook-card-0" Any
+    t =    31.15s     Check for interrupting elements affecting "notebook-card-0" Button
+    t =    31.29s         Wait for com.apple.springboard to idle
+    t =    31.47s     Synthesize event
+    t =    31.91s     Wait for com.haigoune.novaboard to idle
+    t =    32.51s Waiting 10.0s for "toggle-pages" Any to exist
+    t =    33.51s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    33.51s         Checking existence of `"toggle-pages" Any`
+    t =    34.57s Waiting 8.0s for "toggle-presenter" Any to exist
+    t =    35.58s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-presenter" Any`
+    t =    35.59s         Checking existence of `"toggle-presenter" Any`
+    t =    35.65s Tap "toggle-presenter" Any
+    t =    35.65s     Wait for com.haigoune.novaboard to idle
+    t =    35.66s     Find the "toggle-presenter" Any
+    t =    35.72s     Check for interrupting elements affecting "toggle-presenter" Button
+    t =    35.81s         Wait for com.apple.springboard to idle
+    t =    35.87s     Synthesize event
+    t =    38.07s     Wait for com.haigoune.novaboard to idle
+    t =    38.08s Waiting 5.0s for "mode-mirror" Any to exist
+    t =    39.09s     Checking `Expect predicate `existsNoRetry == 1` for object "mode-mirror" Any`
+    t =    39.09s         Checking existence of `"mode-mirror" Any`
+    t =    42.31s Find the Target Application 'com.haigoune.novaboard'
+    t =    43.27s Added attachment named '70-tall-page-clean-shows-the-top-at-full-width'
+    t =    43.28s Press "editor-canvas" Any[0.25, 0.86] for 0.1 seconds, then drag to "editor-canvas" Any[0.75, 0.88] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    43.28s     Wait for com.haigoune.novaboard to idle
+    t =    43.28s     Find the "editor-canvas" Any
+    t =    43.61s     Check for interrupting elements affecting "editor-canvas" Other
+    t =    43.84s         Wait for com.apple.springboard to idle
+    t =    43.91s     Synthesize event
+    t =    43.92s         Find the "editor-canvas" Other
+    t =    44.17s         Find the "editor-canvas" Other
+    t =    44.35s         Find the "editor-canvas" Other
+    t =    44.59s         Find the "editor-canvas" Other
+    t =    44.76s         Find the "editor-canvas" Other
+    t =    45.98s     Wait for com.haigoune.novaboard to idle
+    t =    48.00s Find the Target Application 'com.haigoune.novaboard'
+    t =    48.52s Added attachment named '71-tall-page-follows-the-pen'
+    t =    48.52s Waiting 8.0s for "mode-presenter" Any to exist
+    t =    49.58s     Checking `Expect predicate `existsNoRetry == 1` for object "mode-presenter" Any`
+    t =    49.59s         Checking existence of `"mode-presenter" Any`
+    t =    50.87s Tap "mode-presenter" Any
+    t =    50.87s     Wait for com.haigoune.novaboard to idle
+    t =    50.90s     Find the "mode-presenter" Any
+    t =    52.38s     Check for interrupting elements affecting "mode-presenter" Button
+    t =    52.72s         Wait for com.apple.springboard to idle
+    t =    52.91s     Synthesize event
+    t =    53.31s     Wait for com.haigoune.novaboard to idle
+    t =    55.36s Find the Target Application 'com.haigoune.novaboard'
+    t =    55.98s Added attachment named '72-presenter-keeps-the-whole-page'
+    t =    55.98s Waiting 8.0s for "mode-mirror" Any to exist
+    t =    57.02s     Checking `Expect predicate `existsNoRetry == 1` for object "mode-mirror" Any`
+    t =    57.03s         Checking existence of `"mode-mirror" Any`
+    t =    57.94s Tap "mode-mirror" Any
+    t =    57.94s     Wait for com.haigoune.novaboard to idle
+    t =    57.95s     Find the "mode-mirror" Any
+    t =    58.81s     Check for interrupting elements affecting "mode-mirror" Button
+    t =    59.01s         Wait for com.apple.springboard to idle
+    t =    59.14s     Synthesize event
+    t =    59.48s     Wait for com.haigoune.novaboard to idle
+    t =    59.49s Waiting 8.0s for "zoom-in" Any to exist
+    t =    60.56s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    60.56s         Checking existence of `"zoom-in" Any`
+    t =    62.25s Tap "zoom-in" Any
+    t =    62.25s     Wait for com.haigoune.novaboard to idle
+    t =    62.33s     Find the "zoom-in" Any
+    t =    63.21s     Check for interrupting elements affecting "zoom-in" Button
+    t =    63.49s         Wait for com.apple.springboard to idle
+    t =    63.59s     Synthesize event
+    t =    64.06s     Wait for com.haigoune.novaboard to idle
+    t =    64.17s Waiting 8.0s for "zoom-in" Any to exist
+    t =    65.22s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    65.22s         Checking existence of `"zoom-in" Any`
+    t =    65.45s Tap "zoom-in" Any
+    t =    65.45s     Wait for com.haigoune.novaboard to idle
+    t =    65.45s     Find the "zoom-in" Any
+    t =    65.85s     Check for interrupting elements affecting "zoom-in" Button
+    t =    66.06s         Wait for com.apple.springboard to idle
+    t =    66.12s     Synthesize event
+    t =    66.46s     Wait for com.haigoune.novaboard to idle
+    t =    68.53s Find the Target Application 'com.haigoune.novaboard'
+    t =    69.06s Added attachment named '73-mirror-fills-the-screen'
+    t =    69.06s Waiting 8.0s for "zoom-fit" Any to exist
+    t =    70.11s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-fit" Any`
+    t =    70.12s         Checking existence of `"zoom-fit" Any`
+    t =    70.43s Tap "zoom-fit" Any
+    t =    70.43s     Wait for com.haigoune.novaboard to idle
+    t =    70.43s     Find the "zoom-fit" Any
+    t =    70.66s     Check for interrupting elements affecting "zoom-fit" Button
+    t =    70.85s         Wait for com.apple.springboard to idle
+    t =    70.90s     Synthesize event
+    t =    71.25s     Wait for com.haigoune.novaboard to idle
+    t =    71.48s Waiting 8.0s for "mode-whiteboard" Any to exist
+    t =    72.49s     Checking `Expect predicate `existsNoRetry == 1` for object "mode-whiteboard" Any`
+    t =    72.49s         Checking existence of `"mode-whiteboard" Any`
+    t =    73.53s Tap "mode-whiteboard" Any
+    t =    73.53s     Wait for com.haigoune.novaboard to idle
+    t =    73.54s     Find the "mode-whiteboard" Any
+    t =    74.39s     Check for interrupting elements affecting "mode-whiteboard" Button
+    t =    74.52s         Wait for com.apple.springboard to idle
+    t =    74.63s     Synthesize event
+    t =    74.94s     Wait for com.haigoune.novaboard to idle
+    t =    77.09s Find the Target Application 'com.haigoune.novaboard'
+    t =    77.69s Added attachment named '74-whiteboard-on-a-tall-notebook'
+    t =    77.70s Waiting 8.0s for "mode-clean" Any to exist
+    t =    78.72s     Checking `Expect predicate `existsNoRetry == 1` for object "mode-clean" Any`
+    t =    78.72s         Checking existence of `"mode-clean" Any`
+    t =    79.24s Tap "mode-clean" Any
+    t =    79.24s     Wait for com.haigoune.novaboard to idle
+    t =    79.24s     Find the "mode-clean" Any
+    t =    79.78s     Check for interrupting elements affecting "mode-clean" Button
+    t =    79.93s         Wait for com.apple.springboard to idle
+    t =    80.03s     Synthesize event
+    t =    80.38s     Wait for com.haigoune.novaboard to idle
+    t =    80.38s Waiting 8.0s for "page-prev" Any to exist
+    t =    81.41s     Checking `Expect predicate `existsNoRetry == 1` for object "page-prev" Any`
+    t =    81.41s         Checking existence of `"page-prev" Any`
+    t =    81.51s Tap "page-prev" Any
+    t =    81.51s     Wait for com.haigoune.novaboard to idle
+    t =    81.51s     Find the "page-prev" Any
+    t =    81.76s     Check for interrupting elements affecting "page-prev" Button
+    t =    81.98s         Wait for com.apple.springboard to idle
+    t =    82.03s     Synthesize event
+    t =    82.35s     Wait for com.haigoune.novaboard to idle
+    t =    82.38s Waiting 8.0s for "zoom-width" Any to exist
+    t =    83.42s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-width" Any`
+    t =    83.43s         Checking existence of `"zoom-width" Any`
+    t =    83.75s Tap "zoom-width" Any
+    t =    83.75s     Wait for com.haigoune.novaboard to idle
+    t =    83.75s     Find the "zoom-width" Any
+    t =    83.87s     Check for interrupting elements affecting "zoom-width" Button
+    t =    84.01s         Wait for com.apple.springboard to idle
+    t =    84.07s     Synthesize event
+    t =    84.39s     Wait for com.haigoune.novaboard to idle
+    t =    86.41s Find the Target Application 'com.haigoune.novaboard'
+    t =    86.91s Added attachment named '75-page-at-full-width-on-the-ipad'
+    t =    86.92s Tear Down
+Test Case '-[NovaBoardUITests.NovaBoardUITests testAudienceFillsTheScreenOnATallPage]' passed (87.405 seconds).
+Test Case '-[NovaBoardUITests.NovaBoardUITests testLinePensAndStickers]' started.
+    t =     0.00s Start Test at 2026-12-18 16:20:25.817
+    t =     0.08s Set Up
+    t =     0.08s Open com.haigoune.novaboard
+    t =     0.09s     Launch com.haigoune.novaboard
+    t =     0.09s         Terminate com.haigoune.novaboard:17056
+    t =    10.30s         Setting up automation session
+    t =    13.53s         Wait for com.haigoune.novaboard to idle
+    t =    17.80s Waiting 15.0s for "notebook-card-0" Any to exist
+    t =    18.82s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =    18.82s         Checking existence of `"notebook-card-0" Any`
+    t =    20.13s Waiting 8.0s for "notebook-card-0" Any to exist
+    t =    21.17s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =    21.17s         Checking existence of `"notebook-card-0" Any`
+    t =    21.46s Tap "notebook-card-0" Any
+    t =    21.46s     Wait for com.haigoune.novaboard to idle
+    t =    21.47s     Find the "notebook-card-0" Any
+    t =    21.99s     Check for interrupting elements affecting "notebook-card-0" Button
+    t =    22.15s         Wait for com.apple.springboard to idle
+    t =    22.28s     Synthesize event
+    t =    22.64s     Wait for com.haigoune.novaboard to idle
+    t =    23.63s Waiting 10.0s for "toggle-pages" Any to exist
+    t =    24.72s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    24.72s         Checking existence of `"toggle-pages" Any`
+    t =    25.94s Waiting 8.0s for "page-next" Any to exist
+    t =    26.98s     Checking `Expect predicate `existsNoRetry == 1` for object "page-next" Any`
+    t =    26.98s         Checking existence of `"page-next" Any`
+    t =    27.02s Tap "page-next" Any
+    t =    27.02s     Wait for com.haigoune.novaboard to idle
+    t =    27.03s     Find the "page-next" Any
+    t =    27.06s     Check for interrupting elements affecting "page-next" Button
+    t =    27.18s         Wait for com.apple.springboard to idle
+    t =    27.23s     Synthesize event
+    t =    27.54s     Wait for com.haigoune.novaboard to idle
+    t =    27.59s Waiting 8.0s for "all-pens" Any to exist
+    t =    28.62s     Checking `Expect predicate `existsNoRetry == 1` for object "all-pens" Any`
+    t =    28.62s         Checking existence of `"all-pens" Any`
+    t =    28.79s Tap "all-pens" Any
+    t =    28.79s     Wait for com.haigoune.novaboard to idle
+    t =    28.80s     Find the "all-pens" Any
+    t =    28.91s     Check for interrupting elements affecting "all-pens" Button
+    t =    29.03s         Wait for com.apple.springboard to idle
+    t =    29.08s     Synthesize event
+    t =    29.38s     Wait for com.haigoune.novaboard to idle
+    t =    30.60s Waiting 5.0s for "allpens-wavy" Any to exist
+    t =    31.62s     Checking `Expect predicate `existsNoRetry == 1` for object "allpens-wavy" Any`
+    t =    31.62s         Checking existence of `"allpens-wavy" Any`
+    t =    32.03s Find the Target Application 'com.haigoune.novaboard'
+    t =    32.60s Added attachment named '50-all-pens'
+    t =    32.60s Waiting 8.0s for "allpens-wavy" Any to exist
+    t =    33.63s     Checking `Expect predicate `existsNoRetry == 1` for object "allpens-wavy" Any`
+    t =    33.63s         Checking existence of `"allpens-wavy" Any`
+    t =    34.43s Tap "allpens-wavy" Any
+    t =    34.43s     Wait for com.haigoune.novaboard to idle
+    t =    34.44s     Find the "allpens-wavy" Any
+    t =    34.93s     Check for interrupting elements affecting "allpens-wavy" Button
+    t =    35.04s         Wait for com.apple.springboard to idle
+    t =    35.11s     Synthesize event
+    t =    35.43s     Wait for com.haigoune.novaboard to idle
+    t =    35.90s Press Window (First Match)[0.20, 0.40] for 0.1 seconds, then drag to Window (First Match)[0.60, 0.41] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    35.90s     Wait for com.haigoune.novaboard to idle
+    t =    35.96s     Find the Window (First Match)
+    t =    35.97s     Check for interrupting elements affecting Window
+    t =    36.11s         Wait for com.apple.springboard to idle
+    t =    36.14s     Synthesize event
+    t =    36.14s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    36.16s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    36.19s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    36.24s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    36.29s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    37.43s     Wait for com.haigoune.novaboard to idle
+    t =    37.43s Waiting 8.0s for "all-pens" Any to exist
+    t =    38.49s     Checking `Expect predicate `existsNoRetry == 1` for object "all-pens" Any`
+    t =    38.49s         Checking existence of `"all-pens" Any`
+    t =    38.73s Tap "all-pens" Any
+    t =    38.73s     Wait for com.haigoune.novaboard to idle
+    t =    38.73s     Find the "all-pens" Any
+    t =    39.13s     Check for interrupting elements affecting "all-pens" Button
+    t =    39.24s         Wait for com.apple.springboard to idle
+    t =    39.31s     Synthesize event
+    t =    39.62s     Wait for com.haigoune.novaboard to idle
+    t =    40.04s Waiting 8.0s for "allpens-dashed" Any to exist
+    t =    41.08s     Checking `Expect predicate `existsNoRetry == 1` for object "allpens-dashed" Any`
+    t =    41.08s         Checking existence of `"allpens-dashed" Any`
+    t =    41.75s Tap "allpens-dashed" Any
+    t =    41.75s     Wait for com.haigoune.novaboard to idle
+    t =    41.76s     Find the "allpens-dashed" Any
+    t =    42.09s     Check for interrupting elements affecting "allpens-dashed" Button
+    t =    42.18s         Wait for com.apple.springboard to idle
+    t =    42.23s     Synthesize event
+    t =    42.53s     Wait for com.haigoune.novaboard to idle
+    t =    42.94s Press Window (First Match)[0.20, 0.45] for 0.1 seconds, then drag to Window (First Match)[0.60, 0.45] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    42.94s     Wait for com.haigoune.novaboard to idle
+    t =    42.95s     Find the Window (First Match)
+    t =    43.00s     Check for interrupting elements affecting Window
+    t =    43.08s         Wait for com.apple.springboard to idle
+    t =    43.10s     Synthesize event
+    t =    43.11s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    43.12s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    43.13s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    43.15s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    43.16s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    44.29s     Wait for com.haigoune.novaboard to idle
+    t =    44.29s Waiting 8.0s for "all-pens" Any to exist
+    t =    45.32s     Checking `Expect predicate `existsNoRetry == 1` for object "all-pens" Any`
+    t =    45.32s         Checking existence of `"all-pens" Any`
+    t =    45.53s Tap "all-pens" Any
+    t =    45.53s     Wait for com.haigoune.novaboard to idle
+    t =    45.54s     Find the "all-pens" Any
+    t =    45.66s     Check for interrupting elements affecting "all-pens" Button
+    t =    46.01s         Wait for com.apple.springboard to idle
+    t =    46.25s     Synthesize event
+    t =    46.61s     Wait for com.haigoune.novaboard to idle
+    t =    47.00s Waiting 8.0s for "allpens-dotted" Any to exist
+    t =    48.01s     Checking `Expect predicate `existsNoRetry == 1` for object "allpens-dotted" Any`
+    t =    48.01s         Checking existence of `"allpens-dotted" Any`
+    t =    48.35s Tap "allpens-dotted" Any
+    t =    48.35s     Wait for com.haigoune.novaboard to idle
+    t =    48.36s     Find the "allpens-dotted" Any
+    t =    48.74s     Check for interrupting elements affecting "allpens-dotted" Button
+    t =    48.87s         Wait for com.apple.springboard to idle
+    t =    48.92s     Synthesize event
+    t =    49.25s     Wait for com.haigoune.novaboard to idle
+    t =    49.65s Press Window (First Match)[0.20, 0.50] for 0.1 seconds, then drag to Window (First Match)[0.60, 0.50] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    49.65s     Wait for com.haigoune.novaboard to idle
+    t =    49.70s     Find the Window (First Match)
+    t =    49.73s     Check for interrupting elements affecting Window
+    t =    49.83s         Wait for com.apple.springboard to idle
+    t =    49.86s     Synthesize event
+    t =    49.87s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    49.90s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    49.92s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    49.93s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    49.97s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    51.11s     Wait for com.haigoune.novaboard to idle
+    t =    51.12s Waiting 8.0s for "all-pens" Any to exist
+    t =    52.17s     Checking `Expect predicate `existsNoRetry == 1` for object "all-pens" Any`
+    t =    52.17s         Checking existence of `"all-pens" Any`
+    t =    52.24s Tap "all-pens" Any
+    t =    52.24s     Wait for com.haigoune.novaboard to idle
+    t =    52.25s     Find the "all-pens" Any
+    t =    52.37s     Check for interrupting elements affecting "all-pens" Button
+    t =    52.53s         Wait for com.apple.springboard to idle
+    t =    52.58s     Synthesize event
+    t =    52.91s     Wait for com.haigoune.novaboard to idle
+    t =    53.34s Waiting 8.0s for "allpens-arrow" Any to exist
+    t =    54.41s     Checking `Expect predicate `existsNoRetry == 1` for object "allpens-arrow" Any`
+    t =    54.42s         Checking existence of `"allpens-arrow" Any`
+    t =    55.67s Tap "allpens-arrow" Any
+    t =    55.67s     Wait for com.haigoune.novaboard to idle
+    t =    55.74s     Find the "allpens-arrow" Any
+    t =    56.55s     Check for interrupting elements affecting "allpens-arrow" Button
+    t =    56.68s         Wait for com.apple.springboard to idle
+    t =    56.73s     Synthesize event
+    t =    57.02s     Wait for com.haigoune.novaboard to idle
+    t =    57.43s Press Window (First Match)[0.20, 0.55] for 0.1 seconds, then drag to Window (First Match)[0.60, 0.55] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    57.43s     Wait for com.haigoune.novaboard to idle
+    t =    57.47s     Find the Window (First Match)
+    t =    57.49s     Check for interrupting elements affecting Window
+    t =    57.62s         Wait for com.apple.springboard to idle
+    t =    57.66s     Synthesize event
+    t =    57.66s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    57.69s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    57.74s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    57.76s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    57.78s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    58.92s     Wait for com.haigoune.novaboard to idle
+    t =    58.92s Waiting 8.0s for "all-pens" Any to exist
+    t =    59.97s     Checking `Expect predicate `existsNoRetry == 1` for object "all-pens" Any`
+    t =    59.98s         Checking existence of `"all-pens" Any`
+    t =    60.24s Tap "all-pens" Any
+    t =    60.24s     Wait for com.haigoune.novaboard to idle
+    t =    60.25s     Find the "all-pens" Any
+    t =    60.35s     Check for interrupting elements affecting "all-pens" Button
+    t =    60.49s         Wait for com.apple.springboard to idle
+    t =    60.54s     Synthesize event
+    t =    60.84s     Wait for com.haigoune.novaboard to idle
+    t =    61.24s Waiting 8.0s for "allpens-highlighter" Any to exist
+    t =    62.28s     Checking `Expect predicate `existsNoRetry == 1` for object "allpens-highlighter" Any`
+    t =    62.28s         Checking existence of `"allpens-highlighter" Any`
+    t =    63.11s Tap "allpens-highlighter" Any
+    t =    63.11s     Wait for com.haigoune.novaboard to idle
+    t =    63.12s     Find the "allpens-highlighter" Any
+    t =    63.84s     Check for interrupting elements affecting "allpens-highlighter" Button
+    t =    64.02s         Wait for com.apple.springboard to idle
+    t =    64.14s     Synthesize event
+    t =    64.47s     Wait for com.haigoune.novaboard to idle
+    t =    64.92s Press Window (First Match)[0.20, 0.60] for 0.1 seconds, then drag to Window (First Match)[0.60, 0.60] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    64.92s     Wait for com.haigoune.novaboard to idle
+    t =    64.98s     Find the Window (First Match)
+    t =    65.01s     Check for interrupting elements affecting Window
+    t =    65.14s         Wait for com.apple.springboard to idle
+    t =    65.19s     Synthesize event
+    t =    65.19s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    65.21s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    65.23s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    65.28s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    65.33s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    66.47s     Wait for com.haigoune.novaboard to idle
+    t =    66.51s Waiting 8.0s for "all-pens" Any to exist
+    t =    67.55s     Checking `Expect predicate `existsNoRetry == 1` for object "all-pens" Any`
+    t =    67.55s         Checking existence of `"all-pens" Any`
+    t =    67.69s Tap "all-pens" Any
+    t =    67.69s     Wait for com.haigoune.novaboard to idle
+    t =    67.70s     Find the "all-pens" Any
+    t =    68.84s     Check for interrupting elements affecting "all-pens" Button
+    t =    69.08s         Wait for com.apple.springboard to idle
+    t =    69.18s     Synthesize event
+    t =    69.51s     Wait for com.haigoune.novaboard to idle
+    t =    69.96s Waiting 8.0s for "allpens-arrow" Any to exist
+    t =    70.99s     Checking `Expect predicate `existsNoRetry == 1` for object "allpens-arrow" Any`
+    t =    70.99s         Checking existence of `"allpens-arrow" Any`
+    t =    75.22s Tap "allpens-arrow" Any
+    t =    75.22s     Wait for com.haigoune.novaboard to idle
+    t =    75.23s     Find the "allpens-arrow" Any
+    t =    77.10s     Check for interrupting elements affecting "allpens-arrow" Button
+    t =    77.30s         Wait for com.apple.springboard to idle
+    t =    77.44s     Synthesize event
+    t =    77.80s     Wait for com.haigoune.novaboard to idle
+    t =    78.22s Press Window (First Match)[0.65, 0.62] for 0.1 seconds, then drag to Window (First Match)[0.85, 0.42] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    78.22s     Wait for com.haigoune.novaboard to idle
+    t =    78.23s     Find the Window (First Match)
+    t =    78.36s     Check for interrupting elements affecting Window
+    t =    78.60s         Wait for com.apple.springboard to idle
+    t =    78.65s     Synthesize event
+    t =    78.65s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    78.67s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    78.72s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    78.75s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    78.78s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    79.80s     Wait for com.haigoune.novaboard to idle
+    t =    80.81s Find the Target Application 'com.haigoune.novaboard'
+    t =    81.45s Added attachment named '51-line-pens'
+    t =    81.46s Waiting 8.0s for "insert-menu" Any to exist
+    t =    82.48s     Checking `Expect predicate `existsNoRetry == 1` for object "insert-menu" Any`
+    t =    82.48s         Checking existence of `"insert-menu" Any`
+    t =    82.69s Tap "insert-menu" Any
+    t =    82.69s     Wait for com.haigoune.novaboard to idle
+    t =    82.72s     Find the "insert-menu" Any
+    t =    82.94s     Check for interrupting elements affecting "insert-menu" Button
+    t =    83.13s         Wait for com.apple.springboard to idle
+    t =    83.25s     Synthesize event
+    t =    83.67s     Wait for com.haigoune.novaboard to idle
+    t =    84.29s Waiting 5.0s for "ملصقات" Button to exist
+    t =    85.35s     Checking `Expect predicate `existsNoRetry == 1` for object "ملصقات" Button`
+    t =    85.35s         Checking existence of `"ملصقات" Button`
+    t =    86.30s Tap "ملصقات" Button
+    t =    86.30s     Wait for com.haigoune.novaboard to idle
+    t =    86.30s     Find the "ملصقات" Button
+    t =    86.61s     Check for interrupting elements affecting "face.smiling" Button
+    t =    86.89s         Wait for com.apple.springboard to idle
+    t =    86.95s     Synthesize event
+    t =    87.29s     Wait for com.haigoune.novaboard to idle
+    t =    90.16s Waiting 5.0s for "sticker-badge-0" Any to exist
+    t =    91.21s     Checking `Expect predicate `existsNoRetry == 1` for object "sticker-badge-0" Any`
+    t =    91.22s         Checking existence of `"sticker-badge-0" Any`
+    t =    92.31s Find the Target Application 'com.haigoune.novaboard'
+    t =    93.00s Added attachment named '52-sticker-library'
+    t =    93.00s Waiting 8.0s for "sticker-badge-0" Any to exist
+    t =    94.02s     Checking `Expect predicate `existsNoRetry == 1` for object "sticker-badge-0" Any`
+    t =    94.02s         Checking existence of `"sticker-badge-0" Any`
+    t =    95.29s Tap "sticker-badge-0" Any
+    t =    95.29s     Wait for com.haigoune.novaboard to idle
+    t =    95.41s     Find the "sticker-badge-0" Any
+    t =    96.37s     Check for interrupting elements affecting "sticker-badge-0" Button
+    t =    96.59s         Wait for com.apple.springboard to idle
+    t =    96.70s     Synthesize event
+    t =    97.01s     Wait for com.haigoune.novaboard to idle
+    t =    97.46s Waiting 5.0s for "element-delete" Any to exist
+    t =    98.52s     Checking `Expect predicate `existsNoRetry == 1` for object "element-delete" Any`
+    t =    98.52s         Checking existence of `"element-delete" Any`
+    t =    99.88s Find the Target Application 'com.haigoune.novaboard'
+    t =   100.43s Added attachment named '53-sticker-selected'
+    t =   100.43s Press Window (First Match)[0.50, 0.53] for 0.1 seconds, then drag to Window (First Match)[0.78, 0.66] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   100.43s     Wait for com.haigoune.novaboard to idle
+    t =   100.44s     Find the Window (First Match)
+    t =   100.46s     Check for interrupting elements affecting Window
+    t =   100.65s         Wait for com.apple.springboard to idle
+    t =   100.73s     Synthesize event
+    t =   100.73s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   100.80s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   100.83s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   100.86s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   100.89s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   101.88s     Wait for com.haigoune.novaboard to idle
+    t =   101.89s Waiting 8.0s for "element-duplicate" Any to exist
+    t =   102.90s     Checking `Expect predicate `existsNoRetry == 1` for object "element-duplicate" Any`
+    t =   102.90s         Checking existence of `"element-duplicate" Any`
+    t =   103.16s Tap "element-duplicate" Any
+    t =   103.16s     Wait for com.haigoune.novaboard to idle
+    t =   103.19s     Find the "element-duplicate" Any
+    t =   103.39s     Check for interrupting elements affecting "element-duplicate" Button
+    t =   103.50s         Wait for com.apple.springboard to idle
+    t =   103.56s     Synthesize event
+    t =   103.87s     Wait for com.haigoune.novaboard to idle
+    t =   103.87s Waiting 8.0s for "insert-menu" Any to exist
+    t =   104.91s     Checking `Expect predicate `existsNoRetry == 1` for object "insert-menu" Any`
+    t =   104.91s         Checking existence of `"insert-menu" Any`
+    t =   104.95s Tap "insert-menu" Any
+    t =   104.95s     Wait for com.haigoune.novaboard to idle
+    t =   104.96s     Find the "insert-menu" Any
+    t =   104.99s     Check for interrupting elements affecting "insert-menu" Button
+    t =   105.24s         Wait for com.apple.springboard to idle
+    t =   105.28s     Synthesize event
+    t =   105.63s     Wait for com.haigoune.novaboard to idle
+    t =   106.80s Tap "face.smiling" Button
+    t =   106.80s     Wait for com.haigoune.novaboard to idle
+    t =   106.83s     Find the "face.smiling" Button
+    t =   107.13s     Check for interrupting elements affecting "face.smiling" Button
+    t =   107.29s         Wait for com.apple.springboard to idle
+    t =   107.34s     Synthesize event
+    t =   107.67s     Wait for com.haigoune.novaboard to idle
+    t =   109.56s Waiting 8.0s for "sticker-emoji-0" Any to exist
+    t =   110.57s     Checking `Expect predicate `existsNoRetry == 1` for object "sticker-emoji-0" Any`
+    t =   110.57s         Checking existence of `"sticker-emoji-0" Any`
+    t =   111.23s Tap "sticker-emoji-0" Any
+    t =   111.23s     Wait for com.haigoune.novaboard to idle
+    t =   111.24s     Find the "sticker-emoji-0" Any
+    t =   112.16s     Check for interrupting elements affecting "sticker-emoji-0" Button
+    t =   112.40s         Wait for com.apple.springboard to idle
+    t =   112.54s     Synthesize event
+    t =   112.87s     Wait for com.haigoune.novaboard to idle
+    t =   114.05s Find the Target Application 'com.haigoune.novaboard'
+    t =   114.45s Added attachment named '54-stickers-moved'
+    t =   114.45s Waiting 8.0s for "element-done" Any to exist
+    t =   115.48s     Checking `Expect predicate `existsNoRetry == 1` for object "element-done" Any`
+    t =   115.48s         Checking existence of `"element-done" Any`
+    t =   115.73s Tap "element-done" Any
+    t =   115.73s     Wait for com.haigoune.novaboard to idle
+    t =   115.74s     Find the "element-done" Any
+    t =   115.95s     Check for interrupting elements affecting "element-done" Button
+    t =   116.04s         Wait for com.apple.springboard to idle
+    t =   116.09s     Synthesize event
+    t =   116.39s     Wait for com.haigoune.novaboard to idle
+    t =   116.39s Waiting 8.0s for "pen-ballpoint" Any to exist
+    t =   117.42s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-ballpoint" Any`
+    t =   117.43s         Checking existence of `"pen-ballpoint" Any`
+    t =   117.97s Tap "pen-ballpoint" Any
+    t =   117.97s     Wait for com.haigoune.novaboard to idle
+    t =   117.97s     Find the "pen-ballpoint" Any
+    t =   118.71s     Check for interrupting elements affecting "pen-ballpoint" Button
+    t =   118.86s         Wait for com.apple.springboard to idle
+    t =   118.91s     Synthesize event
+    t =   119.23s     Wait for com.haigoune.novaboard to idle
+    t =   119.23s Press Window (First Match)[0.40, 0.50] for 0.1 seconds, then drag to Window (First Match)[0.60, 0.56] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   119.23s     Wait for com.haigoune.novaboard to idle
+    t =   119.24s     Find the Window (First Match)
+    t =   119.32s     Check for interrupting elements affecting Window
+    t =   119.59s         Wait for com.apple.springboard to idle
+    t =   119.62s     Synthesize event
+    t =   119.64s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   119.69s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   119.76s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   119.82s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   119.98s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   120.77s     Wait for com.haigoune.novaboard to idle
+    t =   120.78s Waiting 8.0s for "toggle-presenter" Any to exist
+    t =   121.82s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-presenter" Any`
+    t =   121.82s         Checking existence of `"toggle-presenter" Any`
+    t =   122.11s Tap "toggle-presenter" Any
+    t =   122.11s     Wait for com.haigoune.novaboard to idle
+    t =   122.12s     Find the "toggle-presenter" Any
+    t =   122.62s     Check for interrupting elements affecting "toggle-presenter" Button
+    t =   122.76s         Wait for com.apple.springboard to idle
+    t =   122.91s     Synthesize event
+    t =   123.25s     Wait for com.haigoune.novaboard to idle
+    t =   125.61s Find the Target Application 'com.haigoune.novaboard'
+    t =   126.19s Added attachment named '55-stickers-on-audience'
+    t =   126.19s Waiting 8.0s for "toggle-pages" Any to exist
+    t =   127.22s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =   127.22s         Checking existence of `"toggle-pages" Any`
+    t =   127.32s Tap "toggle-pages" Any
+    t =   127.32s     Wait for com.haigoune.novaboard to idle
+    t =   127.38s     Find the "toggle-pages" Any
+    t =   127.46s     Check for interrupting elements affecting "toggle-pages" Button
+    t =   127.64s         Wait for com.apple.springboard to idle
+    t =   127.74s     Synthesize event
+    t =   128.07s     Wait for com.haigoune.novaboard to idle
+    t =   130.13s Find the Target Application 'com.haigoune.novaboard'
+    t =   131.65s Added attachment named '56-stickers-in-thumbnails'
+    t =   131.66s Tear Down
+Test Case '-[NovaBoardUITests.NovaBoardUITests testLinePensAndStickers]' passed (132.598 seconds).
+Test Case '-[NovaBoardUITests.NovaBoardUITests testNewNotebookAndOtherLanguages]' started.
+    t =     0.01s Start Test at 2026-12-18 16:22:38.423
+    t =     0.34s Set Up
+    t =     0.35s Open com.haigoune.novaboard
+    t =     0.35s     Launch com.haigoune.novaboard
+    t =     0.35s         Terminate com.haigoune.novaboard:19170
+    t =     4.78s         Setting up automation session
+    t =     8.98s         Wait for com.haigoune.novaboard to idle
+    t =    13.09s Waiting 15.0s for "library-new" Any to exist
+    t =    14.10s     Checking `Expect predicate `existsNoRetry == 1` for object "library-new" Any`
+    t =    14.10s         Checking existence of `"library-new" Any`
+    t =    14.30s Find the Target Application 'com.haigoune.novaboard'
+    t =    14.83s Added attachment named '30-library-fr'
+    t =    14.83s Waiting 8.0s for "library-new" Any to exist
+    t =    15.88s     Checking `Expect predicate `existsNoRetry == 1` for object "library-new" Any`
+    t =    15.88s         Checking existence of `"library-new" Any`
+    t =    15.97s Tap "library-new" Any
+    t =    15.97s     Wait for com.haigoune.novaboard to idle
+    t =    15.98s     Find the "library-new" Any
+    t =    16.06s     Check for interrupting elements affecting "library-new" Button
+    t =    16.15s         Wait for com.apple.springboard to idle
+    t =    16.20s     Synthesize event
+    t =    16.62s     Wait for com.haigoune.novaboard to idle
+    t =    17.78s Waiting 5.0s for "new-create" Any to exist
+    t =    18.81s     Checking `Expect predicate `existsNoRetry == 1` for object "new-create" Any`
+    t =    18.82s         Checking existence of `"new-create" Any`
+    t =    19.00s Find the Target Application 'com.haigoune.novaboard'
+    t =    19.55s Added attachment named '31-new-notebook-fr'
+    t =    19.55s Waiting 8.0s for "new-create" Any to exist
+    t =    20.58s     Checking `Expect predicate `existsNoRetry == 1` for object "new-create" Any`
+    t =    20.58s         Checking existence of `"new-create" Any`
+    t =    20.77s Tap "new-create" Any
+    t =    20.77s     Wait for com.haigoune.novaboard to idle
+    t =    20.79s     Find the "new-create" Any
+    t =    21.03s     Check for interrupting elements affecting "new-create" Other
+    t =    21.17s         Wait for com.apple.springboard to idle
+    t =    21.24s     Synthesize event
+    t =    21.57s     Wait for com.haigoune.novaboard to idle
+    t =    23.65s Waiting 10.0s for "toggle-pages" Any to exist
+    t =    24.71s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    24.71s         Checking existence of `"toggle-pages" Any`
+    t =    25.92s Press Window (First Match)[0.35, 0.45] for 0.1 seconds, then drag to Window (First Match)[0.60, 0.55] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    25.92s     Wait for com.haigoune.novaboard to idle
+    t =    25.92s     Find the Window (First Match)
+    t =    25.94s     Check for interrupting elements affecting Window
+    t =    26.11s         Wait for com.apple.springboard to idle
+    t =    26.18s     Synthesize event
+    t =    26.18s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    26.20s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    26.23s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    26.25s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    26.27s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    27.20s     Wait for com.haigoune.novaboard to idle
+    t =    27.21s Waiting 8.0s for "toggle-presenter" Any to exist
+    t =    28.24s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-presenter" Any`
+    t =    28.24s         Checking existence of `"toggle-presenter" Any`
+    t =    28.46s Tap "toggle-presenter" Any
+    t =    28.46s     Wait for com.haigoune.novaboard to idle
+    t =    28.47s     Find the "toggle-presenter" Any
+    t =    28.57s     Check for interrupting elements affecting "toggle-presenter" Button
+    t =    28.73s         Wait for com.apple.springboard to idle
+    t =    28.81s     Synthesize event
+    t =    29.11s     Wait for com.haigoune.novaboard to idle
+    t =    30.25s Find the Target Application 'com.haigoune.novaboard'
+    t =    30.77s Added attachment named '32-editor-fr'
+    t =    30.77s Terminate com.haigoune.novaboard:23945
+    t =    31.78s Open com.haigoune.novaboard
+    t =    31.78s     Launch com.haigoune.novaboard
+    t =    32.60s         Setting up automation session
+    t =    34.64s         Wait for com.haigoune.novaboard to idle
+    t =    37.91s Waiting 15.0s for "quick-board" Any to exist
+    t =    38.97s     Checking `Expect predicate `existsNoRetry == 1` for object "quick-board" Any`
+    t =    38.97s         Checking existence of `"quick-board" Any`
+    t =    39.30s Waiting 8.0s for "quick-board" Any to exist
+    t =    40.38s     Checking `Expect predicate `existsNoRetry == 1` for object "quick-board" Any`
+    t =    40.38s         Checking existence of `"quick-board" Any`
+    t =    41.06s Tap "quick-board" Any
+    t =    41.07s     Wait for com.haigoune.novaboard to idle
+    t =    41.07s     Find the "quick-board" Any
+    t =    41.42s     Check for interrupting elements affecting "quick-board" Button
+    t =    41.56s         Wait for com.apple.springboard to idle
+    t =    41.65s     Synthesize event
+    t =    41.97s     Wait for com.haigoune.novaboard to idle
+    t =    42.67s Waiting 10.0s for "toggle-pages" Any to exist
+    t =    43.68s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    43.68s         Checking existence of `"toggle-pages" Any`
+    t =    44.83s Waiting 8.0s for "pen-brush" Any to exist
+    t =    45.84s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-brush" Any`
+    t =    45.85s         Checking existence of `"pen-brush" Any`
+    t =    46.14s Tap "pen-brush" Any
+    t =    46.14s     Wait for com.haigoune.novaboard to idle
+    t =    46.14s     Find the "pen-brush" Any
+    t =    46.33s     Check for interrupting elements affecting "pen-brush" Button
+    t =    46.44s         Wait for com.apple.springboard to idle
+    t =    46.49s     Synthesize event
+    t =    46.80s     Wait for com.haigoune.novaboard to idle
+    t =    46.82s Press Window (First Match)[0.30, 0.45] for 0.1 seconds, then drag to Window (First Match)[0.65, 0.60] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    46.82s     Wait for com.haigoune.novaboard to idle
+    t =    46.91s     Find the Window (First Match)
+    t =    46.93s     Check for interrupting elements affecting Window
+    t =    47.07s         Wait for com.apple.springboard to idle
+    t =    47.12s     Synthesize event
+    t =    47.12s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    47.15s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    47.19s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    47.21s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    47.24s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    48.40s     Wait for com.haigoune.novaboard to idle
+    t =    48.45s Waiting 8.0s for "toggle-pages" Any to exist
+    t =    49.49s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    49.49s         Checking existence of `"toggle-pages" Any`
+    t =    49.57s Tap "toggle-pages" Any
+    t =    49.57s     Wait for com.haigoune.novaboard to idle
+    t =    49.58s     Find the "toggle-pages" Any
+    t =    49.64s     Check for interrupting elements affecting "toggle-pages" Button
+    t =    49.79s         Wait for com.apple.springboard to idle
+    t =    49.85s     Synthesize event
+    t =    50.15s     Wait for com.haigoune.novaboard to idle
+    t =    51.18s Find the Target Application 'com.haigoune.novaboard'
+    t =    51.71s Added attachment named '33-quick-board-en'
+    t =    51.71s Tear Down
+Test Case '-[NovaBoardUITests.NovaBoardUITests testNewNotebookAndOtherLanguages]' passed (52.146 seconds).
+Test Case '-[NovaBoardUITests.NovaBoardUITests testPresenterModes]' started.
+    t =     0.00s Start Test at 2026-12-18 16:23:30.562
+    t =     0.10s Set Up
+    t =     0.10s Open com.haigoune.novaboard
+    t =     0.10s     Launch com.haigoune.novaboard
+    t =     0.10s         Terminate com.haigoune.novaboard:25032
+    t =     1.63s         Setting up automation session
+    t =     4.41s         Wait for com.haigoune.novaboard to idle
+    t =     8.18s Waiting 15.0s for "notebook-card-0" Any to exist
+    t =     9.21s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =     9.21s         Checking existence of `"notebook-card-0" Any`
+    t =     9.79s Waiting 8.0s for "notebook-card-0" Any to exist
+    t =    10.84s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =    10.84s         Checking existence of `"notebook-card-0" Any`
+    t =    12.20s Tap "notebook-card-0" Any
+    t =    12.20s     Wait for com.haigoune.novaboard to idle
+    t =    12.21s     Find the "notebook-card-0" Any
+    t =    12.75s     Check for interrupting elements affecting "notebook-card-0" Button
+    t =    12.90s         Wait for com.apple.springboard to idle
+    t =    13.08s     Synthesize event
+    t =    13.38s     Wait for com.haigoune.novaboard to idle
+    t =    13.83s Waiting 10.0s for "toggle-pages" Any to exist
+    t =    14.84s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    14.84s         Checking existence of `"toggle-pages" Any`
+    t =    15.96s Waiting 8.0s for "toggle-presenter" Any to exist
+    t =    17.00s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-presenter" Any`
+    t =    17.00s         Checking existence of `"toggle-presenter" Any`
+    t =    17.06s Tap "toggle-presenter" Any
+    t =    17.06s     Wait for com.haigoune.novaboard to idle
+    t =    17.06s     Find the "toggle-presenter" Any
+    t =    17.11s     Check for interrupting elements affecting "toggle-presenter" Button
+    t =    17.26s         Wait for com.apple.springboard to idle
+    t =    17.33s     Synthesize event
+    t =    17.62s     Wait for com.haigoune.novaboard to idle
+    t =    17.87s Waiting 5.0s for "mode-mirror" Any to exist
+    t =    18.96s     Checking `Expect predicate `existsNoRetry == 1` for object "mode-mirror" Any`
+    t =    18.97s         Checking existence of `"mode-mirror" Any`
+    t =    20.46s Find the Target Application 'com.haigoune.novaboard'
+    t =    21.01s Added attachment named '20-presenter-clean'
+    t =    21.01s Waiting 8.0s for "zoom-in" Any to exist
+    t =    22.03s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    22.03s         Checking existence of `"zoom-in" Any`
+    t =    22.23s Tap "zoom-in" Any
+    t =    22.23s     Wait for com.haigoune.novaboard to idle
+    t =    22.23s     Find the "zoom-in" Any
+    t =    22.34s     Check for interrupting elements affecting "zoom-in" Button
+    t =    22.52s         Wait for com.apple.springboard to idle
+    t =    22.61s     Synthesize event
+    t =    22.93s     Wait for com.haigoune.novaboard to idle
+    t =    22.97s Waiting 8.0s for "zoom-in" Any to exist
+    t =    24.00s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    24.00s         Checking existence of `"zoom-in" Any`
+    t =    24.09s Tap "zoom-in" Any
+    t =    24.09s     Wait for com.haigoune.novaboard to idle
+    t =    24.09s     Find the "zoom-in" Any
+    t =    24.18s     Check for interrupting elements affecting "zoom-in" Button
+    t =    24.28s         Wait for com.apple.springboard to idle
+    t =    24.31s     Synthesize event
+    t =    24.61s     Wait for com.haigoune.novaboard to idle
+    t =    25.62s Find the Target Application 'com.haigoune.novaboard'
+    t =    25.99s Added attachment named '21-clean-teacher-zoomed'
+    t =    25.99s Waiting 8.0s for "mode-mirror" Any to exist
+    t =    27.00s     Checking `Expect predicate `existsNoRetry == 1` for object "mode-mirror" Any`
+    t =    27.00s         Checking existence of `"mode-mirror" Any`
+    t =    27.78s Tap "mode-mirror" Any
+    t =    27.78s     Wait for com.haigoune.novaboard to idle
+    t =    27.78s     Find the "mode-mirror" Any
+    t =    29.19s     Check for interrupting elements affecting "mode-mirror" Button
+    t =    29.35s         Wait for com.apple.springboard to idle
+    t =    29.50s     Synthesize event
+    t =    29.86s     Wait for com.haigoune.novaboard to idle
+    t =    30.86s Find the Target Application 'com.haigoune.novaboard'
+    t =    31.33s Added attachment named '22-mirror-zoomed'
+    t =    31.33s Waiting 8.0s for "mode-presenter" Any to exist
+    t =    32.34s     Checking `Expect predicate `existsNoRetry == 1` for object "mode-presenter" Any`
+    t =    32.34s         Checking existence of `"mode-presenter" Any`
+    t =    34.66s Tap "mode-presenter" Any
+    t =    34.66s     Wait for com.haigoune.novaboard to idle
+    t =    34.66s     Find the "mode-presenter" Any
+    t =    35.98s     Check for interrupting elements affecting "mode-presenter" Button
+    t =    36.12s         Wait for com.apple.springboard to idle
+    t =    36.20s     Synthesize event
+    t =    36.53s     Wait for com.haigoune.novaboard to idle
+    t =    36.53s Waiting 8.0s for "region-lock" Any to exist
+    t =    37.54s     Checking `Expect predicate `existsNoRetry == 1` for object "region-lock" Any`
+    t =    37.54s         Checking existence of `"region-lock" Any`
+    t =    37.92s Tap "region-lock" Any
+    t =    37.92s     Wait for com.haigoune.novaboard to idle
+    t =    37.94s     Find the "region-lock" Any
+    t =    38.38s     Check for interrupting elements affecting "region-lock" Button
+    t =    38.52s         Wait for com.apple.springboard to idle
+    t =    38.59s     Synthesize event
+    t =    38.94s     Wait for com.haigoune.novaboard to idle
+    t =    38.95s Waiting 8.0s for "zoom-fit" Any to exist
+    t =    39.95s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-fit" Any`
+    t =    39.96s         Checking existence of `"zoom-fit" Any`
+    t =    40.54s Tap "zoom-fit" Any
+    t =    40.54s     Wait for com.haigoune.novaboard to idle
+    t =    40.54s     Find the "zoom-fit" Any
+    t =    40.91s     Check for interrupting elements affecting "zoom-fit" Button
+    t =    41.14s         Wait for com.apple.springboard to idle
+    t =    41.19s     Synthesize event
+    t =    41.52s     Wait for com.haigoune.novaboard to idle
+    t =    42.64s Find the Target Application 'com.haigoune.novaboard'
+    t =    43.19s Added attachment named '23-presenter-locked-region'
+    t =    43.19s Waiting 8.0s for "mode-clean" Any to exist
+    t =    44.20s     Checking `Expect predicate `existsNoRetry == 1` for object "mode-clean" Any`
+    t =    44.20s         Checking existence of `"mode-clean" Any`
+    t =    44.64s Tap "mode-clean" Any
+    t =    44.64s     Wait for com.haigoune.novaboard to idle
+    t =    44.65s     Find the "mode-clean" Any
+    t =    45.51s     Check for interrupting elements affecting "mode-clean" Button
+    t =    45.69s         Wait for com.apple.springboard to idle
+    t =    45.83s     Synthesize event
+    t =    46.18s     Wait for com.haigoune.novaboard to idle
+    t =    47.19s Waiting 8.0s for "toggle-freeze" Any to exist
+    t =    48.20s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-freeze" Any`
+    t =    48.20s         Checking existence of `"toggle-freeze" Any`
+    t =    49.65s Tap "toggle-freeze" Any
+    t =    49.65s     Wait for com.haigoune.novaboard to idle
+    t =    49.66s     Find the "toggle-freeze" Any
+    t =    51.37s     Check for interrupting elements affecting "toggle-freeze" Button
+    t =    51.54s         Wait for com.apple.springboard to idle
+    t =    51.65s     Synthesize event
+    t =    52.05s     Wait for com.haigoune.novaboard to idle
+    t =    52.05s Waiting 8.0s for "pen-bold" Any to exist
+    t =    53.09s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-bold" Any`
+    t =    53.09s         Checking existence of `"pen-bold" Any`
+    t =    54.55s Tap "pen-bold" Any
+    t =    54.55s     Wait for com.haigoune.novaboard to idle
+    t =    54.56s     Find the "pen-bold" Any
+    t =    55.96s     Check for interrupting elements affecting "pen-bold" Button
+    t =    56.26s         Wait for com.apple.springboard to idle
+    t =    56.44s     Synthesize event
+    t =    56.83s     Wait for com.haigoune.novaboard to idle
+    t =    56.97s Press Window (First Match)[0.50, 0.60] for 0.1 seconds, then drag to Window (First Match)[0.80, 0.62] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    56.97s     Wait for com.haigoune.novaboard to idle
+    t =    57.15s     Find the Window (First Match)
+    t =    57.25s     Check for interrupting elements affecting Window
+    t =    57.48s         Wait for com.apple.springboard to idle
+    t =    57.51s     Synthesize event
+    t =    57.54s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    57.60s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    57.69s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    57.79s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    57.88s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    58.88s     Wait for com.haigoune.novaboard to idle
+    t =    59.89s Find the Target Application 'com.haigoune.novaboard'
+    t =    60.65s Added attachment named '24-frozen-new-ink-not-on-audience'
+    t =    60.65s Waiting 8.0s for "toggle-freeze" Any to exist
+    t =    61.67s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-freeze" Any`
+    t =    61.68s         Checking existence of `"toggle-freeze" Any`
+    t =    63.39s Tap "toggle-freeze" Any
+    t =    63.39s     Wait for com.haigoune.novaboard to idle
+    t =    63.39s     Find the "toggle-freeze" Any
+    t =    64.21s     Check for interrupting elements affecting "toggle-freeze" Button
+    t =    64.43s         Wait for com.apple.springboard to idle
+    t =    64.52s     Synthesize event
+    t =    64.98s     Wait for com.haigoune.novaboard to idle
+    t =    66.00s Find the Target Application 'com.haigoune.novaboard'
+    t =    66.79s Added attachment named '25-unfrozen'
+    t =    66.80s Waiting 8.0s for "toggle-blackout" Any to exist
+    t =    67.80s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-blackout" Any`
+    t =    67.81s         Checking existence of `"toggle-blackout" Any`
+    t =    68.27s Tap "toggle-blackout" Any
+    t =    68.27s     Wait for com.haigoune.novaboard to idle
+    t =    68.27s     Find the "toggle-blackout" Any
+    t =    68.70s     Check for interrupting elements affecting "toggle-blackout" Button
+    t =    68.87s         Wait for com.apple.springboard to idle
+    t =    68.92s     Synthesize event
+    t =    69.25s     Wait for com.haigoune.novaboard to idle
+    t =    70.27s Find the Target Application 'com.haigoune.novaboard'
+    t =    70.93s Added attachment named '26-blackout'
+    t =    70.94s Waiting 8.0s for "toggle-blackout" Any to exist
+    t =    72.00s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-blackout" Any`
+    t =    72.00s         Checking existence of `"toggle-blackout" Any`
+    t =    72.45s Tap "toggle-blackout" Any
+    t =    72.45s     Wait for com.haigoune.novaboard to idle
+    t =    72.46s     Find the "toggle-blackout" Any
+    t =    72.92s     Check for interrupting elements affecting "toggle-blackout" Button
+    t =    73.08s         Wait for com.apple.springboard to idle
+    t =    73.16s     Synthesize event
+    t =    73.47s     Wait for com.haigoune.novaboard to idle
+    t =    73.53s Waiting 8.0s for "toggle-spotlight" Any to exist
+    t =    74.58s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-spotlight" Any`
+    t =    74.58s         Checking existence of `"toggle-spotlight" Any`
+    t =    74.84s Tap "toggle-spotlight" Any
+    t =    74.84s     Wait for com.haigoune.novaboard to idle
+    t =    74.85s     Find the "toggle-spotlight" Any
+    t =    75.10s     Check for interrupting elements affecting "toggle-spotlight" Button
+    t =    75.23s         Wait for com.apple.springboard to idle
+    t =    75.30s     Synthesize event
+    t =    75.64s     Wait for com.haigoune.novaboard to idle
+    t =    75.71s Press Window (First Match)[0.55, 0.45] for 0.1 seconds, then drag to Window (First Match)[0.65, 0.50] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    75.71s     Wait for com.haigoune.novaboard to idle
+    t =    75.81s     Find the Window (First Match)
+    t =    75.86s     Check for interrupting elements affecting Window
+    t =    76.09s         Wait for com.apple.springboard to idle
+    t =    76.15s     Synthesize event
+    t =    76.18s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    76.23s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    76.27s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    76.31s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    76.36s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    76.94s     Wait for com.haigoune.novaboard to idle
+    t =    77.95s Find the Target Application 'com.haigoune.novaboard'
+    t =    78.65s Added attachment named '27-spotlight'
+    t =    78.65s Waiting 8.0s for "toggle-spotlight" Any to exist
+    t =    79.67s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-spotlight" Any`
+    t =    79.67s         Checking existence of `"toggle-spotlight" Any`
+    t =    79.85s Tap "toggle-spotlight" Any
+    t =    79.85s     Wait for com.haigoune.novaboard to idle
+    t =    79.85s     Find the "toggle-spotlight" Any
+    t =    80.10s     Check for interrupting elements affecting "toggle-spotlight" Button
+    t =    80.24s         Wait for com.apple.springboard to idle
+    t =    80.32s     Synthesize event
+    t =    80.62s     Wait for com.haigoune.novaboard to idle
+    t =    80.67s Waiting 8.0s for "pen-laser" Any to exist
+    t =    81.72s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-laser" Any`
+    t =    81.72s         Checking existence of `"pen-laser" Any`
+    t =    81.94s Tap "pen-laser" Any
+    t =    81.94s     Wait for com.haigoune.novaboard to idle
+    t =    81.94s     Find the "pen-laser" Any
+    t =    82.20s     Check for interrupting elements affecting "pen-laser" Button
+    t =    82.33s         Wait for com.apple.springboard to idle
+    t =    82.37s     Synthesize event
+    t =    82.67s     Wait for com.haigoune.novaboard to idle
+    t =    82.67s Waiting 8.0s for "timer-toggle" Any to exist
+    t =    83.70s     Checking `Expect predicate `existsNoRetry == 1` for object "timer-toggle" Any`
+    t =    83.70s         Checking existence of `"timer-toggle" Any`
+    t =    84.14s Tap "timer-toggle" Any
+    t =    84.14s     Wait for com.haigoune.novaboard to idle
+    t =    84.14s     Find the "timer-toggle" Any
+    t =    84.38s     Check for interrupting elements affecting "timer-toggle" Button
+    t =    84.54s         Wait for com.apple.springboard to idle
+    t =    84.59s     Synthesize event
+    t =    84.89s     Wait for com.haigoune.novaboard to idle
+    t =    85.60s Press Window (First Match)[0.55, 0.50] for 0.1 seconds, then drag to Window (First Match)[0.70, 0.55] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    85.60s     Wait for com.haigoune.novaboard to idle
+    t =    85.61s     Find the Window (First Match)
+    t =    85.63s     Check for interrupting elements affecting Window
+    t =    85.81s         Wait for com.apple.springboard to idle
+    t =    85.95s     Synthesize event
+    t =    85.96s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    85.98s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    86.01s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    86.03s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    86.04s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    86.81s     Wait for com.haigoune.novaboard to idle
+    t =    86.84s Waiting 8.0s for "presenter-next" Any to exist
+    t =    87.88s     Checking `Expect predicate `existsNoRetry == 1` for object "presenter-next" Any`
+    t =    87.88s         Checking existence of `"presenter-next" Any`
+    t =    89.08s Tap "presenter-next" Any
+    t =    89.08s     Wait for com.haigoune.novaboard to idle
+    t =    89.10s     Find the "presenter-next" Any
+    t =    89.74s     Check for interrupting elements affecting "presenter-next" Button
+    t =    90.08s         Wait for com.apple.springboard to idle
+    t =    90.16s     Synthesize event
+    t =    90.50s     Wait for com.haigoune.novaboard to idle
+    t =    92.51s Find the Target Application 'com.haigoune.novaboard'
+    t =    93.06s Added attachment named '28-next-page-with-timer'
+    t =    93.07s Find the "page-counter" Any
+    t =    93.26s Find the "lesson-timer" Any
+    t =    94.21s Tear Down
+Test Case '-[NovaBoardUITests.NovaBoardUITests testPresenterModes]' passed (94.688 seconds).
+Test Case '-[NovaBoardUITests.NovaBoardUITests testWritingPensAndPages]' started.
+    t =     0.00s Start Test at 2026-12-18 16:25:05.250
+    t =     0.47s Set Up
+    t =     0.47s Open com.haigoune.novaboard
+    t =     0.47s     Launch com.haigoune.novaboard
+    t =     0.47s         Terminate com.haigoune.novaboard:25643
+    t =     3.58s         Setting up automation session
+    t =     7.46s         Wait for com.haigoune.novaboard to idle
+    t =    11.95s Waiting 15.0s for "notebook-card-0" Any to exist
+    t =    12.98s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =    12.98s         Checking existence of `"notebook-card-0" Any`
+    t =    13.48s Find the Target Application 'com.haigoune.novaboard'
+    t =    14.09s Added attachment named '01-library-ar'
+    t =    14.09s Waiting 8.0s for "notebook-card-0" Any to exist
+    t =    15.11s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =    15.12s         Checking existence of `"notebook-card-0" Any`
+    t =    15.45s Tap "notebook-card-0" Any
+    t =    15.45s     Wait for com.haigoune.novaboard to idle
+    t =    15.45s     Find the "notebook-card-0" Any
+    t =    15.68s     Check for interrupting elements affecting "notebook-card-0" Button
+    t =    15.77s         Wait for com.apple.springboard to idle
+    t =    15.89s     Synthesize event
+    t =    16.22s     Wait for com.haigoune.novaboard to idle
+    t =    17.07s Waiting 10.0s for "toggle-pages" Any to exist
+    t =    18.08s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    18.08s         Checking existence of `"toggle-pages" Any`
+    t =    19.21s Find the Target Application 'com.haigoune.novaboard'
+    t =    19.75s Added attachment named '02-editor-board'
+    t =    19.75s Waiting 8.0s for "pen-ballpoint" Any to exist
+    t =    20.78s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-ballpoint" Any`
+    t =    20.78s         Checking existence of `"pen-ballpoint" Any`
+    t =    21.04s Tap "pen-ballpoint" Any
+    t =    21.04s     Wait for com.haigoune.novaboard to idle
+    t =    21.04s     Find the "pen-ballpoint" Any
+    t =    21.32s     Check for interrupting elements affecting "pen-ballpoint" Button
+    t =    21.69s         Wait for com.apple.springboard to idle
+    t =    21.76s     Synthesize event
+    t =    22.09s     Wait for com.haigoune.novaboard to idle
+    t =    22.15s Press Window (First Match)[0.30, 0.68] for 0.1 seconds, then drag to Window (First Match)[0.55, 0.70] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    22.15s     Wait for com.haigoune.novaboard to idle
+    t =    22.23s     Find the Window (First Match)
+    t =    22.27s     Check for interrupting elements affecting Window
+    t =    22.40s         Wait for com.apple.springboard to idle
+    t =    22.44s     Synthesize event
+    t =    22.44s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    22.47s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    22.53s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    22.59s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    22.61s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    23.45s     Wait for com.haigoune.novaboard to idle
+    t =    23.46s Waiting 8.0s for "pen-calligraphy" Any to exist
+    t =    24.47s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-calligraphy" Any`
+    t =    24.48s         Checking existence of `"pen-calligraphy" Any`
+    t =    24.69s Tap "pen-calligraphy" Any
+    t =    24.69s     Wait for com.haigoune.novaboard to idle
+    t =    24.70s     Find the "pen-calligraphy" Any
+    t =    24.91s     Check for interrupting elements affecting "pen-calligraphy" Button
+    t =    25.01s         Wait for com.apple.springboard to idle
+    t =    25.06s     Synthesize event
+    t =    25.36s     Wait for com.haigoune.novaboard to idle
+    t =    25.36s Press Window (First Match)[0.30, 0.62] for 0.1 seconds, then drag to Window (First Match)[0.50, 0.56] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    25.36s     Wait for com.haigoune.novaboard to idle
+    t =    25.36s     Find the Window (First Match)
+    t =    25.38s     Check for interrupting elements affecting Window
+    t =    25.52s         Wait for com.apple.springboard to idle
+    t =    25.56s     Synthesize event
+    t =    25.56s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    25.57s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    25.63s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    25.65s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    25.67s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    26.43s     Wait for com.haigoune.novaboard to idle
+    t =    26.44s Waiting 8.0s for "pen-neon" Any to exist
+    t =    27.45s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-neon" Any`
+    t =    27.45s         Checking existence of `"pen-neon" Any`
+    t =    27.99s Tap "pen-neon" Any
+    t =    27.99s     Wait for com.haigoune.novaboard to idle
+    t =    27.99s     Find the "pen-neon" Any
+    t =    28.38s     Check for interrupting elements affecting "pen-neon" Button
+    t =    28.48s         Wait for com.apple.springboard to idle
+    t =    28.56s     Synthesize event
+    t =    28.87s     Wait for com.haigoune.novaboard to idle
+    t =    28.88s Press Window (First Match)[0.55, 0.62] for 0.1 seconds, then drag to Window (First Match)[0.70, 0.67] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    28.88s     Wait for com.haigoune.novaboard to idle
+    t =    28.89s     Find the Window (First Match)
+    t =    28.98s     Check for interrupting elements affecting Window
+    t =    29.15s         Wait for com.apple.springboard to idle
+    t =    29.21s     Synthesize event
+    t =    29.22s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    29.36s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    29.41s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    29.43s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    29.47s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    30.23s     Wait for com.haigoune.novaboard to idle
+    t =    30.30s Waiting 8.0s for "pen-geometric" Any to exist
+    t =    31.33s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-geometric" Any`
+    t =    31.33s         Checking existence of `"pen-geometric" Any`
+    t =    31.52s Tap "pen-geometric" Any
+    t =    31.52s     Wait for com.haigoune.novaboard to idle
+    t =    31.52s     Find the "pen-geometric" Any
+    t =    31.68s     Check for interrupting elements affecting "pen-geometric" Button
+    t =    31.81s         Wait for com.apple.springboard to idle
+    t =    31.87s     Synthesize event
+    t =    32.19s     Wait for com.haigoune.novaboard to idle
+    t =    32.20s Press Window (First Match)[0.60, 0.52] for 0.1 seconds, then drag to Window (First Match)[0.78, 0.53] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    32.20s     Wait for com.haigoune.novaboard to idle
+    t =    32.20s     Find the Window (First Match)
+    t =    32.27s     Check for interrupting elements affecting Window
+    t =    32.51s         Wait for com.apple.springboard to idle
+    t =    32.54s     Synthesize event
+    t =    32.55s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    32.60s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    32.66s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    32.71s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    32.75s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    33.47s     Wait for com.haigoune.novaboard to idle
+    t =    33.50s Waiting 8.0s for "pen-highlighter" Any to exist
+    t =    34.52s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-highlighter" Any`
+    t =    34.52s         Checking existence of `"pen-highlighter" Any`
+    t =    34.91s Tap "pen-highlighter" Any
+    t =    34.91s     Wait for com.haigoune.novaboard to idle
+    t =    34.93s     Find the "pen-highlighter" Any
+    t =    35.23s     Check for interrupting elements affecting "pen-highlighter" Button
+    t =    35.41s         Wait for com.apple.springboard to idle
+    t =    35.48s     Synthesize event
+    t =    35.79s     Wait for com.haigoune.novaboard to idle
+    t =    35.81s Press Window (First Match)[0.30, 0.65] for 0.1 seconds, then drag to Window (First Match)[0.50, 0.65] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    35.81s     Wait for com.haigoune.novaboard to idle
+    t =    35.82s     Find the Window (First Match)
+    t =    35.85s     Check for interrupting elements affecting Window
+    t =    35.96s         Wait for com.apple.springboard to idle
+    t =    36.00s     Synthesize event
+    t =    36.00s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    36.03s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    36.08s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    36.13s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    36.17s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    36.90s     Wait for com.haigoune.novaboard to idle
+    t =    37.91s Find the Target Application 'com.haigoune.novaboard'
+    t =    38.36s Added attachment named '03-after-drawing'
+    t =    38.36s Waiting 8.0s for "pen-calligraphy" Any to exist
+    t =    39.38s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-calligraphy" Any`
+    t =    39.38s         Checking existence of `"pen-calligraphy" Any`
+    t =    39.62s Tap "pen-calligraphy" Any
+    t =    39.62s     Wait for com.haigoune.novaboard to idle
+    t =    39.62s     Find the "pen-calligraphy" Any
+    t =    39.92s     Check for interrupting elements affecting "pen-calligraphy" Button
+    t =    40.05s         Wait for com.apple.springboard to idle
+    t =    40.11s     Synthesize event
+    t =    40.42s     Wait for com.haigoune.novaboard to idle
+    t =    40.43s Waiting 8.0s for "pen-calligraphy" Any to exist
+    t =    41.45s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-calligraphy" Any`
+    t =    41.45s         Checking existence of `"pen-calligraphy" Any`
+    t =    41.73s Tap "pen-calligraphy" Any
+    t =    41.73s     Wait for com.haigoune.novaboard to idle
+    t =    41.73s     Find the "pen-calligraphy" Any
+    t =    41.89s     Check for interrupting elements affecting "pen-calligraphy" Button
+    t =    41.98s         Wait for com.apple.springboard to idle
+    t =    42.03s     Synthesize event
+    t =    42.33s     Wait for com.haigoune.novaboard to idle
+    t =    43.78s Waiting 5.0s for "pen-add-favorite" Any to exist
+    t =    44.78s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-add-favorite" Any`
+    t =    44.78s         Checking existence of `"pen-add-favorite" Any`
+    t =    45.06s Find the Target Application 'com.haigoune.novaboard'
+    t =    45.52s Added attachment named '04-pen-settings'
+    t =    45.52s Waiting 8.0s for "pen-add-favorite" Any to exist
+    t =    46.58s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-add-favorite" Any`
+    t =    46.58s         Checking existence of `"pen-add-favorite" Any`
+    t =    46.93s Tap "pen-add-favorite" Any
+    t =    46.93s     Wait for com.haigoune.novaboard to idle
+    t =    46.94s     Find the "pen-add-favorite" Any
+    t =    47.27s     Check for interrupting elements affecting "pen-add-favorite" Button
+    t =    47.40s         Wait for com.apple.springboard to idle
+    t =    47.47s     Synthesize event
+    t =    47.78s     Wait for com.haigoune.novaboard to idle
+    t =    47.82s Tap Window (First Match)[0.90, 0.95]
+    t =    47.82s     Wait for com.haigoune.novaboard to idle
+    t =    47.84s     Find the Window (First Match)
+    t =    47.99s     Check for interrupting elements affecting Window
+    t =    48.22s         Wait for com.apple.springboard to idle
+    t =    48.27s     Synthesize event
+    t =    48.27s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    48.29s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    48.32s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    48.63s     Wait for com.haigoune.novaboard to idle
+    t =    50.09s Waiting 8.0s for "undo" Any to exist
+    t =    51.11s     Checking `Expect predicate `existsNoRetry == 1` for object "undo" Any`
+    t =    51.12s         Checking existence of `"undo" Any`
+    t =    51.16s Tap "undo" Any
+    t =    51.16s     Wait for com.haigoune.novaboard to idle
+    t =    51.16s     Find the "undo" Any
+    t =    51.19s     Check for interrupting elements affecting "undo" Button
+    t =    51.30s         Wait for com.apple.springboard to idle
+    t =    51.33s     Synthesize event
+    t =    51.63s     Wait for com.haigoune.novaboard to idle
+    t =    51.65s Waiting 8.0s for "toggle-pages" Any to exist
+    t =    52.67s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    52.67s         Checking existence of `"toggle-pages" Any`
+    t =    52.79s Tap "toggle-pages" Any
+    t =    52.79s     Wait for com.haigoune.novaboard to idle
+    t =    52.79s     Find the "toggle-pages" Any
+    t =    53.19s     Check for interrupting elements affecting "toggle-pages" Button
+    t =    53.51s         Wait for com.apple.springboard to idle
+    t =    53.61s     Synthesize event
+    t =    54.13s     Wait for com.haigoune.novaboard to idle
+    t =    54.25s Waiting 5.0s for "page-row-0" Any to exist
+    t =    55.30s     Checking `Expect predicate `existsNoRetry == 1` for object "page-row-0" Any`
+    t =    55.30s         Checking existence of `"page-row-0" Any`
+    t =    57.11s Find the Target Application 'com.haigoune.novaboard'
+    t =    57.75s Added attachment named '05-pages-panel'
+    t =    57.75s Waiting 8.0s for "page-next" Any to exist
+    t =    58.78s     Checking `Expect predicate `existsNoRetry == 1` for object "page-next" Any`
+    t =    58.78s         Checking existence of `"page-next" Any`
+    t =    58.95s Tap "page-next" Any
+    t =    58.95s     Wait for com.haigoune.novaboard to idle
+    t =    58.96s     Find the "page-next" Any
+    t =    59.05s     Check for interrupting elements affecting "page-next" Button
+    t =    59.17s         Wait for com.apple.springboard to idle
+    t =    59.22s     Synthesize event
+    t =    59.54s     Wait for com.haigoune.novaboard to idle
+    t =    60.56s Find the "page-counter" Any
+    t =    60.67s Find the Target Application 'com.haigoune.novaboard'
+    t =    61.14s Added attachment named '06-math-page'
+    t =    61.14s Waiting 8.0s for "page-next" Any to exist
+    t =    62.14s     Checking `Expect predicate `existsNoRetry == 1` for object "page-next" Any`
+    t =    62.14s         Checking existence of `"page-next" Any`
+    t =    62.20s Tap "page-next" Any
+    t =    62.20s     Wait for com.haigoune.novaboard to idle
+    t =    62.21s     Find the "page-next" Any
+    t =    62.26s     Check for interrupting elements affecting "page-next" Button
+    t =    62.35s         Wait for com.apple.springboard to idle
+    t =    62.40s     Synthesize event
+    t =    62.72s     Wait for com.haigoune.novaboard to idle
+    t =    63.73s Find the Target Application 'com.haigoune.novaboard'
+    t =    64.27s Added attachment named '07-arabic-writing-page'
+    t =    64.27s Waiting 8.0s for "board-new" Any to exist
+    t =    65.33s     Checking `Expect predicate `existsNoRetry == 1` for object "board-new" Any`
+    t =    65.33s         Checking existence of `"board-new" Any`
+    t =    65.38s Tap "board-new" Any
+    t =    65.38s     Wait for com.haigoune.novaboard to idle
+    t =    65.38s     Find the "board-new" Any
+    t =    65.44s     Check for interrupting elements affecting "board-new" Button
+    t =    65.53s         Wait for com.apple.springboard to idle
+    t =    65.57s     Synthesize event
+    t =    65.87s     Wait for com.haigoune.novaboard to idle
+    t =    66.91s Find the "page-counter" Any
+    t =    66.98s Find the Target Application 'com.haigoune.novaboard'
+    t =    67.45s Added attachment named '08-new-board-page'
+    t =    67.45s Waiting 8.0s for "open-backgrounds" Any to exist
+    t =    68.51s     Checking `Expect predicate `existsNoRetry == 1` for object "open-backgrounds" Any`
+    t =    68.52s         Checking existence of `"open-backgrounds" Any`
+    t =    68.60s Tap "open-backgrounds" Any
+    t =    68.60s     Wait for com.haigoune.novaboard to idle
+    t =    68.61s     Find the "open-backgrounds" Any
+    t =    68.67s     Check for interrupting elements affecting "open-backgrounds" Button
+    t =    68.77s         Wait for com.apple.springboard to idle
+    t =    68.87s     Synthesize event
+    t =    69.18s     Wait for com.haigoune.novaboard to idle
+    t =    69.73s Waiting 5.0s for "template-cornell" Any to exist
+    t =    70.78s     Checking `Expect predicate `existsNoRetry == 1` for object "template-cornell" Any`
+    t =    70.78s         Checking existence of `"template-cornell" Any`
+    t =    72.04s Find the Target Application 'com.haigoune.novaboard'
+    t =    72.68s Added attachment named '09-backgrounds'
+    t =    72.68s Waiting 8.0s for "template-cornell" Any to exist
+    t =    73.72s     Checking `Expect predicate `existsNoRetry == 1` for object "template-cornell" Any`
+    t =    73.72s         Checking existence of `"template-cornell" Any`
+    t =    75.18s Tap "template-cornell" Any
+    t =    75.18s     Wait for com.haigoune.novaboard to idle
+    t =    75.19s     Find the "template-cornell" Any
+    t =    76.64s     Check for interrupting elements affecting "template-cornell" Button
+    t =    76.81s         Wait for com.apple.springboard to idle
+    t =    76.90s     Synthesize event
+    t =    77.21s     Wait for com.haigoune.novaboard to idle
+    t =    77.25s Waiting 8.0s for "paper-#1E4D3B" Any to exist
+    t =    78.26s     Checking `Expect predicate `existsNoRetry == 1` for object "paper-#1E4D3B" Any`
+    t =    78.27s         Checking existence of `"paper-#1E4D3B" Any`
+    t =    79.54s Tap "paper-#1E4D3B" Any
+    t =    79.54s     Wait for com.haigoune.novaboard to idle
+    t =    79.54s     Find the "paper-#1E4D3B" Any
+    t =    80.74s     Check for interrupting elements affecting "paper-#1E4D3B" Button
+    t =    80.88s         Wait for com.apple.springboard to idle
+    t =    80.96s     Synthesize event
+    t =    81.27s     Wait for com.haigoune.novaboard to idle
+    t =    81.28s Waiting 8.0s for "background-apply" Any to exist
+    t =    82.29s     Checking `Expect predicate `existsNoRetry == 1` for object "background-apply" Any`
+    t =    82.29s         Checking existence of `"background-apply" Any`
+    t =    82.90s Tap "background-apply" Any
+    t =    82.90s     Wait for com.haigoune.novaboard to idle
+    t =    82.90s     Find the "background-apply" Any
+    t =    83.61s     Check for interrupting elements affecting "background-apply" Other
+    t =    83.78s         Wait for com.apple.springboard to idle
+    t =    83.82s     Synthesize event
+    t =    84.15s     Wait for com.haigoune.novaboard to idle
+    t =    85.98s Find the Target Application 'com.haigoune.novaboard'
+    t =    86.38s Added attachment named '10-cornell-green-board'
+    t =    86.38s Waiting 8.0s for "editor-close" Any to exist
+    t =    87.40s     Checking `Expect predicate `existsNoRetry == 1` for object "editor-close" Any`
+    t =    87.40s         Checking existence of `"editor-close" Any`
+    t =    87.45s Tap "editor-close" Any
+    t =    87.45s     Wait for com.haigoune.novaboard to idle
+    t =    87.46s     Find the "editor-close" Any
+    t =    87.50s     Check for interrupting elements affecting "editor-close" Button
+    t =    87.62s         Wait for com.apple.springboard to idle
+    t =    87.67s     Synthesize event
+    t =    87.97s     Wait for com.haigoune.novaboard to idle
+    t =    88.39s Waiting 10.0s for "notebook-card-0" Any to exist
+    t =    89.45s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =    89.45s         Checking existence of `"notebook-card-0" Any`
+    t =    90.81s Find the Target Application 'com.haigoune.novaboard'
+    t =    91.27s Added attachment named '11-library-after'
+    t =    91.28s Tear Down
+Test Case '-[NovaBoardUITests.NovaBoardUITests testWritingPensAndPages]' passed (91.680 seconds).
+Test Case '-[NovaBoardUITests.NovaBoardUITests testZLandscapeAndDeepZoom]' started.
+    t =     0.00s Start Test at 2026-12-18 16:26:36.931
+    t =     0.11s Set Up
+    t =     0.11s Open com.haigoune.novaboard
+    t =     0.11s     Launch com.haigoune.novaboard
+    t =     0.11s         Terminate com.haigoune.novaboard:28839
+    t =     2.03s         Setting up automation session
+    t =     4.81s         Wait for com.haigoune.novaboard to idle
+    t =     8.48s Waiting 15.0s for "notebook-card-0" Any to exist
+    t =     9.52s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =     9.52s         Checking existence of `"notebook-card-0" Any`
+    t =     9.84s Waiting 8.0s for "notebook-card-0" Any to exist
+    t =    10.91s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =    10.91s         Checking existence of `"notebook-card-0" Any`
+    t =    11.19s Tap "notebook-card-0" Any
+    t =    11.19s     Wait for com.haigoune.novaboard to idle
+    t =    11.20s     Find the "notebook-card-0" Any
+    t =    11.39s     Check for interrupting elements affecting "notebook-card-0" Button
+    t =    11.48s         Wait for com.apple.springboard to idle
+    t =    11.54s     Synthesize event
+    t =    11.85s     Wait for com.haigoune.novaboard to idle
+    t =    12.39s Waiting 10.0s for "toggle-pages" Any to exist
+    t =    13.43s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    13.43s         Checking existence of `"toggle-pages" Any`
+    t =    14.55s Waiting 8.0s for "zoom-in" Any to exist
+    t =    15.57s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    15.57s         Checking existence of `"zoom-in" Any`
+    t =    15.69s Tap "zoom-in" Any
+    t =    15.69s     Wait for com.haigoune.novaboard to idle
+    t =    15.69s     Find the "zoom-in" Any
+    t =    15.80s     Check for interrupting elements affecting "zoom-in" Button
+    t =    15.90s         Wait for com.apple.springboard to idle
+    t =    15.95s     Synthesize event
+    t =    16.28s     Wait for com.haigoune.novaboard to idle
+    t =    16.31s Waiting 8.0s for "zoom-in" Any to exist
+    t =    17.33s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    17.33s         Checking existence of `"zoom-in" Any`
+    t =    17.49s Tap "zoom-in" Any
+    t =    17.50s     Wait for com.haigoune.novaboard to idle
+    t =    17.50s     Find the "zoom-in" Any
+    t =    17.67s     Check for interrupting elements affecting "zoom-in" Button
+    t =    17.80s         Wait for com.apple.springboard to idle
+    t =    17.85s     Synthesize event
+    t =    18.15s     Wait for com.haigoune.novaboard to idle
+    t =    18.19s Waiting 8.0s for "zoom-in" Any to exist
+    t =    19.23s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    19.23s         Checking existence of `"zoom-in" Any`
+    t =    19.49s Tap "zoom-in" Any
+    t =    19.49s     Wait for com.haigoune.novaboard to idle
+    t =    19.49s     Find the "zoom-in" Any
+    t =    19.72s     Check for interrupting elements affecting "zoom-in" Button
+    t =    19.82s         Wait for com.apple.springboard to idle
+    t =    19.86s     Synthesize event
+    t =    20.15s     Wait for com.haigoune.novaboard to idle
+    t =    20.17s Waiting 8.0s for "zoom-in" Any to exist
+    t =    21.21s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    21.21s         Checking existence of `"zoom-in" Any`
+    t =    21.33s Tap "zoom-in" Any
+    t =    21.33s     Wait for com.haigoune.novaboard to idle
+    t =    21.34s     Find the "zoom-in" Any
+    t =    21.49s     Check for interrupting elements affecting "zoom-in" Button
+    t =    21.58s         Wait for com.apple.springboard to idle
+    t =    21.62s     Synthesize event
+    t =    21.91s     Wait for com.haigoune.novaboard to idle
+    t =    23.95s Find the Target Application 'com.haigoune.novaboard'
+    t =    25.35s Added attachment named '40-deep-zoom'
+    t =    25.35s Waiting 8.0s for "pen-neon" Any to exist
+    t =    26.37s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-neon" Any`
+    t =    26.37s         Checking existence of `"pen-neon" Any`
+    t =    26.68s Tap "pen-neon" Any
+    t =    26.68s     Wait for com.haigoune.novaboard to idle
+    t =    26.69s     Find the "pen-neon" Any
+    t =    27.01s     Check for interrupting elements affecting "pen-neon" Button
+    t =    27.13s         Wait for com.apple.springboard to idle
+    t =    27.20s     Synthesize event
+    t =    27.52s     Wait for com.haigoune.novaboard to idle
+    t =    27.56s Press Window (First Match)[0.30, 0.80] for 0.1 seconds, then drag to Window (First Match)[0.80, 0.84] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    27.56s     Wait for com.haigoune.novaboard to idle
+    t =    27.60s     Find the Window (First Match)
+    t =    27.67s     Check for interrupting elements affecting Window
+    t =    27.82s         Wait for com.apple.springboard to idle
+    t =    27.86s     Synthesize event
+    t =    27.87s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    27.95s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    28.01s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    28.05s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    28.09s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    29.44s     Wait for com.haigoune.novaboard to idle
+    t =    29.46s Waiting 8.0s for "pen-calligraphy" Any to exist
+    t =    30.50s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-calligraphy" Any`
+    t =    30.50s         Checking existence of `"pen-calligraphy" Any`
+    t =    30.67s Tap "pen-calligraphy" Any
+    t =    30.67s     Wait for com.haigoune.novaboard to idle
+    t =    30.67s     Find the "pen-calligraphy" Any
+    t =    30.85s     Check for interrupting elements affecting "pen-calligraphy" Button
+    t =    30.95s         Wait for com.apple.springboard to idle
+    t =    30.99s     Synthesize event
+    t =    31.28s     Wait for com.haigoune.novaboard to idle
+    t =    31.29s Press Window (First Match)[0.30, 0.88] for 0.1 seconds, then drag to Window (First Match)[0.80, 0.80] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    31.29s     Wait for com.haigoune.novaboard to idle
+    t =    31.29s     Find the Window (First Match)
+    t =    31.31s     Check for interrupting elements affecting Window
+    t =    31.42s         Wait for com.apple.springboard to idle
+    t =    31.46s     Synthesize event
+    t =    31.46s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    31.48s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    31.52s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    31.56s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    31.70s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    33.07s     Wait for com.haigoune.novaboard to idle
+    t =    34.09s Find the Target Application 'com.haigoune.novaboard'
+    t =    34.53s Added attachment named '40b-drawn-while-zoomed'
+    t =    34.53s Waiting 8.0s for "zoom-fit" Any to exist
+    t =    35.59s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-fit" Any`
+    t =    35.59s         Checking existence of `"zoom-fit" Any`
+    t =    35.82s Tap "zoom-fit" Any
+    t =    35.82s     Wait for com.haigoune.novaboard to idle
+    t =    35.82s     Find the "zoom-fit" Any
+    t =    36.23s     Check for interrupting elements affecting "zoom-fit" Button
+    t =    36.42s         Wait for com.apple.springboard to idle
+    t =    36.50s     Synthesize event
+    t =    36.98s     Wait for com.haigoune.novaboard to idle
+    t =    39.22s Find the Target Application 'com.haigoune.novaboard'
+    t =    39.68s Added attachment named '40c-zoomed-out-after-drawing'
+    t =    39.68s Waiting 8.0s for "zoom-in" Any to exist
+    t =    40.72s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    40.72s         Checking existence of `"zoom-in" Any`
+    t =    40.88s Tap "zoom-in" Any
+    t =    40.88s     Wait for com.haigoune.novaboard to idle
+    t =    40.89s     Find the "zoom-in" Any
+    t =    41.04s     Check for interrupting elements affecting "zoom-in" Button
+    t =    41.16s         Wait for com.apple.springboard to idle
+    t =    41.19s     Synthesize event
+    t =    41.51s     Wait for com.haigoune.novaboard to idle
+    t =    41.54s Waiting 8.0s for "zoom-in" Any to exist
+    t =    42.57s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    42.57s         Checking existence of `"zoom-in" Any`
+    t =    42.86s Tap "zoom-in" Any
+    t =    42.86s     Wait for com.haigoune.novaboard to idle
+    t =    42.87s     Find the "zoom-in" Any
+    t =    43.03s     Check for interrupting elements affecting "zoom-in" Button
+    t =    43.21s         Wait for com.apple.springboard to idle
+    t =    43.32s     Synthesize event
+    t =    43.64s     Wait for com.haigoune.novaboard to idle
+    t =    43.66s Waiting 8.0s for "zoom-in" Any to exist
+    t =    44.72s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    44.72s         Checking existence of `"zoom-in" Any`
+    t =    44.87s Tap "zoom-in" Any
+    t =    44.87s     Wait for com.haigoune.novaboard to idle
+    t =    44.87s     Find the "zoom-in" Any
+    t =    44.99s     Check for interrupting elements affecting "zoom-in" Button
+    t =    45.14s         Wait for com.apple.springboard to idle
+    t =    45.21s     Synthesize event
+    t =    45.52s     Wait for com.haigoune.novaboard to idle
+    t =    45.55s Waiting 8.0s for "zoom-in" Any to exist
+    t =    46.57s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    46.57s         Checking existence of `"zoom-in" Any`
+    t =    46.75s Tap "zoom-in" Any
+    t =    46.75s     Wait for com.haigoune.novaboard to idle
+    t =    46.75s     Find the "zoom-in" Any
+    t =    46.98s     Check for interrupting elements affecting "zoom-in" Button
+    t =    47.11s         Wait for com.apple.springboard to idle
+    t =    47.16s     Synthesize event
+    t =    47.49s     Wait for com.haigoune.novaboard to idle
+    t =    48.50s Waiting 8.0s for "page-next" Any to exist
+    t =    49.53s     Checking `Expect predicate `existsNoRetry == 1` for object "page-next" Any`
+    t =    49.53s         Checking existence of `"page-next" Any`
+    t =    49.58s Tap "page-next" Any
+    t =    49.58s     Wait for com.haigoune.novaboard to idle
+    t =    49.58s     Find the "page-next" Any
+    t =    49.63s     Check for interrupting elements affecting "page-next" Button
+    t =    49.74s         Wait for com.apple.springboard to idle
+    t =    49.81s     Synthesize event
+    t =    50.13s     Wait for com.haigoune.novaboard to idle
+    t =    51.17s Waiting 8.0s for "zoom-in" Any to exist
+    t =    52.18s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    52.18s         Checking existence of `"zoom-in" Any`
+    t =    52.29s Tap "zoom-in" Any
+    t =    52.29s     Wait for com.haigoune.novaboard to idle
+    t =    52.29s     Find the "zoom-in" Any
+    t =    52.39s     Check for interrupting elements affecting "zoom-in" Button
+    t =    52.48s         Wait for com.apple.springboard to idle
+    t =    52.52s     Synthesize event
+    t =    52.82s     Wait for com.haigoune.novaboard to idle
+    t =    52.84s Waiting 8.0s for "zoom-in" Any to exist
+    t =    53.90s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    53.90s         Checking existence of `"zoom-in" Any`
+    t =    54.07s Tap "zoom-in" Any
+    t =    54.07s     Wait for com.haigoune.novaboard to idle
+    t =    54.09s     Find the "zoom-in" Any
+    t =    54.18s     Check for interrupting elements affecting "zoom-in" Button
+    t =    54.28s         Wait for com.apple.springboard to idle
+    t =    54.31s     Synthesize event
+    t =    54.61s     Wait for com.haigoune.novaboard to idle
+    t =    54.63s Waiting 8.0s for "zoom-in" Any to exist
+    t =    55.63s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-in" Any`
+    t =    55.63s         Checking existence of `"zoom-in" Any`
+    t =    55.76s Tap "zoom-in" Any
+    t =    55.76s     Wait for com.haigoune.novaboard to idle
+    t =    55.76s     Find the "zoom-in" Any
+    t =    55.95s     Check for interrupting elements affecting "zoom-in" Button
+    t =    56.04s         Wait for com.apple.springboard to idle
+    t =    56.09s     Synthesize event
+    t =    56.40s     Wait for com.haigoune.novaboard to idle
+    t =    58.43s Find the Target Application 'com.haigoune.novaboard'
+    t =    58.80s Added attachment named '41-deep-zoom-math'
+    t =    58.80s Waiting 8.0s for "zoom-fit" Any to exist
+    t =    59.83s     Checking `Expect predicate `existsNoRetry == 1` for object "zoom-fit" Any`
+    t =    59.84s         Checking existence of `"zoom-fit" Any`
+    t =    60.06s Tap "zoom-fit" Any
+    t =    60.06s     Wait for com.haigoune.novaboard to idle
+    t =    60.06s     Find the "zoom-fit" Any
+    t =    60.26s     Check for interrupting elements affecting "zoom-fit" Button
+    t =    60.40s         Wait for com.apple.springboard to idle
+    t =    60.44s     Synthesize event
+    t =    60.77s     Wait for com.haigoune.novaboard to idle
+    t =    62.99s Find the Target Application 'com.haigoune.novaboard'
+    t =    63.33s Added attachment named '42-fit-again'
+    t =    63.33s Setting device orientation to Landscape Left
+    t =    63.36s     Device orientation changed to Landscape Left
+    t =    63.37s     Wait for com.haigoune.novaboard to idle
+    t =    63.38s     Wait for com.apple.springboard to idle
+    t =    64.40s         Interface orientation changed to Landscape Right
+    t =    69.04s Find the Target Application 'com.haigoune.novaboard'
+    t =    69.42s Added attachment named '43-landscape'
+    t =    69.42s Waiting 8.0s for "toggle-presenter" Any to exist
+    t =    70.43s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-presenter" Any`
+    t =    70.45s         Checking existence of `"toggle-presenter" Any`
+    t =    70.51s Tap "toggle-presenter" Any
+    t =    70.51s     Wait for com.haigoune.novaboard to idle
+    t =    70.52s     Find the "toggle-presenter" Any
+    t =    70.58s     Check for interrupting elements affecting "toggle-presenter" Button
+    t =    70.68s         Wait for com.apple.springboard to idle
+    t =    70.74s     Synthesize event
+    t =    71.04s     Wait for com.haigoune.novaboard to idle
+    t =    71.47s Waiting 8.0s for "toggle-pages" Any to exist
+    t =    72.50s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    72.50s         Checking existence of `"toggle-pages" Any`
+    t =    72.56s Tap "toggle-pages" Any
+    t =    72.56s     Wait for com.haigoune.novaboard to idle
+    t =    72.57s     Find the "toggle-pages" Any
+    t =    72.64s     Check for interrupting elements affecting "toggle-pages" Button
+    t =    72.79s         Wait for com.apple.springboard to idle
+    t =    72.83s     Synthesize event
+    t =    73.13s     Wait for com.haigoune.novaboard to idle
+    t =    75.16s Find the Target Application 'com.haigoune.novaboard'
+    t =    75.67s Added attachment named '44-landscape-panels'
+    t =    75.67s Setting device orientation to Portrait
+    t =    75.67s     Device orientation changed to Portrait
+    t =    75.94s     Interface orientation changed to Portrait
+    t =    76.31s     Wait for com.haigoune.novaboard to idle
+    t =    77.61s     Wait for com.apple.springboard to idle
+    t =    79.62s Tear Down
+Test Case '-[NovaBoardUITests.NovaBoardUITests testZLandscapeAndDeepZoom]' passed (79.994 seconds).
+Test Case '-[NovaBoardUITests.NovaBoardUITests testZZLiveStudioBroadcastAndRecording]' started.
+    t =     0.00s Start Test at 2026-12-18 16:27:56.926
+    t =     0.09s Set Up
+    t =     0.09s Open com.haigoune.novaboard
+    t =     0.09s     Launch com.haigoune.novaboard
+    t =     0.09s         Terminate com.haigoune.novaboard:32084
+    t =     1.94s         Setting up automation session
+    t =     5.17s         Wait for com.haigoune.novaboard to idle
+    t =     8.81s Waiting 15.0s for "notebook-card-0" Any to exist
+    t =     9.84s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =     9.84s         Checking existence of `"notebook-card-0" Any`
+    t =    10.35s Waiting 8.0s for "notebook-card-0" Any to exist
+    t =    11.37s     Checking `Expect predicate `existsNoRetry == 1` for object "notebook-card-0" Any`
+    t =    11.37s         Checking existence of `"notebook-card-0" Any`
+    t =    11.82s Tap "notebook-card-0" Any
+    t =    11.82s     Wait for com.haigoune.novaboard to idle
+    t =    11.82s     Find the "notebook-card-0" Any
+    t =    12.16s     Check for interrupting elements affecting "notebook-card-0" Button
+    t =    12.31s         Wait for com.apple.springboard to idle
+    t =    12.40s     Synthesize event
+    t =    12.73s     Wait for com.haigoune.novaboard to idle
+    t =    13.27s Waiting 10.0s for "toggle-pages" Any to exist
+    t =    14.28s     Checking `Expect predicate `existsNoRetry == 1` for object "toggle-pages" Any`
+    t =    14.28s         Checking existence of `"toggle-pages" Any`
+    t =    15.38s Find the Target Application 'com.haigoune.novaboard'
+    t =    15.76s Added attachment named '50-editor-with-studio-button'
+    t =    15.76s Waiting 8.0s for "open-studio" Any to exist
+    t =    16.77s     Checking `Expect predicate `existsNoRetry == 1` for object "open-studio" Any`
+    t =    16.77s         Checking existence of `"open-studio" Any`
+    t =    16.91s Tap "open-studio" Any
+    t =    16.91s     Wait for com.haigoune.novaboard to idle
+    t =    16.92s     Find the "open-studio" Any
+    t =    17.08s     Check for interrupting elements affecting "open-studio" Button
+    t =    17.30s         Wait for com.apple.springboard to idle
+    t =    17.39s     Synthesize event
+    t =    17.73s     Wait for com.haigoune.novaboard to idle
+    t =    17.79s Waiting 8.0s for "studio-record" Any to exist
+    t =    18.84s     Checking `Expect predicate `existsNoRetry == 1` for object "studio-record" Any`
+    t =    18.84s         Checking existence of `"studio-record" Any`
+    t =    18.87s Checking existence of `"studio-camera-pane" Any`
+    t =    18.90s Checking existence of `"toggle-pages" Any`
+    t =    21.59s Find the Target Application 'com.haigoune.novaboard'
+    t =    21.93s Added attachment named '51-studio-existing-page'
+    t =    21.93s Waiting 8.0s for "studio-page-add" Any to exist
+    t =    22.97s     Checking `Expect predicate `existsNoRetry == 1` for object "studio-page-add" Any`
+    t =    22.97s         Checking existence of `"studio-page-add" Any`
+    t =    23.08s Tap "studio-page-add" Any
+    t =    23.08s     Wait for com.haigoune.novaboard to idle
+    t =    23.08s     Find the "studio-page-add" Any
+    t =    23.16s     Check for interrupting elements affecting "studio-page-add" Button
+    t =    23.24s         Wait for com.apple.springboard to idle
+    t =    23.28s     Synthesize event
+    t =    23.57s     Wait for com.haigoune.novaboard to idle
+    t =    24.58s Find the "studio-page-counter" Any
+    t =    24.68s Waiting 8.0s for "pen-bold" Any to exist
+    t =    25.70s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-bold" Any`
+    t =    25.71s         Checking existence of `"pen-bold" Any`
+    t =    26.21s Tap "pen-bold" Any
+    t =    26.21s     Wait for com.haigoune.novaboard to idle
+    t =    26.23s     Find the "pen-bold" Any
+    t =    26.49s     Check for interrupting elements affecting "pen-bold" Button
+    t =    26.61s         Wait for com.apple.springboard to idle
+    t =    26.68s     Synthesize event
+    t =    27.00s     Wait for com.haigoune.novaboard to idle
+    t =    27.00s Press "editor-canvas" Any[0.03, 0.15] for 0.1 seconds, then drag to "editor-canvas" Any[0.88, 0.20] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    27.00s     Wait for com.haigoune.novaboard to idle
+    t =    27.02s     Find the "editor-canvas" Any
+    t =    27.10s     Check for interrupting elements affecting "editor-canvas" Other
+    t =    27.25s         Wait for com.apple.springboard to idle
+    t =    27.30s     Synthesize event
+    t =    27.32s         Find the "editor-canvas" Other
+    t =    27.40s         Find the "editor-canvas" Other
+    t =    27.50s         Find the "editor-canvas" Other
+    t =    27.58s         Find the "editor-canvas" Other
+    t =    27.74s         Find the "editor-canvas" Other
+    t =    29.33s     Wait for com.haigoune.novaboard to idle
+    t =    30.33s Find the Target Application 'com.haigoune.novaboard'
+    t =    30.74s Added attachment named '52-studio-broadcast-page'
+    t =    30.74s Waiting 8.0s for "studio-record" Any to exist
+    t =    31.79s     Checking `Expect predicate `existsNoRetry == 1` for object "studio-record" Any`
+    t =    31.79s         Checking existence of `"studio-record" Any`
+    t =    31.85s Tap "studio-record" Any
+    t =    31.85s     Wait for com.haigoune.novaboard to idle
+    t =    31.85s     Find the "studio-record" Any
+    t =    31.91s     Check for interrupting elements affecting "studio-record" Button
+    t =    32.04s         Wait for com.apple.springboard to idle
+    t =    32.09s     Synthesize event
+    t =    32.41s     Wait for com.haigoune.novaboard to idle
+    t =    33.43s Waiting 8.0s for "pen-calligraphy" Any to exist
+    t =    34.44s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-calligraphy" Any`
+    t =    34.44s         Checking existence of `"pen-calligraphy" Any`
+    t =    34.83s Tap "pen-calligraphy" Any
+    t =    34.84s     Wait for com.haigoune.novaboard to idle
+    t =    34.84s     Find the "pen-calligraphy" Any
+    t =    35.20s     Check for interrupting elements affecting "pen-calligraphy" Button
+    t =    35.42s         Wait for com.apple.springboard to idle
+    t =    35.52s     Synthesize event
+    t =    35.87s     Wait for com.haigoune.novaboard to idle
+    t =    35.88s Press "editor-canvas" Any[0.15, 0.40] for 0.1 seconds, then drag to "editor-canvas" Any[0.80, 0.55] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    35.88s     Wait for com.haigoune.novaboard to idle
+    t =    35.92s     Find the "editor-canvas" Any
+    t =    36.07s     Check for interrupting elements affecting "editor-canvas" Other
+    t =    36.25s         Wait for com.apple.springboard to idle
+    t =    36.35s     Synthesize event
+    t =    36.42s         Find the "editor-canvas" Other
+    t =    36.92s         Find the "editor-canvas" Other
+    t =    37.21s         Find the "editor-canvas" Other
+    t =    37.35s         Find the "editor-canvas" Other
+    t =    37.47s         Find the "editor-canvas" Other
+    t =    38.94s     Wait for com.haigoune.novaboard to idle
+    t =    38.96s Waiting 8.0s for "pen-ballpoint" Any to exist
+    t =    39.98s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-ballpoint" Any`
+    t =    39.98s         Checking existence of `"pen-ballpoint" Any`
+    t =    40.99s Tap "pen-ballpoint" Any
+    t =    40.99s     Wait for com.haigoune.novaboard to idle
+    t =    41.00s     Find the "pen-ballpoint" Any
+    t =    41.58s     Check for interrupting elements affecting "pen-ballpoint" Button
+    t =    41.89s         Wait for com.apple.springboard to idle
+    t =    42.01s     Synthesize event
+    t =    42.44s     Wait for com.haigoune.novaboard to idle
+    t =    42.45s Press "editor-canvas" Any[0.20, 0.75] for 0.1 seconds, then drag to "editor-canvas" Any[0.85, 0.80] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    42.45s     Wait for com.haigoune.novaboard to idle
+    t =    42.54s     Find the "editor-canvas" Any
+    t =    42.80s     Check for interrupting elements affecting "editor-canvas" Other
+    t =    43.03s         Wait for com.apple.springboard to idle
+    t =    43.11s     Synthesize event
+    t =    43.12s         Find the "editor-canvas" Other
+    t =    43.30s         Find the "editor-canvas" Other
+    t =    43.53s         Find the "editor-canvas" Other
+    t =    43.75s         Find the "editor-canvas" Other
+    t =    44.01s         Find the "editor-canvas" Other
+    t =    45.42s     Wait for com.haigoune.novaboard to idle
+    t =    49.45s Find the Target Application 'com.haigoune.novaboard'
+    t =    50.10s Added attachment named '53-studio-recording'
+    t =    50.11s Waiting 8.0s for "studio-record" Any to exist
+    t =    51.14s     Checking `Expect predicate `existsNoRetry == 1` for object "studio-record" Any`
+    t =    51.14s         Checking existence of `"studio-record" Any`
+    t =    51.29s Tap "studio-record" Any
+    t =    51.29s     Wait for com.haigoune.novaboard to idle
+    t =    51.30s     Find the "studio-record" Any
+    t =    51.46s     Check for interrupting elements affecting "studio-record" Button
+    t =    51.65s         Wait for com.apple.springboard to idle
+    t =    51.71s     Synthesize event
+    t =    52.02s     Wait for com.haigoune.novaboard to idle
+    t =    55.05s Waiting 8.0s for "studio-layout" Any to exist
+    t =    56.07s     Checking `Expect predicate `existsNoRetry == 1` for object "studio-layout" Any`
+    t =    56.07s         Checking existence of `"studio-layout" Any`
+    t =    56.12s Tap "studio-layout" Any
+    t =    56.12s     Wait for com.haigoune.novaboard to idle
+    t =    56.13s     Find the "studio-layout" Any
+    t =    56.19s     Check for interrupting elements affecting "studio-layout" Button
+    t =    56.33s         Wait for com.apple.springboard to idle
+    t =    56.40s     Synthesize event
+    t =    56.74s     Wait for com.haigoune.novaboard to idle
+    t =    57.32s Waiting 5.0s for "السبورة + أنا يمينًا" Button to exist
+    t =    58.37s     Checking `Expect predicate `existsNoRetry == 1` for object "السبورة + أنا يمينًا" Button`
+    t =    58.37s         Checking existence of `"السبورة + أنا يمينًا" Button`
+    t =    58.68s Tap "السبورة + أنا يمينًا" Button
+    t =    58.68s     Wait for com.haigoune.novaboard to idle
+    t =    58.69s     Find the "السبورة + أنا يمينًا" Button
+    t =    58.87s     Check for interrupting elements affecting "rectangle.righthalf.filled" Button
+    t =    59.11s         Wait for com.apple.springboard to idle
+    t =    59.17s     Synthesize event
+    t =    59.50s     Wait for com.haigoune.novaboard to idle
+    t =    62.97s Find the Target Application 'com.haigoune.novaboard'
+    t =    63.53s Added attachment named '54-studio-layout-1'
+    t =    63.53s Waiting 8.0s for "studio-layout" Any to exist
+    t =    64.59s     Checking `Expect predicate `existsNoRetry == 1` for object "studio-layout" Any`
+    t =    64.59s         Checking existence of `"studio-layout" Any`
+    t =    64.72s Tap "studio-layout" Any
+    t =    64.72s     Wait for com.haigoune.novaboard to idle
+    t =    64.73s     Find the "studio-layout" Any
+    t =    64.85s     Check for interrupting elements affecting "studio-layout" Button
+    t =    65.01s         Wait for com.apple.springboard to idle
+    t =    65.06s     Synthesize event
+    t =    65.41s     Wait for com.haigoune.novaboard to idle
+    t =    66.75s Waiting 5.0s for "أنا في دائرة صغيرة" Button to exist
+    t =    67.77s     Checking `Expect predicate `existsNoRetry == 1` for object "أنا في دائرة صغيرة" Button`
+    t =    67.77s         Checking existence of `"أنا في دائرة صغيرة" Button`
+    t =    67.95s Tap "أنا في دائرة صغيرة" Button
+    t =    67.95s     Wait for com.haigoune.novaboard to idle
+    t =    67.95s     Find the "أنا في دائرة صغيرة" Button
+    t =    68.12s     Check for interrupting elements affecting "person.crop.circle.fill" Button
+    t =    68.23s         Wait for com.apple.springboard to idle
+    t =    68.26s     Synthesize event
+    t =    68.60s     Wait for com.haigoune.novaboard to idle
+    t =    72.03s Find the Target Application 'com.haigoune.novaboard'
+    t =    72.41s Added attachment named '55-studio-layout-2'
+    t =    72.41s Waiting 8.0s for "studio-layout" Any to exist
+    t =    73.44s     Checking `Expect predicate `existsNoRetry == 1` for object "studio-layout" Any`
+    t =    73.44s         Checking existence of `"studio-layout" Any`
+    t =    73.48s Tap "studio-layout" Any
+    t =    73.48s     Wait for com.haigoune.novaboard to idle
+    t =    73.48s     Find the "studio-layout" Any
+    t =    73.52s     Check for interrupting elements affecting "studio-layout" Button
+    t =    73.62s         Wait for com.apple.springboard to idle
+    t =    73.66s     Synthesize event
+    t =    74.05s     Wait for com.haigoune.novaboard to idle
+    t =    75.15s Waiting 5.0s for "السبورة كاملة" Button to exist
+    t =    76.17s     Checking `Expect predicate `existsNoRetry == 1` for object "السبورة كاملة" Button`
+    t =    76.17s         Checking existence of `"السبورة كاملة" Button`
+    t =    76.30s Tap "السبورة كاملة" Button
+    t =    76.30s     Wait for com.haigoune.novaboard to idle
+    t =    76.30s     Find the "السبورة كاملة" Button
+    t =    76.40s     Check for interrupting elements affecting "rectangle.fill" Button
+    t =    76.48s         Wait for com.apple.springboard to idle
+    t =    76.51s     Synthesize event
+    t =    76.85s     Wait for com.haigoune.novaboard to idle
+    t =    80.27s Find the Target Application 'com.haigoune.novaboard'
+    t =    80.72s Added attachment named '56-studio-layout-3'
+    t =    80.72s Waiting 8.0s for "studio-layout" Any to exist
+    t =    81.77s     Checking `Expect predicate `existsNoRetry == 1` for object "studio-layout" Any`
+    t =    81.78s         Checking existence of `"studio-layout" Any`
+    t =    81.84s Tap "studio-layout" Any
+    t =    81.84s     Wait for com.haigoune.novaboard to idle
+    t =    81.84s     Find the "studio-layout" Any
+    t =    81.87s     Check for interrupting elements affecting "studio-layout" Button
+    t =    81.97s         Wait for com.apple.springboard to idle
+    t =    82.02s     Synthesize event
+    t =    82.36s     Wait for com.haigoune.novaboard to idle
+    t =    83.51s Waiting 5.0s for "أنا يسارًا + السبورة" Button to exist
+    t =    84.57s     Checking `Expect predicate `existsNoRetry == 1` for object "أنا يسارًا + السبورة" Button`
+    t =    84.57s         Checking existence of `"أنا يسارًا + السبورة" Button`
+    t =    84.71s Tap "أنا يسارًا + السبورة" Button
+    t =    84.71s     Wait for com.haigoune.novaboard to idle
+    t =    84.71s     Find the "أنا يسارًا + السبورة" Button
+    t =    84.84s     Check for interrupting elements affecting "rectangle.lefthalf.filled" Button
+    t =    84.93s         Wait for com.apple.springboard to idle
+    t =    84.96s     Synthesize event
+    t =    85.28s     Wait for com.haigoune.novaboard to idle
+    t =    88.76s Find the Target Application 'com.haigoune.novaboard'
+    t =    89.25s Added attachment named '57-studio-layout-4'
+    t =    89.25s Waiting 8.0s for "studio-more" Any to exist
+    t =    90.31s     Checking `Expect predicate `existsNoRetry == 1` for object "studio-more" Any`
+    t =    90.31s         Checking existence of `"studio-more" Any`
+    t =    90.36s Tap "studio-more" Any
+    t =    90.37s     Wait for com.haigoune.novaboard to idle
+    t =    90.37s     Find the "studio-more" Any
+    t =    90.46s     Check for interrupting elements affecting "studio-more" Button
+    t =    90.58s         Wait for com.apple.springboard to idle
+    t =    90.63s     Synthesize event
+    t =    90.93s     Wait for com.haigoune.novaboard to idle
+    t =    91.57s Waiting 10.0s for "recording-row-0" Any to exist
+    t =    92.65s     Checking `Expect predicate `existsNoRetry == 1` for object "recording-row-0" Any`
+    t =    92.65s         Checking existence of `"recording-row-0" Any`
+    t =    97.53s Find the Target Application 'com.haigoune.novaboard'
+    t =    98.12s Added attachment named '58-studio-settings-and-recordings'
+    t =    98.12s Waiting 8.0s for "recording-play-0" Any to exist
+    t =    99.12s     Checking `Expect predicate `existsNoRetry == 1` for object "recording-play-0" Any`
+    t =    99.13s         Checking existence of `"recording-play-0" Any`
+    t =    99.54s Tap "recording-play-0" Any
+    t =    99.54s     Wait for com.haigoune.novaboard to idle
+    t =    99.54s     Find the "recording-play-0" Any
+    t =    99.87s     Check for interrupting elements affecting "recording-play-0" Button
+    t =    99.98s         Wait for com.apple.springboard to idle
+    t =   100.03s     Synthesize event
+    t =   100.34s     Wait for com.haigoune.novaboard to idle
+    t =   101.48s Waiting 8.0s for "recording-player-close" Any to exist
+    t =   102.50s     Checking `Expect predicate `existsNoRetry == 1` for object "recording-player-close" Any`
+    t =   102.51s         Checking existence of `"recording-player-close" Any`
+    t =   106.62s Find the Target Application 'com.haigoune.novaboard'
+    t =   107.09s Added attachment named '59-recording-playback'
+    t =   107.09s Waiting 8.0s for "recording-player-close" Any to exist
+    t =   108.12s     Checking `Expect predicate `existsNoRetry == 1` for object "recording-player-close" Any`
+    t =   108.12s         Checking existence of `"recording-player-close" Any`
+    t =   108.24s Tap "recording-player-close" Any
+    t =   108.24s     Wait for com.haigoune.novaboard to idle
+    t =   108.25s     Find the "recording-player-close" Any
+    t =   108.41s     Check for interrupting elements affecting "recording-player-close" Button
+    t =   108.53s         Wait for com.apple.springboard to idle
+    t =   108.58s     Synthesize event
+    t =   108.89s     Wait for com.haigoune.novaboard to idle
+    t =   110.25s Tap "editor-canvas" Any[0.50, 0.50]
+    t =   110.26s     Wait for com.haigoune.novaboard to idle
+    t =   110.26s     Find the "editor-canvas" Any
+    t =   110.39s     Check for interrupting elements affecting "editor-canvas" Other
+    t =   110.57s         Wait for com.apple.springboard to idle
+    t =   110.63s     Synthesize event
+    t =   110.63s         Find the "editor-canvas" Other
+    t =   110.76s         Find the "editor-canvas" Other
+    t =   110.87s         Find the "editor-canvas" Other
+    t =   111.28s     Wait for com.haigoune.novaboard to idle
+    t =   112.79s Setting device orientation to Landscape Left
+    t =   112.82s     Device orientation changed to Landscape Left
+    t =   113.02s     Interface orientation changed to Landscape Right
+    t =   113.26s     Wait for com.haigoune.novaboard to idle
+    t =   113.90s     Wait for com.apple.springboard to idle
+    t =   117.29s Find the Target Application 'com.haigoune.novaboard'
+    t =   117.71s Added attachment named '60-studio-landscape'
+    t =   117.98s Added attachment named '61-studio-landscape-screen'
+    t =   117.98s Waiting 8.0s for "studio-exit" Any to exist
+    t =   119.04s     Checking `Expect predicate `existsNoRetry == 1` for object "studio-exit" Any`
+    t =   119.04s         Checking existence of `"studio-exit" Any`
+    t =   119.11s Tap "studio-exit" Any
+    t =   119.11s     Wait for com.haigoune.novaboard to idle
+    t =   119.11s     Find the "studio-exit" Any
+    t =   119.17s     Check for interrupting elements affecting "studio-exit" Button
+    t =   119.27s         Wait for com.apple.springboard to idle
+    t =   119.32s     Synthesize event
+    t =   119.64s     Wait for com.haigoune.novaboard to idle
+    t =   119.67s Waiting 8.0s for "open-studio" Any to exist
+    t =   120.71s     Checking `Expect predicate `existsNoRetry == 1` for object "open-studio" Any`
+    t =   120.71s         Checking existence of `"open-studio" Any`
+    t =   121.82s Setting device orientation to Portrait
+    t =   121.83s     Device orientation changed to Portrait
+    t =   122.01s     Interface orientation changed to Portrait
+    t =   122.54s     Wait for com.haigoune.novaboard to idle
+    t =   123.17s     Wait for com.apple.springboard to idle
+    t =   125.20s Find the Target Application 'com.haigoune.novaboard'
+    t =   125.92s Added attachment named '62-back-to-the-editor'
+    t =   125.94s Tear Down
+Test Case '-[NovaBoardUITests.NovaBoardUITests testZZLiveStudioBroadcastAndRecording]' passed (126.437 seconds).
+Test Suite 'NovaBoardUITests' passed at 2026-12-18 16:30:03.364.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 664.948 (664.955) seconds
+Test Suite 'NovaBoardUITests.xctest' passed at 2026-12-18 16:30:03.369.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 664.948 (664.961) seconds
+Test Suite 'All tests' passed at 2026-12-18 16:30:03.370.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 664.948 (664.966) seconds
+2026-12-18 16:30:42.373 xcodebuild[10043:35540] [MT] IDETestOperationsObserverDebug: 936.805 elapsed -- Testing started completed.
+2026-12-18 16:30:42.374 xcodebuild[10043:35540] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-18 16:30:42.374 xcodebuild[10043:35540] [MT] IDETestOperationsObserverDebug: 936.805 sec, +936.805 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/nova-pdf-studio/nova-pdf-studio/apps/nova-board/ios/build/ui.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

@@ -1,0 +1,613 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild -project NovaBoard.xcodeproj -scheme NovaBoard -derivedDataPath build/dd -destination "platform=iOS Simulator,name=iPad Pro 13-inch (M5)" CODE_SIGNING_ALLOWED=NO -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 120 "-only-testing:NovaBoardTests" -resultBundlePath build/unit.xcresult test-without-building
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/Users/runner/work/nova-pdf-studio/nova-pdf-studio/apps/nova-board/ios/build/unit.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495, OS:26.2, name:iPad Pro 13-inch (M5) }
+{ platform:iOS Simulator, arch:x86_64, id:D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495, OS:26.2, name:iPad Pro 13-inch (M5) }
+2026-12-18 16:12:39.527947+0000 NovaBoard[6017:22951] [error] CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library/Application Support/default.store', errno 2 / No such file or directory.
+CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library/Application Support/default.store', errno 2 / No such file or directory.
+2026-12-18 16:12:39.528799+0000 NovaBoard[6017:22951] [error] CoreData: error: Executing as effective user 501
+CoreData: error: Executing as effective user 501
+2026-12-18 16:12:39.529041+0000 NovaBoard[6017:22951] [error] CoreData: error: Failed to statfs file; errno 2 / No such file or directory.
+CoreData: error: Failed to statfs file; errno 2 / No such file or directory.
+2026-12-18 16:12:39.529197+0000 NovaBoard[6017:22951] [error] CoreData: error: Logging status information for directory path: /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library/Application Support
+CoreData: error: Logging status information for directory path: /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library/Application Support
+2026-12-18 16:12:39.568433+0000 NovaBoard[6017:22951] [error] CoreData: error: Executing as effective user 501
+CoreData: error: Executing as effective user 501
+2026-12-18 16:12:39.568656+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /
+CoreData: error: Information for /
+2026-12-18 16:12:39.568750+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:39.568826+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:39.569896+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		704 bytes
+CoreData: error:   File Size: 		704 bytes
+2026-12-18 16:12:39.570004+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		2
+CoreData: error:   File inode: 		2
+2026-12-18 16:12:39.570091+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		0
+CoreData: error:   File user ID: 		0
+2026-12-18 16:12:39.570392+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		0
+CoreData: error:   File group ID: 		0
+2026-12-18 16:12:39.570522+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:39.570661+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:39.570801+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:39.570924+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:39.648421+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:39.648724+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not writeable with errno 30
+CoreData: error:   component is not writeable with errno 30
+2026-12-18 16:12:39.648906+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users
+CoreData: error: Information for /Users
+2026-12-18 16:12:39.648979+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:39.649035+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:39.649119+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		160 bytes
+CoreData: error:   File Size: 		160 bytes
+2026-12-18 16:12:39.649294+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		17196
+CoreData: error:   File inode: 		17196
+2026-12-18 16:12:39.649549+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		0
+CoreData: error:   File user ID: 		0
+2026-12-18 16:12:39.649707+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		80
+CoreData: error:   File group ID: 		80
+2026-12-18 16:12:39.649956+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:39.650141+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:39.650311+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:39.650511+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:39.650624+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:42.308185+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not writeable with errno 13
+CoreData: error:   component is not writeable with errno 13
+2026-12-18 16:12:42.308448+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner
+CoreData: error: Information for /Users/runner
+2026-12-18 16:12:42.308598+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:42.308661+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:42.308720+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		1280 bytes
+CoreData: error:   File Size: 		1280 bytes
+2026-12-18 16:12:42.308967+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		28110
+CoreData: error:   File inode: 		28110
+2026-12-18 16:12:42.309155+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:42.748186+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:42.748334+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:42.748396+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:42.748447+0000 NovaBoard[6017:22951] [error] CoreData: error:   750
+CoreData: error:   750
+2026-12-18 16:12:42.748546+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:42.748631+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:42.748689+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:42.748800+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library
+CoreData: error: Information for /Users/runner/Library
+2026-12-18 16:12:42.751686+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:42.751948+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:42.752050+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		2688 bytes
+CoreData: error:   File Size: 		2688 bytes
+2026-12-18 16:12:42.752166+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		28117
+CoreData: error:   File inode: 		28117
+2026-12-18 16:12:42.752297+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:42.752411+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:42.752472+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:42.752976+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:42.753024+0000 NovaBoard[6017:22951] [error] CoreData: error:   700
+CoreData: error:   700
+2026-12-18 16:12:42.753064+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:42.753200+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:42.753268+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:42.753334+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library/Developer
+CoreData: error: Information for /Users/runner/Library/Developer
+2026-12-18 16:12:42.753385+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:42.756534+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:42.756631+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		160 bytes
+CoreData: error:   File Size: 		160 bytes
+2026-12-18 16:12:42.756689+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		2771986
+CoreData: error:   File inode: 		2771986
+2026-12-18 16:12:42.756733+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:42.756774+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:42.756813+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:42.756850+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:42.758254+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:42.758332+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:42.758520+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:42.758584+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:42.758648+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator
+2026-12-18 16:12:42.758702+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:42.758744+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:42.768741+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		160 bytes
+CoreData: error:   File Size: 		160 bytes
+2026-12-18 16:12:42.768845+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		2771997
+CoreData: error:   File inode: 		2771997
+2026-12-18 16:12:42.768909+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:42.768959+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:42.769002+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:42.769042+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:42.769082+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:42.769223+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:42.774257+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:42.774365+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:42.774440+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices
+2026-12-18 16:12:42.774498+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:42.774545+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:42.774584+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		4320 bytes
+CoreData: error:   File Size: 		4320 bytes
+2026-12-18 16:12:42.776364+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		2772027
+CoreData: error:   File inode: 		2772027
+2026-12-18 16:12:42.776448+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:42.776498+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:42.776536+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:42.776575+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:42.776612+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:42.776649+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:42.776723+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:42.784736+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:42.784938+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495
+2026-12-18 16:12:42.785035+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:42.785154+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:42.785206+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		160 bytes
+CoreData: error:   File Size: 		160 bytes
+2026-12-18 16:12:42.785250+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		2792977
+CoreData: error:   File inode: 		2792977
+2026-12-18 16:12:43.259246+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:43.259365+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:43.259462+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:43.259552+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:43.259633+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:43.259717+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:43.259922+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:43.268508+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:43.268758+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data
+2026-12-18 16:12:43.268847+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:43.268896+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:43.268938+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		384 bytes
+CoreData: error:   File Size: 		384 bytes
+2026-12-18 16:12:43.268980+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		2792979
+CoreData: error:   File inode: 		2792979
+2026-12-18 16:12:43.284864+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:43.285089+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:43.285226+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:43.285347+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:43.285510+0000 NovaBoard[6017:22951] [error] CoreData: error:   775
+CoreData: error:   775
+2026-12-18 16:12:43.285794+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:43.286069+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:43.286351+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:43.293781+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers
+2026-12-18 16:12:43.294020+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:43.294130+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:43.294186+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		224 bytes
+CoreData: error:   File Size: 		224 bytes
+2026-12-18 16:12:43.294234+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		3582849
+CoreData: error:   File inode: 		3582849
+2026-12-18 16:12:43.294327+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:43.297191+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:43.297458+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:43.297583+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:43.297724+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:43.297790+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:43.297903+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:43.297971+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:43.299796+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data
+2026-12-18 16:12:43.299894+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:43.299944+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:43.299993+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		192 bytes
+CoreData: error:   File Size: 		192 bytes
+2026-12-18 16:12:43.300034+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		3582865
+CoreData: error:   File inode: 		3582865
+2026-12-18 16:12:43.300079+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:43.301164+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:43.301224+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:43.301334+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:43.301383+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:43.301728+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:43.301898+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:43.302234+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:43.304426+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application
+2026-12-18 16:12:43.304781+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:43.304918+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:43.305023+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		4640 bytes
+CoreData: error:   File Size: 		4640 bytes
+2026-12-18 16:12:43.305129+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		3583042
+CoreData: error:   File inode: 		3583042
+2026-12-18 16:12:43.305227+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:43.306904+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:43.307012+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:43.307079+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:43.307124+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:43.307163+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:43.307264+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:43.307334+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:43.307400+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0
+2026-12-18 16:12:43.308345+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:43.308411+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:43.308458+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		224 bytes
+CoreData: error:   File Size: 		224 bytes
+2026-12-18 16:12:43.308498+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		3591649
+CoreData: error:   File inode: 		3591649
+2026-12-18 16:12:43.308536+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:43.310694+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:43.310776+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:43.310829+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:43.310873+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:43.310912+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:43.310999+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:43.311053+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:43.314004+0000 NovaBoard[6017:22951] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library
+2026-12-18 16:12:43.314098+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Device ID: 	0
+CoreData: error:   File Device ID: 	0
+2026-12-18 16:12:43.314158+0000 NovaBoard[6017:22951] [error] CoreData: error:   Device ID: 		16777229
+CoreData: error:   Device ID: 		16777229
+2026-12-18 16:12:43.314204+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Size: 		160 bytes
+CoreData: error:   File Size: 		160 bytes
+2026-12-18 16:12:43.314244+0000 NovaBoard[6017:22951] [error] CoreData: error:   File inode: 		3591652
+CoreData: error:   File inode: 		3591652
+2026-12-18 16:12:43.316688+0000 NovaBoard[6017:22951] [error] CoreData: error:   File user ID: 		501
+CoreData: error:   File user ID: 		501
+2026-12-18 16:12:43.316791+0000 NovaBoard[6017:22951] [error] CoreData: error:   File group ID: 		20
+CoreData: error:   File group ID: 		20
+2026-12-18 16:12:43.316852+0000 NovaBoard[6017:22951] [error] CoreData: error:   File Permissions:
+CoreData: error:   File Permissions: 	
+2026-12-18 16:12:43.316899+0000 NovaBoard[6017:22951] [error] CoreData: error: d
+CoreData: error: d
+2026-12-18 16:12:43.316938+0000 NovaBoard[6017:22951] [error] CoreData: error:   755
+CoreData: error:   755
+2026-12-18 16:12:43.316976+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is not a symbolic link
+CoreData: error:   component is not a symbolic link
+2026-12-18 16:12:43.317074+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is readable
+CoreData: error:   component is readable
+2026-12-18 16:12:43.317154+0000 NovaBoard[6017:22951] [error] CoreData: error:   component is writeable
+CoreData: error:   component is writeable
+2026-12-18 16:12:43.319354+0000 NovaBoard[6017:22951] [error] CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library/Application Support', errno 2 / No such file or directory.
+CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library/Application Support', errno 2 / No such file or directory.
+2026-12-18 16:12:43.319508+0000 NovaBoard[6017:22951] [error] CoreData: error:   Sandbox access to file-write-create denied
+CoreData: error:   Sandbox access to file-write-create denied
+2026-12-18 16:12:43.320238+0000 NovaBoard[6017:22951] [error] CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (512)
+CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (512)
+2026-12-18 16:12:43.331746+0000 NovaBoard[6017:22951] [error] CoreData: error: userInfo:
+CoreData: error: userInfo:
+2026-12-18 16:12:43.331875+0000 NovaBoard[6017:22951] [error] CoreData: error: 	reason : Failed to create file; code = 2
+CoreData: error: 	reason : Failed to create file; code = 2
+2026-12-18 16:12:43.331959+0000 NovaBoard[6017:22951] [error] CoreData: error: storeType: SQLite
+CoreData: error: storeType: SQLite
+2026-12-18 16:12:43.332034+0000 NovaBoard[6017:22951] [error] CoreData: error: configuration: default
+CoreData: error: configuration: default
+2026-12-18 16:12:43.332124+0000 NovaBoard[6017:22951] [error] CoreData: error: URL: file:///Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library/Application%20Support/default.store
+CoreData: error: URL: file:///Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library/Application%20Support/default.store
+CoreData: annotation: options:
+CoreData: annotation: 	NSMigratePersistentStoresAutomaticallyOption : 1
+CoreData: annotation: 	NSInferMappingModelAutomaticallyOption : 1
+CoreData: annotation: 	NSPersistentStoreRemoteChangeNotificationOptionKey : 1
+CoreData: annotation: 	NSPersistentHistoryTrackingKey : 1
+2026-12-18 16:12:43.351708+0000 NovaBoard[6017:22951] [error] CoreData: error: <NSPersistentStoreCoordinator: 0x600002c0b180>: Attempting recovery from error encountered during addPersistentStore: 0x600000c05fb0 Error Domain=NSCocoaErrorDomain Code=512 "The file couldn’t be saved." UserInfo={reason=Failed to create file; code = 2}
+CoreData: error: <NSPersistentStoreCoordinator: 0x600002c0b180>: Attempting recovery from error encountered during addPersistentStore: 0x600000c05fb0 Error Domain=NSCocoaErrorDomain Code=512 "The file couldn’t be saved." UserInfo={reason=Failed to create file; code = 2}
+2026-12-18 16:12:43.355379+0000 NovaBoard[6017:22951] [error] CoreData: error: During recovery, parent directory path reported as missing
+CoreData: error: During recovery, parent directory path reported as missing
+2026-12-18 16:12:43.363878+0000 NovaBoard[6017:22951] [error] CoreData: error: Recovery attempt while adding <NSPersistentStoreDescription: 0x600000c05fb0> (type: SQLite, url: file:///Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library/Application%20Support/default.store) was successful!
+CoreData: error: Recovery attempt while adding <NSPersistentStoreDescription: 0x600000c05fb0> (type: SQLite, url: file:///Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/Library/Application%20Support/default.store) was successful!
+2026-12-18 16:12:45.671228+0000 NovaBoard[6017:25060] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-18 16:13:28.659330+0000 NovaBoard[6017:22951] [General] CA Telemetry timedout after 20 seconds due to app launch has not reached all responsive milestones
+2026-12-18 16:13:28.660385+0000 NovaBoard[6017:25060] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+Test Suite 'All tests' started at 2026-12-18 16:13:35.375.
+Test Suite 'NovaBoardTests.xctest' started at 2026-12-18 16:13:35.384.
+Test Suite 'DocumentStoreTests' started at 2026-12-18 16:13:35.384.
+Test Case '-[NovaBoardTests.DocumentStoreTests testCreateSaveReloadDrawing]' started.
+Test Case '-[NovaBoardTests.DocumentStoreTests testCreateSaveReloadDrawing]' passed (0.161 seconds).
+Test Case '-[NovaBoardTests.DocumentStoreTests testDuplicateAndDelete]' started.
+Test Case '-[NovaBoardTests.DocumentStoreTests testDuplicateAndDelete]' passed (0.016 seconds).
+Test Case '-[NovaBoardTests.DocumentStoreTests testImportPDFCreatesOnePagePerPDFPage]' started.
+Test Case '-[NovaBoardTests.DocumentStoreTests testImportPDFCreatesOnePagePerPDFPage]' passed (0.076 seconds).
+Test Case '-[NovaBoardTests.DocumentStoreTests testUnreadablePDFIsRejected]' started.
+CoreGraphics PDF has logged an error. Set environment variable "CG_PDF_VERBOSE" to learn more.
+Test Case '-[NovaBoardTests.DocumentStoreTests testUnreadablePDFIsRejected]' passed (0.015 seconds).
+Test Suite 'DocumentStoreTests' passed at 2026-12-18 16:13:35.657.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.267 (0.273) seconds
+Test Suite 'EditorModelTests' started at 2026-12-18 16:13:35.658.
+Test Case '-[NovaBoardTests.EditorModelTests testBoardPageAndBackgroundChange]' started.
+2026-12-18 16:13:35.925006+0000 NovaBoard[6017:25060] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-18 16:13:35.925387+0000 NovaBoard[6017:25060] Errors found! Invalidating cache...
+Test Case '-[NovaBoardTests.EditorModelTests testBoardPageAndBackgroundChange]' passed (0.352 seconds).
+2026-12-18 16:13:36.911415+0000 NovaBoard[6017:25060] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-18 16:13:37.399098+0000 NovaBoard[6017:25060] Errors found! Invalidating cache...
+Test Case '-[NovaBoardTests.EditorModelTests testBroadcastPageHasTheSizeOfTheBoardAreaBesideTheCamera]' started.
+Test Case '-[NovaBoardTests.EditorModelTests testBroadcastPageHasTheSizeOfTheBoardAreaBesideTheCamera]' passed (0.055 seconds).
+Test Case '-[NovaBoardTests.EditorModelTests testHiddenPagesAreSkippedAndNotesPersist]' started.
+Test Case '-[NovaBoardTests.EditorModelTests testHiddenPagesAreSkippedAndNotesPersist]' passed (0.065 seconds).
+Test Case '-[NovaBoardTests.EditorModelTests testInkIsSavedPerPageAndSurvivesReopening]' started.
+Test Case '-[NovaBoardTests.EditorModelTests testInkIsSavedPerPageAndSurvivesReopening]' passed (0.130 seconds).
+Test Case '-[NovaBoardTests.EditorModelTests testPageOperations]' started.
+Test Case '-[NovaBoardTests.EditorModelTests testPageOperations]' passed (0.209 seconds).
+Test Case '-[NovaBoardTests.EditorModelTests testStickersAndImagesOnAPage]' started.
+2026-12-18 16:13:38.123890+0000 NovaBoard[6017:22951] [NovaBoard] CGImageSourceCreateThumbnailAtIndex:5277: *** ERROR: CGImageSourceCreateThumbnailAtIndex[0] - 'n/a ' - failed to create thumbnail [-50] {alw:1, abs: -1 tra:1 max:2560}
+Test Case '-[NovaBoardTests.EditorModelTests testStickersAndImagesOnAPage]' passed (1.001 seconds).
+Test Case '-[NovaBoardTests.EditorModelTests testStrokesOutsideThePageAreDropped]' started.
+Test Case '-[NovaBoardTests.EditorModelTests testStrokesOutsideThePageAreDropped]' passed (0.046 seconds).
+Test Case '-[NovaBoardTests.EditorModelTests testWhiteboardPageTakesTheShapeOfTheAudienceScreen]' started.
+Test Case '-[NovaBoardTests.EditorModelTests testWhiteboardPageTakesTheShapeOfTheAudienceScreen]' passed (0.041 seconds).
+Test Suite 'EditorModelTests' passed at 2026-12-18 16:13:38.956.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 1.900 (3.298) seconds
+Test Suite 'ElementTests' started at 2026-12-18 16:13:38.971.
+Test Case '-[NovaBoardTests.ElementTests testImagesAreBoundedAndKeepTransparency]' started.
+2026-12-18 16:13:39.313590+0000 NovaBoard[6017:22951] [NovaBoard] CGImageSourceCreateThumbnailAtIndex:5277: *** ERROR: CGImageSourceCreateThumbnailAtIndex[0] - 'n/a ' - failed to create thumbnail [-50] {alw:1, abs: -1 tra:1 max:2560}
+Test Case '-[NovaBoardTests.ElementTests testImagesAreBoundedAndKeepTransparency]' passed (0.344 seconds).
+Test Case '-[NovaBoardTests.ElementTests testPagesSavedByTheFirstBuildStillOpen]' started.
+Test Case '-[NovaBoardTests.ElementTests testPagesSavedByTheFirstBuildStillOpen]' passed (0.004 seconds).
+Test Case '-[NovaBoardTests.ElementTests testPageWithElementsRendersAndExports]' started.
+2026-12-18 16:13:39.348716+0000 NovaBoard[6017:22951] [NovaBoard] IIOImageSource:547: *** ERROR: can't open '/Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/tmp/nb-tests-9CF881C1-0821-4D4D-9C0A-3ECA509C9C36/E234AB53-43C0-4F2A-BC47-49C8A8885F3D/assets/missing.png'  (fileExists == false)
+2026-12-18 16:13:39.367900+0000 NovaBoard[6017:22951] [NovaBoard] IIOImageSource:547: *** ERROR: can't open '/Users/runner/Library/Developer/CoreSimulator/Devices/D65A33FC-0A0B-45B1-AB98-DDF1BD8AA495/data/Containers/Data/Application/C50A318B-3428-4EA2-9379-4F1D816B1AF0/tmp/nb-tests-9CF881C1-0821-4D4D-9C0A-3ECA509C9C36/E234AB53-43C0-4F2A-BC47-49C8A8885F3D/assets/missing.png'  (fileExists == false)
+Test Case '-[NovaBoardTests.ElementTests testPageWithElementsRendersAndExports]' passed (0.056 seconds).
+Test Case '-[NovaBoardTests.ElementTests testStickersRender]' started.
+Test Case '-[NovaBoardTests.ElementTests testStickersRender]' passed (0.033 seconds).
+Test Suite 'ElementTests' passed at 2026-12-18 16:13:39.411.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.437 (0.440) seconds
+Test Suite 'LinePenTests' started at 2026-12-18 16:13:39.411.
+Test Case '-[NovaBoardTests.LinePenTests testArrowHasBodyAndTwoHeadStrokesMeetingAtTheTip]' started.
+Test Case '-[NovaBoardTests.LinePenTests testArrowHasBodyAndTwoHeadStrokesMeetingAtTheTip]' passed (0.008 seconds).
+Test Case '-[NovaBoardTests.LinePenTests testCurvedStrokesAreNotStraightened]' started.
+Test Case '-[NovaBoardTests.LinePenTests testCurvedStrokesAreNotStraightened]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.LinePenTests testDashedLineIsCutIntoDashes]' started.
+Test Case '-[NovaBoardTests.LinePenTests testDashedLineIsCutIntoDashes]' passed (0.003 seconds).
+Test Case '-[NovaBoardTests.LinePenTests testDottedLine]' started.
+Test Case '-[NovaBoardTests.LinePenTests testDottedLine]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.LinePenTests testHighlighterIsOneSeeThroughStroke]' started.
+Test Case '-[NovaBoardTests.LinePenTests testHighlighterIsOneSeeThroughStroke]' passed (0.003 seconds).
+Test Case '-[NovaBoardTests.LinePenTests testWavyLineSwingsAroundTheStroke]' started.
+Test Case '-[NovaBoardTests.LinePenTests testWavyLineSwingsAroundTheStroke]' passed (0.001 seconds).
+Test Suite 'LinePenTests' passed at 2026-12-18 16:13:39.558.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.016 (0.147) seconds
+Test Suite 'LiveStudioTests' started at 2026-12-18 16:13:39.558.
+Test Case '-[NovaBoardTests.LiveStudioTests testBoardOnlyAndCircleLayoutsKeepTheBoardFullFrame]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testBoardOnlyAndCircleLayoutsKeepTheBoardFullFrame]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testBroadcastFrameIsSixteenByNineAtTheTop]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testBroadcastFrameIsSixteenByNineAtTheTop]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testCameraIsCentreCroppedIntoTheReelPane]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testCameraIsCentreCroppedIntoTheReelPane]' passed (0.133 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testCameraPaneIsReelShapedAndTheBoardTakesTheRest]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testCameraPaneIsReelShapedAndTheBoardTakesTheRest]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testComposerCircleIsRoundWithAWhiteRing]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testComposerCircleIsRoundWithAWhiteRing]' passed (0.105 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testComposerPutsTheCameraOnTheChosenSide]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testComposerPutsTheCameraOnTheChosenSide]' passed (0.186 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testComposerShowsAPlainPaneWhenTheCameraHasNoPicture]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testComposerShowsAPlainPaneWhenTheCameraHasNoPicture]' passed (0.030 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testFillCoversTheTargetAndKeepsTheCentre]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testFillCoversTheTargetAndKeepsTheCentre]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testFramesFollowAnOffsetFrame]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testFramesFollowAnOffsetFrame]' passed (0.000 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testNameTagIsDrawnOnlyForAName]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testNameTagIsDrawnOnlyForAName]' passed (0.056 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testPreferredCameraIsTheUSBCamera]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testPreferredCameraIsTheUSBCamera]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testRecorderCutsThePauseOutOfTheFile]' started.
+2026-12-18 16:13:40.186443+0000 NovaBoard[6017:30549] [] (Fig) signalled err=0 at <>:85
+2026-12-18 16:13:40.958411+0000 NovaBoard[6017:30540] [RemoteRecognizer] Remote connection to handwritingd was invalidated
+2026-12-18 16:13:40.962300+0000 NovaBoard[6017:30540] [RemoteRecognizer] Remote connection to handwritingd was invalidated
+2026-12-18 16:13:40.966144+0000 NovaBoard[6017:30540] [RemoteRecognizer] Remote connection to handwritingd was invalidated
+Test Case '-[NovaBoardTests.LiveStudioTests testRecorderCutsThePauseOutOfTheFile]' passed (29.651 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testRecorderReportsFailureWhenNothingWasRecorded]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testRecorderReportsFailureWhenNothingWasRecorded]' passed (0.034 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testRecorderWritesAPlayableMP4OfTheBroadcastFrame]' started.
+2026-12-18 16:14:37.486818+0000 NovaBoard[6017:33645] [] (Fig) signalled err=-12900 at <>:1233
+Test Case '-[NovaBoardTests.LiveStudioTests testRecorderWritesAPlayableMP4OfTheBroadcastFrame]' passed (27.770 seconds).
+Test Case '-[NovaBoardTests.LiveStudioTests testRecordingNamesAndClock]' started.
+Test Case '-[NovaBoardTests.LiveStudioTests testRecordingNamesAndClock]' passed (0.011 seconds).
+Test Suite 'LiveStudioTests' passed at 2026-12-18 16:14:37.575.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 57.981 (58.017) seconds
+Test Suite 'LocalizationTests' started at 2026-12-18 16:14:37.575.
+Test Case '-[NovaBoardTests.LocalizationTests testThreeLanguagesShipAndAreTranslated]' started.
+Test Case '-[NovaBoardTests.LocalizationTests testThreeLanguagesShipAndAreTranslated]' passed (0.017 seconds).
+Test Suite 'LocalizationTests' passed at 2026-12-18 16:14:37.593.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.017 (0.018) seconds
+Test Suite 'PresentationTests' started at 2026-12-18 16:14:37.593.
+Test Case '-[NovaBoardTests.PresentationTests testAudienceNeverReceivesTrackingStrokes]' started.
+Test Case '-[NovaBoardTests.PresentationTests testAudienceNeverReceivesTrackingStrokes]' passed (0.065 seconds).
+Test Case '-[NovaBoardTests.PresentationTests testAudienceRectPerModeOnATallPage]' started.
+Test Case '-[NovaBoardTests.PresentationTests testAudienceRectPerModeOnATallPage]' passed (0.002 seconds).
+Test Case '-[NovaBoardTests.PresentationTests testLetterboxLayout]' started.
+Test Case '-[NovaBoardTests.PresentationTests testLetterboxLayout]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.PresentationTests testMirrorIsExtendedToTheShapeOfTheScreen]' started.
+Test Case '-[NovaBoardTests.PresentationTests testMirrorIsExtendedToTheShapeOfTheScreen]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.PresentationTests testOutlineOnlyWhenTheAudienceSeesPartOfThePage]' started.
+Test Case '-[NovaBoardTests.PresentationTests testOutlineOnlyWhenTheAudienceSeesPartOfThePage]' passed (0.031 seconds).
+Test Case '-[NovaBoardTests.PresentationTests testPenMovesTheAudienceOnATallPageOnly]' started.
+Test Case '-[NovaBoardTests.PresentationTests testPenMovesTheAudienceOnATallPageOnly]' passed (0.006 seconds).
+Test Case '-[NovaBoardTests.PresentationTests testTallPagesFillTheWidthOfALandscapeScreen]' started.
+Test Case '-[NovaBoardTests.PresentationTests testTallPagesFillTheWidthOfALandscapeScreen]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.PresentationTests testTargetRectPerMode]' started.
+Test Case '-[NovaBoardTests.PresentationTests testTargetRectPerMode]' passed (0.000 seconds).
+Test Case '-[NovaBoardTests.PresentationTests testViewportOnlyMovesAudienceInMirrorMode]' started.
+Test Case '-[NovaBoardTests.PresentationTests testViewportOnlyMovesAudienceInMirrorMode]' passed (0.024 seconds).
+Test Case '-[NovaBoardTests.PresentationTests testWidthBandHasTheShapeOfTheScreenAndFollowsThePen]' started.
+Test Case '-[NovaBoardTests.PresentationTests testWidthBandHasTheShapeOfTheScreenAndFollowsThePen]' passed (0.001 seconds).
+Test Suite 'PresentationTests' passed at 2026-12-18 16:14:37.785.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.132 (0.192) seconds
+Test Suite 'RenderingTests' started at 2026-12-18 16:14:37.785.
+Test Case '-[NovaBoardTests.RenderingTests testEveryTemplateRendersOnPaperAndOnBoard]' started.
+Test Case '-[NovaBoardTests.RenderingTests testEveryTemplateRendersOnPaperAndOnBoard]' passed (0.062 seconds).
+Test Case '-[NovaBoardTests.RenderingTests testExportPDFKeepsPagesAndSkipsHiddenOnes]' started.
+Test Case '-[NovaBoardTests.RenderingTests testExportPDFKeepsPagesAndSkipsHiddenOnes]' passed (0.272 seconds).
+Test Case '-[NovaBoardTests.RenderingTests testMissingAssetsDoNotCrash]' started.
+Test Case '-[NovaBoardTests.RenderingTests testMissingAssetsDoNotCrash]' passed (0.001 seconds).
+Test Suite 'RenderingTests' passed at 2026-12-18 16:14:38.123.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.336 (0.338) seconds
+Test Suite 'ShapeRecognizerTests' started at 2026-12-18 16:14:38.123.
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testAlmostHorizontalLineSnaps]' started.
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testAlmostHorizontalLineSnaps]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testCircleBecomesEllipse]' started.
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testCircleBecomesEllipse]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testDiagonalLineKeepsItsAngle]' started.
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testDiagonalLineKeepsItsAngle]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testOutlinesAreDense]' started.
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testOutlinesAreDense]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testRoughRectangle]' started.
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testRoughRectangle]' passed (0.002 seconds).
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testTinyScribbleIsIgnored]' started.
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testTinyScribbleIsIgnored]' passed (0.000 seconds).
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testTriangle]' started.
+Test Case '-[NovaBoardTests.ShapeRecognizerTests testTriangle]' passed (0.001 seconds).
+Test Suite 'ShapeRecognizerTests' passed at 2026-12-18 16:14:38.188.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.007 (0.065) seconds
+Test Suite 'StrokeFXTests' started at 2026-12-18 16:14:38.189.
+Test Case '-[NovaBoardTests.StrokeFXTests testBrushTapersAtBothEnds]' started.
+Test Case '-[NovaBoardTests.StrokeFXTests testBrushTapersAtBothEnds]' passed (0.002 seconds).
+Test Case '-[NovaBoardTests.StrokeFXTests testCalligraphyIsThickAcrossTheNibAndThinAlongIt]' started.
+Test Case '-[NovaBoardTests.StrokeFXTests testCalligraphyIsThickAcrossTheNibAndThinAlongIt]' passed (0.001 seconds).
+Test Case '-[NovaBoardTests.StrokeFXTests testCustomPensProduceRealStrokes]' started.
+Test Case '-[NovaBoardTests.StrokeFXTests testCustomPensProduceRealStrokes]' passed (0.014 seconds).
+Test Case '-[NovaBoardTests.StrokeFXTests testGhostDetectionAndRemoval]' started.
+Test Case '-[NovaBoardTests.StrokeFXTests testGhostDetectionAndRemoval]' passed (0.023 seconds).
+Test Case '-[NovaBoardTests.StrokeFXTests testInkToolsAreValid]' started.
+Test Case '-[NovaBoardTests.StrokeFXTests testInkToolsAreValid]' passed (0.038 seconds).
+Test Suite 'StrokeFXTests' passed at 2026-12-18 16:14:38.268.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.078 (0.079) seconds
+Test Suite 'ToolStateTests' started at 2026-12-18 16:14:38.268.
+Test Case '-[NovaBoardTests.ToolStateTests testInkAdaptsToBoardAndPaper]' started.
+Test Case '-[NovaBoardTests.ToolStateTests testInkAdaptsToBoardAndPaper]' passed (0.006 seconds).
+Test Case '-[NovaBoardTests.ToolStateTests testPencilGestures]' started.
+Test Case '-[NovaBoardTests.ToolStateTests testPencilGestures]' passed (0.003 seconds).
+Test Case '-[NovaBoardTests.ToolStateTests testPencilTurnsOffFingerDrawingOnlyOnce]' started.
+Test Case '-[NovaBoardTests.ToolStateTests testPencilTurnsOffFingerDrawingOnlyOnce]' passed (0.003 seconds).
+Test Case '-[NovaBoardTests.ToolStateTests testSettingsArePerPenAndPersist]' started.
+Test Case '-[NovaBoardTests.ToolStateTests testSettingsArePerPenAndPersist]' passed (0.077 seconds).
+Test Suite 'ToolStateTests' passed at 2026-12-18 16:14:38.359.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.089 (0.091) seconds
+Test Suite 'NovaBoardTests.xctest' passed at 2026-12-18 16:14:38.360.
+	 Executed 67 tests, with 0 failures (0 unexpected) in 61.260 (62.976) seconds
+Test Suite 'All tests' passed at 2026-12-18 16:14:38.361.
+	 Executed 67 tests, with 0 failures (0 unexpected) in 61.260 (62.986) seconds
+2026-12-18 16:14:42.533 xcodebuild[4403:16440] [MT] IDETestOperationsObserverDebug: 342.732 elapsed -- Testing started completed.
+2026-12-18 16:14:42.535 xcodebuild[4403:16440] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-18 16:14:42.535 xcodebuild[4403:16440] [MT] IDETestOperationsObserverDebug: 342.732 sec, +342.732 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/nova-pdf-studio/nova-pdf-studio/apps/nova-board/ios/build/unit.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
