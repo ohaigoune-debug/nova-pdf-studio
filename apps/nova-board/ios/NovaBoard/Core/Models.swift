@@ -15,7 +15,9 @@ struct PageFormat: Codable, Hashable, Identifiable {
     static let square = PageFormat(id: "1:1", width: 1440, height: 1440)
     static let a4 = PageFormat(id: "A4", width: 1240, height: 1754)
     static let a4Landscape = PageFormat(id: "A4-L", width: 1754, height: 1240)
-    static let presets: [PageFormat] = [.wide, .classic, .vertical, .square, .a4, .a4Landscape]
+    /// Fills the board area beside the camera pane in the live studio (16:9 frame minus a 9:16 pane).
+    static let broadcast = PageFormat(id: "broadcast", width: 1312, height: 1080)
+    static let presets: [PageFormat] = [.wide, .classic, .vertical, .square, .a4, .a4Landscape, .broadcast]
 
     static func custom(width: Double, height: Double) -> PageFormat {
         PageFormat(id: "custom", width: width.clamped(400, 6000), height: height.clamped(400, 6000))
@@ -26,6 +28,7 @@ struct PageFormat: Codable, Hashable, Identifiable {
         case "A4": return "A4"
         case "A4-L": return L("A4 أفقي")
         case "custom": return L("مخصص")
+        case "broadcast": return L("بث مباشر (بجانب الكاميرا)")
         default: return id
         }
     }

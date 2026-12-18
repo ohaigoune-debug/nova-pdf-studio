@@ -31,7 +31,9 @@ targets:
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
         LSSupportsOpeningDocumentsInPlace: false
-        NSCameraUsageDescription: يستخدم NOVA Board الكاميرا لالتقاط صورة وإدراجها في صفحة الدرس.
+        NSCameraUsageDescription: يستخدم NOVA Board الكاميرا لإظهار صورتك بجانب السبورة في البث والتسجيل، ولالتقاط صورة وإدراجها في صفحة الدرس.
+        NSMicrophoneUsageDescription: يستخدم NOVA Board الميكروفون لتسجيل صوتك مع الحصة.
+        NSPhotoLibraryAddUsageDescription: يحفظ NOVA Board تسجيل الحصة في مكتبة الصور عندما تختار ذلك.
         UILaunchScreen:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:

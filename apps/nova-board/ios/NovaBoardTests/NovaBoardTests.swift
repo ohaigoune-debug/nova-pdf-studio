@@ -1,4 +1,6 @@
+import AVFoundation
 import Combine
+import CoreImage
 import PencilKit
 import XCTest
 @testable import NovaBoard
@@ -460,6 +462,15 @@ final class EditorModelTests: XCTestCase {
         XCTAssertTrue(saved.pages[1].isHidden)
     }
 
+    func testBroadcastPageHasTheSizeOfTheBoardAreaBesideTheCamera() throws {
+        let (model, _, _) = try makeModel()
+        let before = model.pages.count
+        model.addBroadcastPage()
+        XCTAssertEqual(model.pages.count, before + 1)
+        XCTAssertEqual(model.page.size, CGSize(width: 1312, height: 1080))
+        model.close()
+    }
+
     func testInkIsSavedPerPageAndSurvivesReopening() throws {
         let (model, store, rec) = try makeModel()
         let stroke = StrokeFX.uniform(linePoints(CGPoint(x: 100, y: 100), CGPoint(x: 800, y: 500)), width: 6, color: .white, opacity: 1)!
@@ -612,5 +623,249 @@ final class LocalizationTests: XCTestCase {
         let fr = try XCTUnwrap(Bundle(path: try XCTUnwrap(main.path(forResource: "fr", ofType: "lproj"))))
         XCTAssertEqual(en.localizedString(forKey: "دفتر جديد", value: nil, table: nil), "New notebook")
         XCTAssertEqual(fr.localizedString(forKey: "دفتر جديد", value: nil, table: nil), "Nouveau carnet")
+    }
+}
+
+/// Top-left based pixel of a Core Image picture rendered in sRGB.
+private func pixel(_ image: CIImage, x: Int, y: Int, height: Int) -> (r: Int, g: Int, b: Int) {
+    var px = [UInt8](repeating: 0, count: 4)
+    CIContext().render(image, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: x, y: height - 1 - y, width: 1, height: 1),
+                       format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+    return (Int(px[0]), Int(px[1]), Int(px[2]))
+}
+
+private func pixel(_ cg: CGImage, x: Int, y: Int) -> (r: Int, g: Int, b: Int) {
+    var px = [UInt8](repeating: 0, count: 4)
+    let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.draw(cg, in: CGRect(x: -CGFloat(x), y: -CGFloat(cg.height - 1 - y), width: CGFloat(cg.width), height: CGFloat(cg.height)))
+    return (Int(px[0]), Int(px[1]), Int(px[2]))
+}
+
+final class LiveStudioTests: XCTestCase {
+    private let full = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+    private let red = CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 1312, height: 1080))
+    private let green = CIImage(color: CIColor(red: 0, green: 1, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 1280, height: 720))
+
+    func testBroadcastFrameIsSixteenByNineAtTheTop() {
+        // iPad 11" landscape, with room kept for the tool strip.
+        let f = StudioGeometry.frame(in: CGSize(width: 1180, height: 744))
+        XCTAssertEqual(f, CGRect(x: 0, y: 0, width: 1180, height: 663))
+        // Portrait: the width still decides.
+        let p = StudioGeometry.frame(in: CGSize(width: 820, height: 1000))
+        XCTAssertEqual(p.width, 820)
+        XCTAssertEqual(p.height, 461)
+        // A short, very wide area: the height decides and the frame is centred.
+        let w = StudioGeometry.frame(in: CGSize(width: 2000, height: 450))
+        XCTAssertEqual(w.size, CGSize(width: 800, height: 450))
+        XCTAssertEqual(w.minX, 600)
+        XCTAssertEqual(StudioGeometry.frame(in: .zero), .zero)
+    }
+
+    func testCameraPaneIsReelShapedAndTheBoardTakesTheRest() {
+        let left = StudioGeometry.frames(.cameraLeft, in: full)
+        XCTAssertEqual(left.camera, CGRect(x: 0, y: 0, width: 608, height: 1080))
+        XCTAssertEqual(left.board, CGRect(x: 608, y: 0, width: 1312, height: 1080))
+        XCTAssertFalse(left.circle)
+        // The broadcast page format is exactly that board area.
+        XCTAssertEqual(left.board.size, PageFormat.broadcast.size)
+        XCTAssertEqual(StudioGeometry.boardPageSize, PageFormat.broadcast.size)
+
+        let right = StudioGeometry.frames(.cameraRight, in: full)
+        XCTAssertEqual(right.board, CGRect(x: 0, y: 0, width: 1312, height: 1080))
+        XCTAssertEqual(right.camera, CGRect(x: 1312, y: 0, width: 608, height: 1080))
+    }
+
+    func testBoardOnlyAndCircleLayoutsKeepTheBoardFullFrame() throws {
+        let only = StudioGeometry.frames(.boardOnly, in: full)
+        XCTAssertEqual(only.board, full)
+        XCTAssertNil(only.camera)
+
+        let circle = StudioGeometry.frames(.cameraCircle, in: full)
+        XCTAssertEqual(circle.board, full)
+        XCTAssertTrue(circle.circle)
+        let c = try XCTUnwrap(circle.camera)
+        XCTAssertEqual(c.width, c.height)
+        XCTAssertTrue(full.contains(c))
+        XCTAssertLessThan(c.midX, full.midX)
+        XCTAssertGreaterThan(c.midY, full.midY)
+    }
+
+    func testFramesFollowAnOffsetFrame() {
+        let f = StudioGeometry.frames(.cameraLeft, in: CGRect(x: 100, y: 0, width: 1600, height: 900))
+        XCTAssertEqual(f.camera, CGRect(x: 100, y: 0, width: 506, height: 900))
+        XCTAssertEqual(f.board, CGRect(x: 606, y: 0, width: 1094, height: 900))
+    }
+
+    func testFillCoversTheTargetAndKeepsTheCentre() {
+        let target = CGRect(x: 0, y: 0, width: 608, height: 1080)
+        let r = StudioGeometry.fill(CGSize(width: 1920, height: 1080), into: target)
+        XCTAssertEqual(r.height, 1080, accuracy: 0.01)
+        XCTAssertEqual(r.width, 1920, accuracy: 0.01)
+        XCTAssertEqual(r.midX, target.midX, accuracy: 0.01)
+        // A portrait source in a landscape hole is scaled by its width.
+        let s = StudioGeometry.fill(CGSize(width: 100, height: 400), into: CGRect(x: 0, y: 0, width: 200, height: 100))
+        XCTAssertEqual(s.width, 200, accuracy: 0.01)
+        XCTAssertEqual(s.midY, 50, accuracy: 0.01)
+    }
+
+    func testComposerPutsTheCameraOnTheChosenSide() {
+        let left = StudioComposer.compose(board: red, camera: green, layout: .cameraLeft, size: full.size)
+        XCTAssertEqual(left.extent, full)
+        var p = pixel(left, x: 300, y: 540, height: 1080)
+        XCTAssertTrue(p.g > 200 && p.r < 60, "camera on the left: \(p)")
+        p = pixel(left, x: 1200, y: 540, height: 1080)
+        XCTAssertTrue(p.r > 200 && p.g < 60, "board on the right: \(p)")
+        p = pixel(left, x: 607, y: 10, height: 1080)
+        XCTAssertTrue(p.g > 200, "last camera column: \(p)")
+        p = pixel(left, x: 609, y: 10, height: 1080)
+        XCTAssertTrue(p.r > 200, "first board column: \(p)")
+
+        let right = StudioComposer.compose(board: red, camera: green, layout: .cameraRight, size: full.size)
+        p = pixel(right, x: 300, y: 540, height: 1080)
+        XCTAssertTrue(p.r > 200 && p.g < 60, "board on the left: \(p)")
+        p = pixel(right, x: 1700, y: 540, height: 1080)
+        XCTAssertTrue(p.g > 200 && p.r < 60, "camera on the right: \(p)")
+
+        let only = StudioComposer.compose(board: red, camera: green, layout: .boardOnly, size: full.size)
+        p = pixel(only, x: 300, y: 540, height: 1080)
+        XCTAssertTrue(p.r > 200 && p.g < 60, "no camera at all: \(p)")
+    }
+
+    func testComposerCircleIsRoundWithAWhiteRing() throws {
+        let image = StudioComposer.compose(board: red, camera: green, layout: .cameraCircle, size: full.size)
+        let c = try XCTUnwrap(StudioGeometry.frames(.cameraCircle, in: full).camera)
+        var p = pixel(image, x: Int(c.midX), y: Int(c.midY), height: 1080)
+        XCTAssertTrue(p.g > 200 && p.r < 60, "camera in the middle of the circle: \(p)")
+        // The corner of the circle's square is outside the circle and its ring: board.
+        p = pixel(image, x: Int(c.minX) + 4, y: Int(c.minY) + 4, height: 1080)
+        XCTAssertTrue(p.r > 200 && p.g < 60, "board outside the circle: \(p)")
+        // Just outside the picture, on the ring: white.
+        p = pixel(image, x: Int(c.maxX) + 4, y: Int(c.midY), height: 1080)
+        XCTAssertTrue(p.r > 200 && p.g > 200 && p.b > 200, "white ring: \(p)")
+    }
+
+    func testComposerShowsAPlainPaneWhenTheCameraHasNoPicture() {
+        let image = StudioComposer.compose(board: red, camera: nil, layout: .cameraLeft, size: full.size)
+        let p = pixel(image, x: 300, y: 540, height: 1080)
+        XCTAssertTrue(p.r < 80 && p.g < 80 && p.b > p.r, "dark pane: \(p)")
+    }
+
+    func testCameraIsCentreCroppedIntoTheReelPane() throws {
+        // The stand-in camera picture has marks near both edges and a figure in the middle.
+        let buffer = try XCTUnwrap(CameraFeed.demoBuffer)
+        let image = StudioComposer.compose(board: red, camera: CIImage(cvPixelBuffer: buffer), layout: .cameraLeft, size: full.size)
+        var p = pixel(image, x: 4, y: 100, height: 1080)
+        XCTAssertTrue(p.b > p.r, "the edge mark is cropped away: \(p)")
+        p = pixel(image, x: 304, y: 555, height: 1080)
+        XCTAssertTrue(p.r > 180 && p.g > 140, "the figure stays in the middle: \(p)")
+    }
+
+    func testNameTagIsDrawnOnlyForAName() throws {
+        XCTAssertNil(StudioComposer.nameTagImage("   ", paneWidth: 608))
+        let tag = try XCTUnwrap(StudioComposer.nameTagImage("الدكتور حيقون أسامة", paneWidth: 608))
+        let m = StudioNameTag.metrics(paneWidth: 608)
+        XCTAssertEqual(tag.extent.size, CGSize(width: m.width, height: m.height))
+        XCTAssertLessThan(m.width, 608)
+        let image = StudioComposer.compose(board: red, camera: green, layout: .cameraLeft, size: full.size, nameTag: tag)
+        // Navy tag over the green camera, near the bottom of the pane.
+        let p = pixel(image, x: Int(m.margin) + 6, y: 1080 - Int(m.margin) - Int(m.height) / 2, height: 1080)
+        XCTAssertTrue(p.g < 120, "tag covers the camera: \(p)")
+    }
+
+    func testPreferredCameraIsTheUSBCamera() {
+        let usb = CameraOption(id: "usb", name: "Logitech", external: true, front: false)
+        let usb2 = CameraOption(id: "usb2", name: "Sony", external: true, front: false)
+        let front = CameraOption(id: "front", name: "Front", external: false, front: true)
+        let back = CameraOption(id: "back", name: "Back", external: false, front: false)
+        XCTAssertEqual(CameraFeed.preferred([usb, front, back], current: nil, saved: nil), usb)
+        XCTAssertEqual(CameraFeed.preferred([front, back], current: nil, saved: "usb"), front)
+        XCTAssertEqual(CameraFeed.preferred([back], current: nil, saved: nil), back)
+        XCTAssertEqual(CameraFeed.preferred([usb, usb2, front], current: nil, saved: "usb2"), usb2)
+        XCTAssertEqual(CameraFeed.preferred([usb, front], current: "front", saved: nil), front)
+        // A remembered iPad camera does not win over a USB camera that is plugged in.
+        XCTAssertEqual(CameraFeed.preferred([usb, front], current: nil, saved: "front"), usb)
+        XCTAssertNil(CameraFeed.preferred([], current: "usb", saved: "usb"))
+    }
+
+    @MainActor
+    func testRecordingNamesAndClock() {
+        var c = DateComponents()
+        c.year = 2026; c.month = 12; c.day = 18; c.hour = 14; c.minute = 5
+        let date = Calendar.current.date(from: c)!
+        let base = LiveStudio.baseFileName(for: date)
+        XCTAssertEqual(base, "NOVA-2026-12-18-1405")
+        XCTAssertEqual(LiveStudio.fileName(base: base, part: 1), "NOVA-2026-12-18-1405.mp4")
+        XCTAssertEqual(LiveStudio.fileName(base: base, part: 3), "NOVA-2026-12-18-1405-3.mp4")
+        XCTAssertEqual(LiveStudio.timeText(0), "00:00")
+        XCTAssertEqual(LiveStudio.timeText(754), "12:34")
+        XCTAssertEqual(LiveStudio.timeText(3725), "1:02:05")
+    }
+
+    func testRecorderWritesAPlayableMP4OfTheBroadcastFrame() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let recorder = StudioRecorder()
+        try recorder.start(url: url, withAudio: false)
+        XCTAssertFalse(recorder.hasAudio)
+        let board = try XCTUnwrap(PixelBuffers.solid(width: 1312, height: 1080, color: .red))
+        for i in 0..<60 {
+            recorder.append(board: board, camera: CameraFeed.demoBuffer, layout: .cameraLeft, nameTag: nil,
+                            at: CMTime(value: CMTimeValue(i), timescale: 30))
+            try await Task.sleep(nanoseconds: 30_000_000)
+        }
+        let ok = await withCheckedContinuation { c in recorder.finish { c.resume(returning: $0) } }
+        XCTAssertTrue(ok)
+        XCTAssertGreaterThan(recorder.writtenFrames, 15)
+
+        let asset = AVURLAsset(url: url)
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        XCTAssertEqual(tracks.count, 1)
+        let size = try await tracks[0].load(.naturalSize)
+        XCTAssertEqual(size, CGSize(width: 1920, height: 1080))
+        let duration = try await asset.load(.duration)
+        XCTAssertGreaterThan(duration.seconds, 0.8)
+        XCTAssertLessThan(duration.seconds, 2.5)
+
+        let generator = AVAssetImageGenerator(asset: asset)
+        let frame = try await generator.image(at: CMTime(seconds: duration.seconds / 2, preferredTimescale: 600)).image
+        XCTAssertEqual(frame.width, 1920)
+        var p = pixel(frame, x: 1200, y: 540)
+        XCTAssertTrue(p.r > 170 && p.g < 90, "board in the recording: \(p)")
+        p = pixel(frame, x: 4, y: 100)
+        XCTAssertTrue(p.b > p.r, "cropped camera in the recording: \(p)")
+    }
+
+    func testRecorderReportsFailureWhenNothingWasRecorded() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let recorder = StudioRecorder()
+        try recorder.start(url: url, withAudio: false)
+        let ok = await withCheckedContinuation { c in recorder.finish { c.resume(returning: $0) } }
+        XCTAssertFalse(ok)
+    }
+
+    func testRecorderCutsThePauseOutOfTheFile() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let recorder = StudioRecorder()
+        try recorder.start(url: url, withAudio: false)
+        let board = try XCTUnwrap(PixelBuffers.solid(width: 1312, height: 1080, color: .blue))
+        func feed(_ range: Range<Int>) async throws {
+            for i in range {
+                recorder.append(board: board, camera: nil, layout: .boardOnly, nameTag: nil, at: CMTime(value: CMTimeValue(i), timescale: 30))
+                try await Task.sleep(nanoseconds: 30_000_000)
+            }
+        }
+        try await feed(0..<30)
+        // Away from the app for ten seconds of clock time.
+        recorder.pause(at: CMTime(value: 30, timescale: 30))
+        recorder.resume(at: CMTime(value: 330, timescale: 30))
+        try await feed(330..<360)
+        let ok = await withCheckedContinuation { c in recorder.finish { c.resume(returning: $0) } }
+        XCTAssertTrue(ok)
+        let duration = try await AVURLAsset(url: url).load(.duration)
+        XCTAssertLessThan(duration.seconds, 3.5, "the ten-second gap is not in the file")
+        XCTAssertGreaterThan(duration.seconds, 1.0)
     }
 }

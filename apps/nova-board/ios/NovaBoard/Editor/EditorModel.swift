@@ -231,6 +231,15 @@ final class EditorModel: ObservableObject {
         showPage(pageIndex + 1)
     }
 
+    /// New page sized for the live studio: it fills the board area beside the camera with no bars.
+    func addBroadcastPage() {
+        flush()
+        let new = BoardPage(format: .broadcast, background: defaultBackgroundForNewPage())
+        doc.pages.insert(new, at: pageIndex + 1)
+        saveManifest()
+        showPage(pageIndex + 1)
+    }
+
     private func defaultBackgroundForNewPage() -> BackgroundSpec {
         let b = page.background
         return (b.kind == .pdf || b.kind == .image) ? doc.defaultBackground : b

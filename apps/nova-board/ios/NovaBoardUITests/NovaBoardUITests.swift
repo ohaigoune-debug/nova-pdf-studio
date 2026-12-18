@@ -6,9 +6,9 @@ final class NovaBoardUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ language: String, locale: String) -> XCUIApplication {
+    private func launch(_ language: String, locale: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-uitest", "-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(\(language))", "-AppleLocale", locale] + extra
         app.launch()
         return app
     }
@@ -290,6 +290,75 @@ final class NovaBoardUITests: XCTestCase {
         tap(app, "toggle-pages")
         sleep(2)
         snap(app, "44-landscape-panels")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+    }
+
+    /// Broadcast mode: the camera beside the board in one 16:9 frame, the four layouts, and a recording of that frame.
+    /// The simulator has no camera, so a drawn stand-in picture plays the camera's part.
+    @MainActor
+    func testZZLiveStudioBroadcastAndRecording() throws {
+        let app = launch("ar", locale: "ar_DZ", extra: ["-novaboard.studio.name", "الدكتور حيقون أسامة", "-novaboard.studio.layout", "cameraLeft"])
+        XCTAssertTrue(el(app, "notebook-card-0").waitForExistence(timeout: 15))
+        openDemo(app)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        snap(app, "50-editor-with-studio-button")
+
+        tap(app, "open-studio")
+        XCTAssertTrue(el(app, "studio-record").waitForExistence(timeout: 8))
+        XCTAssertTrue(el(app, "studio-camera-pane").exists)
+        XCTAssertFalse(el(app, "toggle-pages").exists, "the editor's top bar is hidden in broadcast mode")
+        sleep(2)
+        snap(app, "51-studio-existing-page")
+
+        // A page in the broadcast size fills the board area with no bars.
+        tap(app, "studio-page-add")
+        sleep(1)
+        tap(app, "pen-bold")
+        draw(app, from: CGVector(dx: 0.45, dy: 0.20), to: CGVector(dx: 0.85, dy: 0.24))
+        sleep(1)
+        snap(app, "52-studio-broadcast-page")
+
+        // Record the frame while writing on the board.
+        tap(app, "studio-record")
+        sleep(1)
+        tap(app, "pen-calligraphy")
+        draw(app, from: CGVector(dx: 0.45, dy: 0.34), to: CGVector(dx: 0.80, dy: 0.44))
+        tap(app, "pen-ballpoint")
+        draw(app, from: CGVector(dx: 0.50, dy: 0.52), to: CGVector(dx: 0.90, dy: 0.56))
+        sleep(2)
+        snap(app, "53-studio-recording")
+        tap(app, "studio-record")
+        sleep(2)
+
+        for (i, title) in ["السبورة + أنا يمينًا", "أنا في دائرة صغيرة", "السبورة كاملة", "أنا يسارًا + السبورة"].enumerated() {
+            tap(app, "studio-layout")
+            let item = app.buttons[title]
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "missing layout \(title)")
+            item.tap()
+            sleep(2)
+            snap(app, "5\(4 + i)-studio-layout-\(i + 1)")
+        }
+
+        // The recording is listed and plays back.
+        tap(app, "studio-more")
+        XCTAssertTrue(el(app, "recording-row-0").waitForExistence(timeout: 10), "the recording was not saved")
+        sleep(3)
+        snap(app, "58-studio-settings-and-recordings")
+        tap(app, "recording-play-0")
+        XCTAssertTrue(el(app, "recording-player-close").waitForExistence(timeout: 8))
+        sleep(3)
+        snap(app, "59-recording-playback")
+        tap(app, "recording-player-close")
+        sleep(1)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.30)).tap()
+        sleep(1)
+
+        tap(app, "studio-exit")
+        XCTAssertTrue(el(app, "open-studio").waitForExistence(timeout: 8))
+        sleep(1)
+        snap(app, "60-back-to-the-editor")
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
     }

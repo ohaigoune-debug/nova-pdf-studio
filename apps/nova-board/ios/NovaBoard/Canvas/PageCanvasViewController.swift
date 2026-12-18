@@ -101,6 +101,15 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
     private var lastBounds = CGSize.zero
     private var strokePoints: [CGPoint] = []
     private var strokeStyle: LiveStyle?
+    /// Broadcast mode: the page fills the board area edge to edge, and any bars around it are black.
+    var fillsBounds = false {
+        didSet {
+            guard fillsBounds != oldValue, isViewLoaded else { return }
+            view.backgroundColor = fillsBounds ? .black : Brand.workspace
+            needsFit = true
+            view.setNeedsLayout()
+        }
+    }
     var spotlightRadius: CGFloat = 220
     var spotlightVisible = false {
         didSet { if !spotlightVisible { stack.overlay.setSpotlight(center: nil, radius: 0) } }
@@ -108,7 +117,7 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = Brand.workspace
+        view.backgroundColor = fillsBounds ? .black : Brand.workspace
         view.accessibilityIdentifier = "editor-canvas"
         tap.delegate = self
         tap.cancelsTouchesInView = false
@@ -177,7 +186,7 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
     private var fitScale: CGFloat {
         let b = canvas.bounds.size
         guard b.width > 20, b.height > 20 else { return 1 }
-        return min(b.width / stack.pageSize.width, b.height / stack.pageSize.height) * 0.97
+        return min(b.width / stack.pageSize.width, b.height / stack.pageSize.height) * (fillsBounds ? 1 : 0.97)
     }
 
     override func viewDidLayoutSubviews() {

@@ -47,6 +47,8 @@ struct EditorView: View {
     @ObservedObject var model: EditorModel
     @ObservedObject var tools: ToolState
     @ObservedObject private var hub = PresentationHub.shared
+    @ObservedObject private var studio = LiveStudio.shared
+    @Environment(\.layoutDirection) private var direction
     var onClose: () -> Void
 
     @State private var showPages = false
@@ -65,32 +67,41 @@ struct EditorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            topBar
-            Divider()
+            if !studio.isOn {
+                topBar
+                Divider()
+            }
             HStack(spacing: 0) {
-                if showPages {
+                if showPages, !studio.isOn {
                     PagesPanel(model: model)
                         .frame(width: 216)
                     Divider()
                 }
-                ZStack {
-                    CanvasHost(controller: model.canvas)
-                    PaletteDock(tools: tools)
-                    zoomControls
-                    if tools.active == .select { elementBar }
-                }
-                .fileImporter(isPresented: $importingImage, allowedContentTypes: [.image]) { result in
-                    if case .success(let url) = result { model.insertImage(from: url) }
-                }
-                if showPresenter {
+                stage
+                    .fileImporter(isPresented: $importingImage, allowedContentTypes: [.image]) { result in
+                        if case .success(let url) = result { model.insertImage(from: url) }
+                    }
+                if showPresenter, !studio.isOn {
                     Divider()
                     PresenterPanel(model: model, timer: model.timer)
                         .frame(width: 336)
                 }
             }
         }
-        .background(Color(Brand.panel).ignoresSafeArea())
+        .background((studio.isOn ? Color(hex: "#101A30") : Color(Brand.panel)).ignoresSafeArea())
         .ignoresSafeArea(.keyboard)
+        .statusBarHidden(studio.isOn)
+        .persistentSystemOverlays(studio.isOn ? .hidden : .automatic)
+        .onAppear {
+            studio.boardView = model.canvas.view
+            model.canvas.fillsBounds = studio.isOn
+        }
+        .onChange(of: studio.isOn) { _, on in model.canvas.fillsBounds = on }
+        .alert(L("تنبيه"), isPresented: Binding(get: { studio.message != nil }, set: { if !$0 { studio.message = nil } })) {
+            Button(L("حسنًا"), role: .cancel) {}
+        } message: {
+            Text(studio.message ?? "")
+        }
         .sheet(isPresented: $showBackgrounds) { BackgroundPicker(model: model) }
         .sheet(item: $shared) { file in ActivityView(items: [file.url]) }
         .sheet(isPresented: $showStickers) {
@@ -140,11 +151,64 @@ struct EditorView: View {
         }
     }
 
+    // MARK: Stage
+
+    /// The page canvas, alone in the normal editor; in broadcast mode, a 16:9 frame at the top of the screen with
+    /// the camera beside the board, and a small tool strip under it. Positions are physical (left is left in
+    /// every language), so the layout runs left-to-right and each part gets the app's direction back.
+    private var stage: some View {
+        GeometryReader { geo in
+            let live = studio.isOn
+            let frame = live
+                ? StudioGeometry.frame(in: CGSize(width: geo.size.width, height: max(geo.size.height - Self.stripMinHeight, 1)))
+                : CGRect(origin: .zero, size: geo.size)
+            let f = live ? StudioGeometry.frames(studio.layout, in: frame) : StudioFrames(board: frame, camera: nil)
+            ZStack(alignment: .topLeading) {
+                ZStack {
+                    CanvasHost(controller: model.canvas)
+                    if !live {
+                        PaletteDock(tools: tools)
+                        zoomControls
+                    }
+                    if tools.active == .select { elementBar }
+                }
+                .environment(\.layoutDirection, direction)
+                .frame(width: f.board.width, height: f.board.height)
+                .offset(x: f.board.minX, y: f.board.minY)
+
+                if live, let cam = f.camera {
+                    StudioCameraPane(camera: studio.camera, nameTag: studio.nameTag, circle: f.circle)
+                        .environment(\.layoutDirection, direction)
+                        .frame(width: cam.width, height: cam.height)
+                        .clipShape(f.circle ? AnyShape(Circle()) : AnyShape(Rectangle()))
+                        .overlay {
+                            if f.circle { Circle().stroke(Color.white, lineWidth: max(3, cam.width * 0.035)) }
+                        }
+                        .offset(x: cam.minX, y: cam.minY)
+                }
+                if live {
+                    StudioStrip(studio: studio, camera: studio.camera, model: model, tools: tools) { studio.exit() }
+                        .environment(\.layoutDirection, direction)
+                        .frame(width: geo.size.width, height: max(geo.size.height - frame.height, 0))
+                        .offset(x: 0, y: frame.height)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .environment(\.layoutDirection, .leftToRight)
+        }
+    }
+
+    /// Room kept under the broadcast frame for the tool strip.
+    private static let stripMinHeight: CGFloat = 76
+
     // MARK: Top bar
 
     private var topBar: some View {
         HStack(spacing: 6) {
-            barButton("chevron.backward", L("المكتبة"), id: "editor-close", action: onClose)
+            barButton("chevron.backward", L("المكتبة"), id: "editor-close") {
+                studio.exit()
+                onClose()
+            }
             Button {
                 renameText = model.title
                 showRename = true
@@ -207,6 +271,7 @@ struct EditorView: View {
             toggleButton(hub.outputs > 0 ? "tv.fill" : "tv", L("العرض"), id: "toggle-presenter", isOn: showPresenter) {
                 withAnimation(.easeInOut(duration: 0.2)) { showPresenter.toggle() }
             }
+            barButton("dot.radiowaves.left.and.right", L("استوديو البث"), id: "open-studio") { studio.enter() }
 
             Menu {
                 Button { export { model.exportPDF(includeInk: true, completion: $0) } } label: { Label(L("PDF مع الكتابة"), systemImage: "doc.richtext") }
