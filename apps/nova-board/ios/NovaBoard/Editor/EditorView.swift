@@ -181,6 +181,7 @@ struct EditorView: View {
                         .environment(\.layoutDirection, direction)
                         .frame(width: cam.width, height: cam.height)
                         .clipShape(f.circle ? AnyShape(Circle()) : AnyShape(Rectangle()))
+                        .contentShape(f.circle ? AnyShape(Circle()) : AnyShape(Rectangle()))
                         .overlay {
                             if f.circle { Circle().stroke(Color.white, lineWidth: max(3, cam.width * 0.035)) }
                         }

@@ -89,7 +89,7 @@ jobs:
             -destination "platform=iOS Simulator,name=${{ steps.sims.outputs.ipad }}" CODE_SIGNING_ALLOWED=NO \
             -only-testing:NovaBoardUITests${ONLY:+/NovaBoardUITests/$ONLY} -resultBundlePath build/ui.xcresult test-without-building > test-ui.log 2>&1 \
             || { grep -E "error:|failed|XCTAssert" test-ui.log | sort -u | head -60 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -80 test-ui.log; exit 1; }
-          grep -E "Executed [0-9]+ tests" test-ui.log | tail -2
+          grep -E "Executed [0-9]+ tests?" test-ui.log | tail -2
       - name: Export screenshots
         if: always()
         run: |

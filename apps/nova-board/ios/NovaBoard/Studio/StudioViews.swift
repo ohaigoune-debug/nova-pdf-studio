@@ -49,11 +49,14 @@ struct StudioCameraPane: View {
             ZStack {
                 Color(hex: "#17263F")
                 if camera.isDemo {
+                    // Clipping hides the overflow of a filled image but does not stop it from taking touches:
+                    // without this, the picture would swallow strokes on the board beside the pane.
                     Image(uiImage: CameraFeed.demoImage)
                         .resizable()
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
+                        .allowsHitTesting(false)
                 } else if camera.status == .running || camera.status == .starting || camera.status == .interrupted {
                     CameraPreviewView(layer: camera.previewLayer)
                 }
