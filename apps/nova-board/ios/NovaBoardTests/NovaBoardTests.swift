@@ -238,7 +238,7 @@ final class ElementTests: XCTestCase {
         let store = tempStore()
         var doc = try store.create(title: "E", format: .wide, background: .paper)
         doc.pages[0].elements = [
-            BoardElement(kind: .sticker, x: 200, y: 200, width: 300, height: 300, rotation: 0.4, sticker: StickerCatalog.emojiID("✅")),
+            BoardElement(kind: .sticker, x: 200, y: 200, width: 300, height: 300, rotation: 0.4, sticker: StickerCatalog.emojiID("🔴")),
             BoardElement(kind: .image, x: 600, y: 200, width: 300, height: 300, asset: "missing.png")
         ]
         try store.save(doc)
