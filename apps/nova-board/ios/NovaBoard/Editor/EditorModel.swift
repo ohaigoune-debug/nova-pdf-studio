@@ -26,8 +26,12 @@ final class EditorModel: ObservableObject {
     private var saveWork: DispatchWorkItem?
     private var manifestWork: DispatchWorkItem?
     let timer = LessonTimer()
-    private let io = DispatchQueue(label: "novaboard.io", qos: .utility)
+    /// File writes only — short, and safe for the main thread to wait on when the editor closes.
+    private let io = DispatchQueue(label: "novaboard.io", qos: .userInitiated)
+    /// Thumbnails and exports. PencilKit may need the main thread to rasterise ink, so nothing ever waits on this queue.
+    private let render = DispatchQueue(label: "novaboard.render", qos: .utility)
     private var bag = Set<AnyCancellable>()
+    private var thumbsInFlight = Set<UUID>()
 
     var page: BoardPage { doc.pages[pageIndex] }
     var pages: [BoardPage] { doc.pages }
@@ -73,6 +77,8 @@ final class EditorModel: ObservableObject {
     // MARK: Tools
 
     private func applyTool() {
+        // Each pen remembers its own colour: make sure the one just picked is visible on this page.
+        if tools.active == .pen, doc.pages.indices.contains(pageIndex) { tools.adaptInk(toDarkPaper: page.background.isDark) }
         canvas.apply(tools.snapshot)
     }
 
@@ -115,6 +121,8 @@ final class EditorModel: ObservableObject {
             } catch {
                 DispatchQueue.main.async { self?.lastError = L("تعذّر حفظ الصفحة. تحقق من المساحة المتاحة على الجهاز.") }
             }
+        }
+        render.async { [weak self] in
             let img = PageRenderer.image(page: page, drawing: drawing, assets: assets, maxDimension: 480)
             if let data = img.jpegData(compressionQuality: 0.8) {
                 store.saveThumb(data, notebook: id, page: page.id, isCover: isCover)
@@ -144,16 +152,20 @@ final class EditorModel: ObservableObject {
     /// Makes sure a page has a thumbnail (imported PDFs get theirs the first time they are shown).
     func ensureThumb(_ page: BoardPage) {
         let url = store.thumbURL(notebookID, page: page.id)
-        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+        guard !thumbsInFlight.contains(page.id), !FileManager.default.fileExists(atPath: url.path) else { return }
+        thumbsInFlight.insert(page.id)
         let id = notebookID, store = self.store, assets = assetsURL
         let isCover = doc.pages.first?.id == page.id
-        io.async { [weak self] in
+        render.async { [weak self] in
             let d = store.loadDrawing(id, page: page.id)
             let img = PageRenderer.image(page: page, drawing: d, assets: assets, maxDimension: 480)
             if let data = img.jpegData(compressionQuality: 0.8) {
                 store.saveThumb(data, notebook: id, page: page.id, isCover: isCover)
             }
-            DispatchQueue.main.async { self?.bumpThumb(page.id) }
+            DispatchQueue.main.async {
+                self?.thumbsInFlight.remove(page.id)
+                self?.bumpThumb(page.id)
+            }
         }
     }
 
@@ -354,7 +366,8 @@ final class EditorModel: ObservableObject {
         flush()
         let snapshot = doc, store = self.store
         let url = exportURL("pdf")
-        io.async {
+        io.sync {} // every page's ink is on disk before the export reads it
+        render.async {
             let ok = (try? PageRenderer.exportPDF(doc: snapshot, store: store, includeInk: includeInk, includeHidden: false, to: url)) != nil
             DispatchQueue.main.async { completion(ok ? url : nil) }
         }
@@ -364,7 +377,7 @@ final class EditorModel: ObservableObject {
         flush()
         let p = page, d = currentDrawing, assets = assetsURL
         let url = exportURL("png")
-        io.async {
+        render.async {
             let ok = (try? PageRenderer.exportPNG(page: p, drawing: d, assets: assets, to: url)) != nil
             DispatchQueue.main.async { completion(ok ? url : nil) }
         }
@@ -376,6 +389,14 @@ final class EditorModel: ObservableObject {
         saveManifest()
         io.sync {}
         try? modelContext?.save()
+        // The library card reloads its cover when the record changes: touch it once the cover is rewritten.
+        let rec = record, ctx = modelContext
+        render.async {
+            DispatchQueue.main.async {
+                rec?.modifiedAt = Date()
+                try? ctx?.save()
+            }
+        }
         hub.clearContent()
         hub.spotlightOn = false
     }

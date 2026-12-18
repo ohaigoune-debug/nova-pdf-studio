@@ -1,55 +1,122 @@
 import PencilKit
 import UIKit
 
-private final class InstantTiledLayer: CATiledLayer {
-    override class func fadeDuration() -> CFTimeInterval { 0 }
-}
-
-/// Page background drawn in tiles: only what is visible is rendered, at the resolution of the current zoom,
-/// so a deep zoom or a 4K external screen never allocates a full-page bitmap.
-final class BackgroundTiledView: UIView {
-    override class var layerClass: AnyClass { InstantTiledLayer.self }
-
-    private let lock = NSLock()
+/// Page background (paper, guide lines, template, imported PDF page or image) under the ink.
+///
+/// Two bitmaps, both rendered by BackgroundPainter:
+///   • base   — the whole page at a modest resolution, drawn immediately so the page is never empty;
+///   • detail — the visible part of the page at the exact resolution of the screen and the current zoom,
+///              re-rendered off the main thread shortly after zooming or scrolling stops.
+/// A deep zoom or a 4K external screen therefore stays sharp without ever allocating a huge full-page bitmap.
+final class PageBackgroundView: UIView {
+    private let baseLayer = CALayer()
+    private let detailLayer = CALayer()
     private var spec = BackgroundSpec()
     private var pageSize = CGSize(width: 1920, height: 1080)
     private var assets: URL?
+    private var generation = 0
+    private var basePixelsPerPoint: CGFloat = 1
+    private var detailRect = CGRect.null
+    private var detailPixelsPerPoint: CGFloat = 0
+    private var pending: DispatchWorkItem?
+    private static let queue = DispatchQueue(label: "novaboard.background", qos: .userInitiated)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        isOpaque = true
         isUserInteractionEnabled = false
-        if let tiled = layer as? CATiledLayer {
-            tiled.tileSize = CGSize(width: 512, height: 512)
-            tiled.levelsOfDetail = 5
-            tiled.levelsOfDetailBias = 3
+        isOpaque = true
+        for l in [baseLayer, detailLayer] {
+            l.contentsGravity = .resize
+            l.minificationFilter = .trilinear
+            l.isOpaque = true
+            layer.addSublayer(l)
         }
+        detailLayer.isHidden = true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func configure(spec: BackgroundSpec, pageSize: CGSize, assets: URL?) {
-        lock.lock()
         self.spec = spec
         self.pageSize = pageSize
         self.assets = assets
-        lock.unlock()
-        layer.contents = nil
-        layer.setNeedsDisplay()
+        generation += 1
+        pending?.cancel()
+        backgroundColor = UIColor(hex: spec.kind == .pdf ? "#FFFFFF" : spec.paperHex)
+        let page = CGRect(origin: .zero, size: pageSize)
+        basePixelsPerPoint = min(2, 1400 / max(pageSize.width, pageSize.height))
+        let base = Self.render(spec, pageSize: pageSize, assets: assets, rect: page, pixelsPerPoint: basePixelsPerPoint)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        baseLayer.frame = page
+        baseLayer.contents = base
+        detailLayer.contents = nil
+        detailLayer.isHidden = true
+        CATransaction.commit()
+        detailRect = .null
+        detailPixelsPerPoint = 0
     }
 
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        if let scale = window?.screen.scale { layer.contentsScale = scale }
+    /// Tells the view which part of the page is on screen and at how many screen pixels per page point.
+    func viewportChanged(_ visible: CGRect, pixelsPerPoint ppp: CGFloat) {
+        guard visible.width > 1, visible.height > 1, ppp > 0 else { return }
+        if ppp <= basePixelsPerPoint * 1.05 {
+            // The base bitmap is already at least as sharp as the screen.
+            pending?.cancel()
+            if !detailLayer.isHidden {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                detailLayer.isHidden = true
+                CATransaction.commit()
+            }
+            detailRect = .null
+            return
+        }
+        let covered = detailRect.insetBy(dx: -1, dy: -1).contains(visible) && abs(detailPixelsPerPoint - ppp) < ppp * 0.03
+        if covered { return }
+        pending?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.renderDetail(visible, ppp) }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: work)
     }
 
-    // Called on background threads by the tiled layer.
-    override func draw(_ rect: CGRect) {
-        guard let ctx = UIGraphicsGetCurrentContext() else { return }
-        lock.lock()
-        let s = spec, size = pageSize, a = assets
-        lock.unlock()
-        BackgroundPainter.draw(s, size: size, assets: a, in: ctx)
+    private func renderDetail(_ visible: CGRect, _ ppp: CGFloat) {
+        let page = CGRect(origin: .zero, size: pageSize)
+        // A margin around the viewport so short scrolls stay sharp.
+        let rect = visible.insetBy(dx: -visible.width * 0.2, dy: -visible.height * 0.2).intersection(page)
+        guard !rect.isNull, rect.width > 1, rect.height > 1 else { return }
+        let scale = min(ppp, 4096 / max(rect.width, rect.height))
+        let gen = generation
+        let spec = self.spec, size = pageSize, assets = self.assets
+        Self.queue.async { [weak self] in
+            let image = Self.render(spec, pageSize: size, assets: assets, rect: rect, pixelsPerPoint: scale)
+            DispatchQueue.main.async {
+                guard let self, self.generation == gen, let image else { return }
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                self.detailLayer.frame = rect
+                self.detailLayer.contents = image
+                self.detailLayer.isHidden = false
+                CATransaction.commit()
+                self.detailRect = rect
+                self.detailPixelsPerPoint = ppp
+            }
+        }
+    }
+
+    /// Renders `rect` of the page (page coordinates) into a bitmap at `k` pixels per page point.
+    static func render(_ spec: BackgroundSpec, pageSize: CGSize, assets: URL?, rect: CGRect, pixelsPerPoint k: CGFloat) -> CGImage? {
+        let w = max(1, Int((rect.width * k).rounded(.up))), h = max(1, Int((rect.height * k).rounded(.up)))
+        let info = CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info) else { return nil }
+        // Top-left origin, page coordinates — what BackgroundPainter expects.
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: k, y: -k)
+        ctx.translateBy(x: -rect.minX, y: -rect.minY)
+        ctx.clip(to: rect)
+        BackgroundPainter.draw(spec, size: pageSize, assets: assets, in: ctx)
+        return ctx.makeImage()
     }
 }
 
@@ -248,7 +315,7 @@ final class InkOverlayView: UIView {
                 return
             }
             let path = CGMutablePath()
-            path.addRect(bounds.insetBy(dx: -4000, dy: -4000))
+            path.addRect(bounds)
             path.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
             spotlightLayer.path = path
             spotlightLayer.fillColor = UIColor.black.withAlphaComponent(spotlightDim).cgColor
@@ -257,12 +324,12 @@ final class InkOverlayView: UIView {
     }
 }
 
-/// The page as a stack of layers inside one PencilKit canvas: tiled background, ink, overlay.
+/// The page as a stack of layers inside one PencilKit canvas: background, ink, overlay.
 /// The canvas itself scrolls and zooms; the other layers follow its zoom. Used by the teacher's
 /// editor (interactive) and by every audience display (driven programmatically).
 final class PageStackView: UIView {
     let canvas = PKCanvasView()
-    let background = BackgroundTiledView()
+    let background = PageBackgroundView()
     let overlay = InkOverlayView()
     private(set) var pageSize = CGSize(width: 1920, height: 1080)
 
@@ -326,6 +393,8 @@ final class PageStackView: UIView {
         // PencilKit keeps its own content view; make sure our overlay stays on top and the background below.
         if canvas.subviews.first !== background { canvas.sendSubviewToBack(background) }
         if canvas.subviews.last !== overlay { canvas.bringSubviewToFront(overlay) }
+        let screenScale = window?.screen.scale ?? traitCollection.displayScale
+        background.viewportChanged(visiblePageRect, pixelsPerPoint: z * max(screenScale, 1))
     }
 
     /// Visible part of the page, in page coordinates.

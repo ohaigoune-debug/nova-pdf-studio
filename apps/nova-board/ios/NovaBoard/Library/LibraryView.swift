@@ -424,6 +424,7 @@ struct NewNotebookSheet: View {
                         ForEach(PaperKind.library) { k in Text(k.title).tag(k) }
                     }
                     SpecThumb(spec: spec, size: (useCustom ? PageFormat.custom(width: customWidth, height: customHeight) : format).size)
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.4), lineWidth: 1))
                         .frame(maxHeight: 220)
                         .frame(maxWidth: .infinity)
                 }

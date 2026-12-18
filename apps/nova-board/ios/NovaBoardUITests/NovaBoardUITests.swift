@@ -4,7 +4,6 @@ import XCTest
 final class NovaBoardUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
-        XCUIDevice.shared.orientation = .landscapeLeft
     }
 
     private func launch(_ language: String, locale: String) -> XCUIApplication {
@@ -54,15 +53,15 @@ final class NovaBoardUITests: XCTestCase {
 
         // Ballpoint, then NOVA Board's own pens.
         tap(app, "pen-ballpoint")
-        draw(app, from: CGVector(dx: 0.30, dy: 0.80), to: CGVector(dx: 0.55, dy: 0.84))
+        draw(app, from: CGVector(dx: 0.30, dy: 0.68), to: CGVector(dx: 0.55, dy: 0.70))
         tap(app, "pen-calligraphy")
-        draw(app, from: CGVector(dx: 0.30, dy: 0.70), to: CGVector(dx: 0.50, dy: 0.62))
+        draw(app, from: CGVector(dx: 0.30, dy: 0.62), to: CGVector(dx: 0.50, dy: 0.56))
         tap(app, "pen-neon")
-        draw(app, from: CGVector(dx: 0.55, dy: 0.70), to: CGVector(dx: 0.70, dy: 0.78))
+        draw(app, from: CGVector(dx: 0.55, dy: 0.62), to: CGVector(dx: 0.70, dy: 0.67))
         tap(app, "pen-geometric")
-        draw(app, from: CGVector(dx: 0.60, dy: 0.60), to: CGVector(dx: 0.78, dy: 0.61))
+        draw(app, from: CGVector(dx: 0.60, dy: 0.52), to: CGVector(dx: 0.78, dy: 0.525))
         tap(app, "pen-highlighter")
-        draw(app, from: CGVector(dx: 0.30, dy: 0.76), to: CGVector(dx: 0.50, dy: 0.76))
+        draw(app, from: CGVector(dx: 0.30, dy: 0.65), to: CGVector(dx: 0.50, dy: 0.65))
         sleep(1)
         snap(app, "03-after-drawing")
 
@@ -142,7 +141,7 @@ final class NovaBoardUITests: XCTestCase {
         // Freeze: new ink stays on the iPad only.
         tap(app, "toggle-freeze")
         tap(app, "pen-bold")
-        draw(app, from: CGVector(dx: 0.45, dy: 0.70), to: CGVector(dx: 0.75, dy: 0.74))
+        draw(app, from: CGVector(dx: 0.50, dy: 0.60), to: CGVector(dx: 0.80, dy: 0.62))
         sleep(1)
         snap(app, "24-frozen-new-ink-not-on-audience")
         tap(app, "toggle-freeze")
@@ -155,7 +154,7 @@ final class NovaBoardUITests: XCTestCase {
         tap(app, "toggle-blackout")
 
         tap(app, "toggle-spotlight")
-        draw(app, from: CGVector(dx: 0.50, dy: 0.40), to: CGVector(dx: 0.62, dy: 0.46))
+        draw(app, from: CGVector(dx: 0.55, dy: 0.45), to: CGVector(dx: 0.65, dy: 0.50))
         sleep(1)
         snap(app, "27-spotlight")
         tap(app, "toggle-spotlight")
@@ -163,7 +162,7 @@ final class NovaBoardUITests: XCTestCase {
         // Laser and timer.
         tap(app, "pen-laser")
         tap(app, "timer-toggle")
-        draw(app, from: CGVector(dx: 0.50, dy: 0.50), to: CGVector(dx: 0.65, dy: 0.55))
+        draw(app, from: CGVector(dx: 0.55, dy: 0.50), to: CGVector(dx: 0.70, dy: 0.55))
         tap(app, "presenter-next")
         sleep(2)
         snap(app, "28-next-page-with-timer")
@@ -194,9 +193,37 @@ final class NovaBoardUITests: XCTestCase {
         XCTAssertTrue(el(app, "toggle-pages").waitForExistence(timeout: 10))
         sleep(1)
         tap(app, "pen-brush")
-        draw(app, from: CGVector(dx: 0.3, dy: 0.4), to: CGVector(dx: 0.65, dy: 0.6))
+        draw(app, from: CGVector(dx: 0.3, dy: 0.45), to: CGVector(dx: 0.65, dy: 0.6))
         tap(app, "toggle-pages")
         sleep(1)
         snap(app, "33-quick-board-en")
+    }
+
+    /// Landscape layout: rotate after launch, zoom deep into the page and back.
+    @MainActor
+    func testZLandscapeAndDeepZoom() throws {
+        let app = launch("ar", locale: "ar_DZ")
+        XCTAssertTrue(el(app, "notebook-card-0").waitForExistence(timeout: 15))
+        openDemo(app)
+        for _ in 0..<4 { tap(app, "zoom-in") }
+        sleep(2)
+        snap(app, "40-deep-zoom")
+        tap(app, "page-next")
+        sleep(1)
+        for _ in 0..<3 { tap(app, "zoom-in") }
+        sleep(2)
+        snap(app, "41-deep-zoom-math")
+        tap(app, "zoom-fit")
+        sleep(2)
+        snap(app, "42-fit-again")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        snap(app, "43-landscape")
+        tap(app, "toggle-presenter")
+        tap(app, "toggle-pages")
+        sleep(2)
+        snap(app, "44-landscape-panels")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
     }
 }

@@ -143,6 +143,7 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
 
     func updateBackground(page: BoardPage, assets: URL?) {
         stack.background.configure(spec: page.background, pageSize: page.size, assets: assets)
+        stack.syncLayers()
     }
 
     var drawing: PKDrawing { StrokeFX.withoutGhosts(canvas.drawing) }
