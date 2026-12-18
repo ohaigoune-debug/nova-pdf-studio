@@ -1,6 +1,6 @@
 # NOVA AGENT — أدوات MCP
 
-> مولَّد آليًّا من `src/policy/catalog.ts` (48 أداة). لا تعدّله يدويًا.
+> مولَّد آليًّا من `src/policy/catalog.ts` (50 أداة). لا تعدّله يدويًا.
 
 **العنوان:** `https://agent.madrasadz.com/mcp` — OAuth 2.0 (Authorization Code + PKCE، تسجيل عميل ديناميكي) كما في Nova Social.
 
@@ -71,6 +71,8 @@
 | `send_replies_batch`<br>إرسال عدة ردود يدوية دفعة واحدة (كل رد يمر بالتنقية). text بلا escalate = رد يُرسل للزبون كما هو، فاكتبه للزبون مباشرة. escalate=true = تحويل للمدير: text عندها ملاحظة داخلية للمدير وحده تظهر في التطبيق ولا تُرسل للزبون أبدًا، والزبون يتلقى سطرًا محايدًا ثابتًا من الخادم. أي نص يشبه ملاحظة داخلية (بضمير الغائب عن الزبون، أو يذكر الأدوات/المدير/التحويل) لا يُرسل ويُعامل كتحويل. | كتابة آمنة | staff, admin | — | — | `{ replies: { conversationId: uuid, text: string?, escalate: boolean = false }[] }` | `{ sent: int, escalated: int, failed: string[] }` |
 | `send_social_reply`<br>ردّ يدوي (يوقف الرد الآلي في المحادثة تلقائيًا). | كتابة آمنة | staff, admin | — | — | `{ conversationId: uuid, text: string }` | `{ messageId: string }` |
 | `reply_to_comment`<br>رد عام على تعليق — يُرفض إن حوى معطيات شخصية. | كتابة آمنة | staff, admin | — | — | `{ commentId: string, text: string }` | `{ replyId: string }` |
+| `list_pending_comments`<br>التعليقات العامة الجديدة على منشورات فيسبوك وإنستغرام التي لم يُردّ عليها بعد، مع نص المنشور الذي كُتبت تحته. الرد عليها بـ reply_comments_batch في نداء واحد: كل تعليق إما ردّ قصير أو skip. | قراءة | staff, admin | — | — | `{ channel: 'facebook' \| 'instagram'?, limit: int = 40, sinceHours: int = 48 }` | `{ rule: string, pending: int, comments: { commentId: string, channel: 'facebook' \| 'instagram', account: string \| null, postId: string \| null, postText: string \| null, isReply: boolean, underOurReply: boolean, from: string \| null, text: string, at: ISO-date }[] }` |
+| `reply_comments_batch`<br>معالجة عدة تعليقات عامة دفعة واحدة. text = ردّ علني قصير يُنشر تحت التعليق كما هو (يُرفض إن حوى معطيات شخصية أو رابطًا أو بدا ملاحظة داخلية). skip=true = لا ردّ على هذا التعليق (سبام، إساءة، تعليق لا يحتاج ردًّا) مع reason اختياري. التعليق المعالَج لا يعود في list_pending_comments. | كتابة آمنة | staff, admin | — | — | `{ replies: { commentId: string, text: string?, skip: boolean = false, reason: string? }[] }` | `{ queued: int, skipped: int, failed: { commentId: string, error: string }[] }` |
 | `assign_conversation`<br>إسناد محادثة لموظف. | كتابة آمنة | staff, admin | — | — | `{ conversationId: uuid, staffId: uuid }` | `{ ok: true }` |
 | `pause_auto_reply`<br>إيقاف الرد الآلي في محادثة أو كليًّا (scope=all للمدير). | كتابة آمنة | staff, admin | — | — | `{ conversationId: uuid?, scope: 'conversation' \| 'all' = "conversation" }` | `{ ok: true }` |
 | `resume_auto_reply`<br>استئناف الرد الآلي. | كتابة آمنة | staff, admin | — | — | `{ conversationId: uuid?, scope: 'conversation' \| 'all' = "conversation" }` | `{ ok: true }` |

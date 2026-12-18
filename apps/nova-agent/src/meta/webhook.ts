@@ -45,7 +45,11 @@ export type InboundEvent =
       pageOrIgId: string
       commentId: string
       postId: string | null
+      /** التعليق الأب إن كان هذا ردًّا على تعليق (لا على المنشور نفسه) */
+      parentId?: string | null
       fromId: string | null
+      /** الاسم الظاهر علنًا (اسم فيسبوك أو اسم المستخدم في إنستغرام) */
+      fromName?: string | null
       text: string
       at: Date
     }
@@ -95,16 +99,22 @@ export function parseWebhook(body: unknown, ourAppId: string): InboundEvent[] {
       if (!isFbComment && !isIgComment) continue
       const commentId = String(v.comment_id ?? v.id ?? '')
       if (!commentId) continue
-      const from = v.from as { id?: string } | undefined
+      const from = v.from as { id?: string; name?: string; username?: string } | undefined
       if (from?.id && from.id === owner) continue // تعليق الصفحة نفسها
+      const postId = (v.post_id as string) ?? ((v.media as { id?: string } | undefined)?.id ?? null)
+      // فيسبوك يضع parent_id = معرّف المنشور للتعليق المباشر؛ الردّ على تعليق وحده له أب مختلف
+      const rawParent = typeof v.parent_id === 'string' && v.parent_id ? v.parent_id : null
+      const parentId = rawParent && rawParent !== postId ? rawParent : null
       out.push({
         kind: 'comment',
         channel,
         idempotencyKey: `${channel}:comment:${commentId}`,
         pageOrIgId: owner,
         commentId,
-        postId: (v.post_id as string) ?? ((v.media as { id?: string } | undefined)?.id ?? null),
+        postId,
+        parentId,
         fromId: from?.id ?? null,
+        fromName: (from?.name ?? from?.username ?? null) || null,
         text: String(v.message ?? v.text ?? ''),
         at: new Date(((v.created_time as number) ?? e.time ?? Date.now() / 1000) * 1000)
       })

@@ -107,7 +107,7 @@ async function sendOne(deps: SenderDeps, row: Row): Promise<string | undefined> 
   const token = await tokenFor(db, deps.key, cm.channel, cm.page_id)
   if (!token) throw new GraphError(`NO_PAGE_TOKEN ${cm.channel}:${cm.page_id}`, false)
   const r = await graph(deps, cm.channel === 'instagram' ? `${commentId}/replies` : `${commentId}/comments`, token, { message: text.slice(0, 2000) })
-  await db.query(`UPDATE comments SET replied=true, reply_external_id=$2 WHERE external_comment_id=$1`, [commentId, r.id ?? null])
+  await db.query(`UPDATE comments SET replied=true, reply_external_id=$2, status='replied', handled_at=now() WHERE external_comment_id=$1`, [commentId, r.id ?? null])
   return r.id
 }
 
@@ -118,6 +118,8 @@ export async function sendPending(deps: SenderDeps, batch = 20): Promise<{ sent:
   const stats = { sent: 0, failed: 0, retried: 0 }
   // نافذة 24 ساعة: لا نرسل ردًّا قديمًا (مثلًا تراكم قبل إضافة رمز الصفحة)
   await db.query(`UPDATE outbox SET status='failed', last_error='EXPIRED_24H' WHERE status='pending' AND created_at < $1::timestamptz - interval '23 hours'`, [now])
+  // ردّ على تعليق لم يُرسل نهائيًا: يظهر «فشل» في التعليق بدل أن يبقى «في الإرسال» إلى الأبد
+  await db.query(`UPDATE comments SET status='failed' WHERE status='queued' AND external_comment_id IN (SELECT payload->>'commentId' FROM outbox WHERE kind='comment_reply' AND status='failed')`)
   const rows = (
     await db.query<Row>(
       `SELECT id, idempotency_key, conversation_id, kind, payload, attempts, created_at FROM outbox
@@ -140,6 +142,10 @@ export async function sendPending(deps: SenderDeps, batch = 20): Promise<{ sent:
       const attempts = noToken ? row.attempts : row.attempts + 1
       const dead = permanent || attempts >= MAX_ATTEMPTS
       await db.query(`UPDATE outbox SET status=$2, attempts=$3, last_attempt_at=$4, last_error=$5 WHERE id=$1`, [row.id, dead ? 'failed' : 'pending', attempts, now, err.message.slice(0, 300)])
+      if (dead && row.kind === 'comment_reply') {
+        const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload
+        await db.query(`UPDATE comments SET status='failed' WHERE external_comment_id=$1 AND status='queued'`, [String(payload?.commentId ?? '')])
+      }
       if (dead) stats.failed++
       else stats.retried++
     }
