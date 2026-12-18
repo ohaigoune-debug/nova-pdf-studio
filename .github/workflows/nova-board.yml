@@ -62,7 +62,16 @@ jobs:
             -derivedDataPath build/dd build-for-testing > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -80 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -40 build.log; exit 1; }
           grep -E "warning:" build.log | grep -v "deprecated" | sort -u | head -30 || true
+      # إيداع رسالته تحتوي [only:testName] يشغّل اختبار واجهة واحدًا فقط (فحص سريع أثناء التطوير).
+      - name: Quick check selection
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          ONLY=$(printf '%s' "$MSG" | sed -n 's/.*\[only:\([A-Za-z0-9_]*\)\].*/\1/p' | head -1)
+          echo "ONLY=$ONLY" >> $GITHUB_ENV
+          echo "only: ${ONLY:-all tests}"
       - name: Unit tests
+        if: env.ONLY == ''
         timeout-minutes: 15
         run: |
           set -o pipefail
@@ -78,7 +87,7 @@ jobs:
           set -o pipefail
           xcodebuild -project NovaBoard.xcodeproj -scheme NovaBoard -derivedDataPath build/dd \
             -destination "platform=iOS Simulator,name=${{ steps.sims.outputs.ipad }}" CODE_SIGNING_ALLOWED=NO \
-            -only-testing:NovaBoardUITests -resultBundlePath build/ui.xcresult test-without-building > test-ui.log 2>&1 \
+            -only-testing:NovaBoardUITests${ONLY:+/NovaBoardUITests/$ONLY} -resultBundlePath build/ui.xcresult test-without-building > test-ui.log 2>&1 \
             || { grep -E "error:|failed|XCTAssert" test-ui.log | sort -u | head -60 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -80 test-ui.log; exit 1; }
           grep -E "Executed [0-9]+ tests" test-ui.log | tail -2
       - name: Export screenshots

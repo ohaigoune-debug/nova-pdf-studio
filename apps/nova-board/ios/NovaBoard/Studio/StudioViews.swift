@@ -137,7 +137,8 @@ struct StudioStrip: View {
     var body: some View {
         GeometryReader { geo in
             Group {
-                if geo.size.width >= 980 {
+                // Two rows whenever the strip is tall enough: the pens then get the full width.
+                if geo.size.height < 120 {
                     HStack(spacing: 6) {
                         controls
                         separator

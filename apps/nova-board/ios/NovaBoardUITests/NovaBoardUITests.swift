@@ -379,4 +379,45 @@ final class NovaBoardUITests: XCTestCase {
         sleep(2)
         snap(app, "62-back-to-the-editor")
     }
+
+    /// Development probe: where do touches land on the board in broadcast mode?
+    @MainActor
+    func testZZZStudioTouchProbe() throws {
+        let app = launch("ar", locale: "ar_DZ", extra: ["-novaboard.studio.layout", "cameraLeft"])
+        XCTAssertTrue(el(app, "notebook-card-0").waitForExistence(timeout: 15))
+        openDemo(app)
+        tap(app, "open-studio")
+        XCTAssertTrue(el(app, "studio-record").waitForExistence(timeout: 8))
+        tap(app, "studio-page-add")
+        sleep(2)
+        let canvas = el(app, "editor-canvas")
+        let info = "canvas: \(canvas.frame)\nwindow: \(app.windows.firstMatch.frame)\npane: \(el(app, "studio-camera-pane").frame)\nrecord: \(el(app, "studio-record").frame)\n\n" + app.debugDescription
+        let note = XCTAttachment(string: info)
+        note.name = "probe-frames.txt"
+        note.lifetime = .keepAlways
+        add(note)
+        // A: window coordinates, inside the board area at the top right.
+        draw(app, from: CGVector(dx: 0.45, dy: 0.08), to: CGVector(dx: 0.90, dy: 0.10))
+        sleep(1)
+        snap(app, "probe-1-after-window-stroke")
+        // B: canvas coordinates.
+        drawOnCanvas(app, from: CGVector(dx: 0.12, dy: 0.50), to: CGVector(dx: 0.88, dy: 0.55))
+        sleep(1)
+        snap(app, "probe-2-after-canvas-stroke")
+        // C: a plain tap in the middle of the board with the laser-free default pen, then a slow drag.
+        let w = app.windows.firstMatch
+        w.coordinate(withNormalizedOffset: CGVector(dx: 0.60, dy: 0.25)).press(forDuration: 0.3, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.32)))
+        sleep(1)
+        snap(app, "probe-3-after-slow-stroke")
+        tap(app, "studio-exit")
+        XCTAssertTrue(el(app, "open-studio").waitForExistence(timeout: 8))
+        sleep(1)
+        // D: the same page in the normal editor.
+        drawOnCanvas(app, from: CGVector(dx: 0.20, dy: 0.70), to: CGVector(dx: 0.80, dy: 0.75))
+        sleep(1)
+        snap(app, "probe-4-normal-editor-canvas-stroke")
+        draw(app, from: CGVector(dx: 0.30, dy: 0.50), to: CGVector(dx: 0.70, dy: 0.52))
+        sleep(1)
+        snap(app, "probe-5-normal-editor-window-stroke")
+    }
 }
