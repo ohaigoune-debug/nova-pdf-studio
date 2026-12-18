@@ -167,9 +167,11 @@ enum StrokeFX {
         for i in p.indices {
             let size = max(w[i], 0.6)
             cps.append(PKStrokePoint(location: p[i], timeOffset: TimeInterval(i) * 0.004, size: CGSize(width: size, height: size),
-                                     opacity: opacity, force: 1, azimuth: 0, altitude: .pi / 2))
+                                     opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2))
         }
-        return PKStroke(ink: PKInk(.pen, color: color), path: PKStrokePath(controlPoints: cps, creationDate: Date()))
+        // Transparency goes into the ink colour: PencilKit's pen ink does not render per-point opacity.
+        let ink = PKInk(.pen, color: color.withAlphaComponent(max(opacity, 0.06) * color.cgColor.alpha))
+        return PKStroke(ink: ink, path: PKStrokePath(controlPoints: cps, creationDate: Date()))
     }
 
     // MARK: Line-style pens (highlighter, wavy, dashed, dotted, arrow)

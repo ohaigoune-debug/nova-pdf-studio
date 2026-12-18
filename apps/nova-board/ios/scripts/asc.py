@@ -137,7 +137,7 @@ def distribute():
         call("PATCH", f"/v1/builds/{bid}", {"data": {"type": "builds", "id": bid, "attributes": {"usesNonExemptEncryption": False}}}, soft=True)
 
     # What to test.
-    note = os.environ.get("WHAT_TO_TEST", "المرحلتان 1 و2: الكتابة والأقلام مع Apple Pencil، الخلفيات والقوالب، الصفحات، استيراد PDF، والعرض المستقل على الشاشة الخارجية (مطابق/نظيف/المقدِّم/سبورة، إظلام، تجميد، تسليط، ليزر).")
+    note = os.environ.get("WHAT_TO_TEST", "جديد: أقلام الخط المتعرج والمتقطع والمنقط والسهم، قلم تحديد شفاف يظهر على السبورة السوداء، إدراج الصور (المعرض/الملفات/الكاميرا) والملصقات مع تحريكها وتكبيرها وتدويرها، وقائمة «كل الأقلام» بأسمائها.")
     locs = call("GET", f"/v1/builds/{bid}/betaBuildLocalizations").get("data", [])
     if locs:
         for l in locs:

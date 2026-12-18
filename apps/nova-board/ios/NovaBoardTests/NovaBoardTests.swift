@@ -177,9 +177,14 @@ final class LinePenTests: XCTestCase {
         let out = StrokeFX.transform(ghostStroke(line), pen: .standard(.highlighter))
         XCTAssertEqual(out.count, 1)
         XCTAssertFalse(StrokeFX.isGhost(out[0]))
-        let opacity = out[0].path.first?.opacity ?? 1
-        XCTAssertLessThan(opacity, 0.6)
-        XCTAssertGreaterThan(opacity, 0.2)
+        let alpha = out[0].ink.color.cgColor.alpha
+        XCTAssertLessThan(alpha, 0.6)
+        XCTAssertGreaterThan(alpha, 0.2)
+        // Neon: a faint halo, a stronger one and a solid core.
+        let neon = StrokeFX.transform(ghostStroke(line), pen: .standard(.neon)).map { $0.ink.color.cgColor.alpha }
+        XCTAssertEqual(neon.count, 3)
+        XCTAssertLessThan(neon[0], neon[1])
+        XCTAssertEqual(neon[2], 1, accuracy: 0.01)
     }
 
     func testCurvedStrokesAreNotStraightened() {
