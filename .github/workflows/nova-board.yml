@@ -63,14 +63,17 @@ jobs:
             || { grep -E "error:" build.log | sort -u | head -80 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -40 build.log; exit 1; }
           grep -E "warning:" build.log | grep -v "deprecated" | sort -u | head -30 || true
       - name: Unit tests
+        timeout-minutes: 15
         run: |
           set -o pipefail
           xcodebuild -project NovaBoard.xcodeproj -scheme NovaBoard -derivedDataPath build/dd \
             -destination "platform=iOS Simulator,name=${{ steps.sims.outputs.ipad }}" CODE_SIGNING_ALLOWED=NO \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 120 \
             -only-testing:NovaBoardTests -resultBundlePath build/unit.xcresult test-without-building > test-unit.log 2>&1 \
             || { grep -E "error:|failed|XCTAssert|Fatal|crash" test-unit.log | sort -u | head -60 | while IFS= read -r l; do echo "::error::${l:0:900}"; done; tail -80 test-unit.log; exit 1; }
           grep -E "Executed [0-9]+ tests" test-unit.log | tail -2
       - name: UI tests (screenshots)
+        timeout-minutes: 30
         run: |
           set -o pipefail
           xcodebuild -project NovaBoard.xcodeproj -scheme NovaBoard -derivedDataPath build/dd \
@@ -81,6 +84,9 @@ jobs:
       - name: Export screenshots
         if: always()
         run: |
+          mkdir -p shots
+          cp test-ui.log shots/test-ui.log 2>/dev/null || true
+          cp test-unit.log shots/test-unit.log 2>/dev/null || true
           [ -d build/ui.xcresult ] || exit 0
           mkdir -p shots/raw
           xcrun xcresulttool export attachments --path build/ui.xcresult --output-path shots/raw >/dev/null 2>&1 || true
