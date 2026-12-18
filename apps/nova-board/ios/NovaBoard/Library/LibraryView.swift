@@ -41,6 +41,7 @@ struct LibraryView: View {
         } detail: {
             detail
         }
+        .background(ExternalDisplayHost().frame(width: 1, height: 1).allowsHitTesting(false))
         .fullScreenCover(item: $opened) { rec in
             EditorScreen(record: rec)
                 .environmentObject(tools)

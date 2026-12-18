@@ -32,6 +32,9 @@
 | `NovaBoardTests` / `NovaBoardUITests` | اختبارات الوحدة والواجهة (لقطات شاشة بالعربية والفرنسية والإنجليزية) |
 | `scripts` | `make_strings.py` (الترجمات)، `make_icon.py` (الأيقونة)، `asc.py` (App Store Connect) |
 
+### الشاشة الخارجية على iPadOS 27
+حتى iPadOS 26 يسلّم النظام مشهد الشاشة الخارجية للتطبيق تلقائيًا. ابتداءً من iPadOS 27 يجب تسجيل «scene accessory» على متحكم عرض من الواجهة الرئيسية (`UISceneAccessory.externalNonInteractive` + `registerSceneAccessory`). التطبيق يفعل الأمرين: `ExternalDisplayAccessory` يسجّل عند توفر الواجهة (في المكتبة وفي المحرر)، والمسار القديم باقٍ للأنظمة الأقدم.
+
 ### كيف تعمل أقلام NOVA Board
 PencilKit لا يوفّر قلم خط عربي ولا نيون ولا ليزر. مع هذه الأقلام يتتبّع PencilKit اللمسة بحبر شبه شفاف (فيبقى زمن الاستجابة ورفض راحة اليد وقواعد التمرير كما هي)، وترسم طبقة NOVA Board الخط الحقيقي حيًّا؛ عند رفع القلم يُستبدل خط التتبع بخطوط PencilKit نهائية، فتعمل عليها الممحاة و Lasso والتراجع.
 

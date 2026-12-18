@@ -92,6 +92,7 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
     var onPencilSqueeze: (() -> Void)?
 
     private let tap = StrokeTapRecognizer()
+    private var externalDisplayRegistration: AnyObject?
     private(set) var tool = ToolSnapshot()
     private var suppressChanges = false
     private var needsFit = true
@@ -118,6 +119,7 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
         let pencil = UIPencilInteraction()
         pencil.delegate = self
         view.addInteraction(pencil)
+        externalDisplayRegistration = ExternalDisplayAccessory.register(on: self)
 
         apply(tool)
     }

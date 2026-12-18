@@ -204,6 +204,12 @@ final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
         let screen = windowScene.screen
         screen.overscanCompensation = .none
+        // Use the display's own preferred (native) mode when it is larger than the default one — up to 4K
+        // when the iPad, the cable and the screen allow it. Must be done before a window is attached.
+        if let preferred = screen.preferredMode, let current = screen.currentMode,
+           preferred.size.width * preferred.size.height > current.size.width * current.size.height {
+            screen.currentMode = preferred
+        }
         let w = UIWindow(windowScene: windowScene)
         w.rootViewController = AudienceViewController()
         w.isHidden = false
@@ -218,6 +224,45 @@ final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
         window = nil
         PresentationHub.shared.externalScreenChanged(nil)
     }
+}
+
+/// iPadOS 27 gives the external-display scene only to apps that register a "scene accessory" on a view
+/// controller of their main interface (earlier systems connect the scene by themselves). The API is looked up
+/// at run time so the same build works before and after iPadOS 27.
+enum ExternalDisplayAccessory {
+    /// Returns the registration, which the caller keeps for as long as the content should be offered.
+    static func register(on viewController: UIViewController) -> AnyObject? {
+        guard let found = NSClassFromString("UISceneAccessory") else { return nil }
+        let accessoryClass = found as AnyObject
+        let make = NSSelectorFromString("externalNonInteractiveSceneAccessoryWithConfiguration:")
+        let register = NSSelectorFromString("registerSceneAccessory:")
+        guard accessoryClass.responds(to: make), viewController.responds(to: register) else { return nil }
+        let configuration = UISceneConfiguration(name: "External Display", sessionRole: .windowExternalDisplayNonInteractive)
+        configuration.delegateClass = ExternalDisplaySceneDelegate.self
+        guard let accessory = accessoryClass.perform(make, with: configuration)?.takeUnretainedValue(),
+              let registration = viewController.perform(register, with: accessory)?.takeUnretainedValue() else { return nil }
+        if registration.responds(to: NSSelectorFromString("setEnabled:")) {
+            (registration as? NSObject)?.setValue(true, forKey: "enabled")
+        }
+        return registration
+    }
+}
+
+/// Invisible view controller that keeps the external display registered while the library is on screen.
+final class ExternalDisplayHostController: UIViewController {
+    private var registration: AnyObject?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        registration = ExternalDisplayAccessory.register(on: self)
+    }
+}
+
+struct ExternalDisplayHost: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> ExternalDisplayHostController { ExternalDisplayHostController() }
+    func updateUIViewController(_ vc: ExternalDisplayHostController, context: Context) {}
 }
 
 /// SwiftUI wrapper: the audience picture inside a window (extended-display setups) or as a live preview.
