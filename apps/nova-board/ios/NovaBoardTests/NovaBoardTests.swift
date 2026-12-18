@@ -809,14 +809,15 @@ final class LiveStudioTests: XCTestCase {
         try recorder.start(url: url, withAudio: false)
         XCTAssertFalse(recorder.hasAudio)
         let board = try XCTUnwrap(PixelBuffers.solid(width: 1312, height: 1080, color: .red))
-        for i in 0..<60 {
+        // The simulator encodes slowly, so the test stays short: one second of video.
+        for i in 0..<30 {
             recorder.append(board: board, camera: CameraFeed.demoBuffer, layout: .cameraLeft, nameTag: nil,
                             at: CMTime(value: CMTimeValue(i), timescale: 30))
             try await Task.sleep(nanoseconds: 30_000_000)
         }
         let ok = await withCheckedContinuation { c in recorder.finish { c.resume(returning: $0) } }
         XCTAssertTrue(ok)
-        XCTAssertGreaterThan(recorder.writtenFrames, 15)
+        XCTAssertGreaterThan(recorder.writtenFrames, 10)
 
         let asset = AVURLAsset(url: url)
         let tracks = try await asset.loadTracks(withMediaType: .video)
@@ -824,8 +825,8 @@ final class LiveStudioTests: XCTestCase {
         let size = try await tracks[0].load(.naturalSize)
         XCTAssertEqual(size, CGSize(width: 1920, height: 1080))
         let duration = try await asset.load(.duration)
-        XCTAssertGreaterThan(duration.seconds, 0.8)
-        XCTAssertLessThan(duration.seconds, 2.5)
+        XCTAssertGreaterThan(duration.seconds, 0.4)
+        XCTAssertLessThan(duration.seconds, 1.5)
 
         let generator = AVAssetImageGenerator(asset: asset)
         let frame = try await generator.image(at: CMTime(seconds: duration.seconds / 2, preferredTimescale: 600)).image
@@ -857,15 +858,15 @@ final class LiveStudioTests: XCTestCase {
                 try await Task.sleep(nanoseconds: 30_000_000)
             }
         }
-        try await feed(0..<30)
+        try await feed(0..<15)
         // Away from the app for ten seconds of clock time.
-        recorder.pause(at: CMTime(value: 30, timescale: 30))
-        recorder.resume(at: CMTime(value: 330, timescale: 30))
-        try await feed(330..<360)
+        recorder.pause(at: CMTime(value: 15, timescale: 30))
+        recorder.resume(at: CMTime(value: 315, timescale: 30))
+        try await feed(315..<330)
         let ok = await withCheckedContinuation { c in recorder.finish { c.resume(returning: $0) } }
         XCTAssertTrue(ok)
         let duration = try await AVURLAsset(url: url).load(.duration)
-        XCTAssertLessThan(duration.seconds, 3.5, "the ten-second gap is not in the file")
-        XCTAssertGreaterThan(duration.seconds, 1.0)
+        XCTAssertLessThan(duration.seconds, 2.5, "the ten-second gap is not in the file")
+        XCTAssertGreaterThan(duration.seconds, 0.6)
     }
 }

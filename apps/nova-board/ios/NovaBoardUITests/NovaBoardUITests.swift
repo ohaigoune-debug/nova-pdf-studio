@@ -294,6 +294,19 @@ final class NovaBoardUITests: XCTestCase {
         sleep(2)
     }
 
+    /// Finger stroke inside the page canvas, in canvas-relative coordinates (reliable in every orientation).
+    private func drawOnCanvas(_ app: XCUIApplication, from a: CGVector, to b: CGVector) {
+        let c = el(app, "editor-canvas")
+        c.coordinate(withNormalizedOffset: a).press(forDuration: 0.05, thenDragTo: c.coordinate(withNormalizedOffset: b))
+    }
+
+    private func snapScreen(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
     /// Broadcast mode: the camera beside the board in one 16:9 frame, the four layouts, and a recording of that frame.
     /// The simulator has no camera, so a drawn stand-in picture plays the camera's part.
     @MainActor
@@ -301,8 +314,6 @@ final class NovaBoardUITests: XCTestCase {
         let app = launch("ar", locale: "ar_DZ", extra: ["-novaboard.studio.name", "الدكتور حيقون أسامة", "-novaboard.studio.layout", "cameraLeft"])
         XCTAssertTrue(el(app, "notebook-card-0").waitForExistence(timeout: 15))
         openDemo(app)
-        XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(3)
         snap(app, "50-editor-with-studio-button")
 
         tap(app, "open-studio")
@@ -315,8 +326,9 @@ final class NovaBoardUITests: XCTestCase {
         // A page in the broadcast size fills the board area with no bars.
         tap(app, "studio-page-add")
         sleep(1)
+        XCTAssertEqual(el(app, "studio-page-counter").label, "2 / 5")
         tap(app, "pen-bold")
-        draw(app, from: CGVector(dx: 0.45, dy: 0.20), to: CGVector(dx: 0.85, dy: 0.24))
+        drawOnCanvas(app, from: CGVector(dx: 0.12, dy: 0.15), to: CGVector(dx: 0.88, dy: 0.20))
         sleep(1)
         snap(app, "52-studio-broadcast-page")
 
@@ -324,13 +336,13 @@ final class NovaBoardUITests: XCTestCase {
         tap(app, "studio-record")
         sleep(1)
         tap(app, "pen-calligraphy")
-        draw(app, from: CGVector(dx: 0.45, dy: 0.34), to: CGVector(dx: 0.80, dy: 0.44))
+        drawOnCanvas(app, from: CGVector(dx: 0.15, dy: 0.40), to: CGVector(dx: 0.80, dy: 0.55))
         tap(app, "pen-ballpoint")
-        draw(app, from: CGVector(dx: 0.50, dy: 0.52), to: CGVector(dx: 0.90, dy: 0.56))
-        sleep(2)
+        drawOnCanvas(app, from: CGVector(dx: 0.20, dy: 0.75), to: CGVector(dx: 0.85, dy: 0.80))
+        sleep(4)
         snap(app, "53-studio-recording")
         tap(app, "studio-record")
-        sleep(2)
+        sleep(3)
 
         for (i, title) in ["السبورة + أنا يمينًا", "أنا في دائرة صغيرة", "السبورة كاملة", "أنا يسارًا + السبورة"].enumerated() {
             tap(app, "studio-layout")
@@ -344,22 +356,27 @@ final class NovaBoardUITests: XCTestCase {
         // The recording is listed and plays back.
         tap(app, "studio-more")
         XCTAssertTrue(el(app, "recording-row-0").waitForExistence(timeout: 10), "the recording was not saved")
-        sleep(3)
+        sleep(4)
         snap(app, "58-studio-settings-and-recordings")
         tap(app, "recording-play-0")
         XCTAssertTrue(el(app, "recording-player-close").waitForExistence(timeout: 8))
-        sleep(3)
+        sleep(4)
         snap(app, "59-recording-playback")
         tap(app, "recording-player-close")
         sleep(1)
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.30)).tap()
+        el(app, "editor-canvas").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(1)
 
+        // Landscape is how a lesson is broadcast: the frame takes the full width.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        snap(app, "60-studio-landscape")
+        snapScreen("61-studio-landscape-screen")
         tap(app, "studio-exit")
         XCTAssertTrue(el(app, "open-studio").waitForExistence(timeout: 8))
         sleep(1)
-        snap(app, "60-back-to-the-editor")
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
+        snap(app, "62-back-to-the-editor")
     }
 }

@@ -157,7 +157,9 @@ struct StudioStrip: View {
                 }
             }
             .padding(.horizontal, 12)
-            .frame(width: geo.size.width, height: geo.size.height)
+            // A tall strip (portrait) keeps its tools right under the frame instead of far below it.
+            .padding(.top, geo.size.height > 200 ? 14 : 0)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: geo.size.height > 200 ? .top : .center)
         }
         .background(Color(hex: "#101A30"))
         .environment(\.colorScheme, .dark)
