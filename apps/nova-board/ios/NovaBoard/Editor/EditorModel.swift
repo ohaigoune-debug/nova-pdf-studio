@@ -179,6 +179,7 @@ final class EditorModel: ObservableObject {
         currentDrawing = store.loadDrawing(notebookID, page: p.id)
         canvas.load(page: p, drawing: currentDrawing, assets: assetsURL)
         hub.setContent(page: p, assets: assetsURL, drawing: currentDrawing)
+        if hub.spotlightOn { canvas.stack.overlay.setSpotlight(center: hub.spotlightCenter, radius: hub.spotlightRadius) }
         tools.adaptInk(toDarkPaper: p.background.isDark)
         ensureThumb(p)
     }

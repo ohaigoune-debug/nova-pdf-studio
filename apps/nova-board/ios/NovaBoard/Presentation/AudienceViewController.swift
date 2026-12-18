@@ -11,7 +11,7 @@ final class AudienceViewController: UIViewController {
 
     private let hub = PresentationHub.shared
     private let stage = UIView()
-    private let stack = PageStackView()
+    private var stack = PageStackView()
     private let blackoutView = UIView()
     private let idle = UILabel()
     private let frozenBadge = UILabel()
@@ -34,13 +34,7 @@ final class AudienceViewController: UIViewController {
         stage.clipsToBounds = true
         stage.backgroundColor = .black
         view.addSubview(stage)
-        stage.addSubview(stack)
-        stack.isUserInteractionEnabled = false
-        stack.canvas.isUserInteractionEnabled = false
-        stack.canvas.minimumZoomScale = 0.02
-        stack.canvas.maximumZoomScale = 80
-        stack.canvas.bouncesZoom = false
-        stack.overlay.spotlightDim = 0.86
+        installStack()
 
         blackoutView.backgroundColor = .black
         blackoutView.isHidden = true
@@ -94,6 +88,19 @@ final class AudienceViewController: UIViewController {
         relayout()
     }
 
+    /// A fresh PencilKit canvas for every page (see PageCanvasViewController.stack).
+    private func installStack() {
+        stack.removeFromSuperview()
+        stack = PageStackView(frame: stage.bounds)
+        stage.addSubview(stack)
+        stack.isUserInteractionEnabled = false
+        stack.canvas.isUserInteractionEnabled = false
+        stack.canvas.minimumZoomScale = 0.02
+        stack.canvas.maximumZoomScale = 80
+        stack.canvas.bouncesZoom = false
+        stack.overlay.spotlightDim = 0.86
+    }
+
     private func handle(_ change: PresentationHub.Change) {
         switch change {
         case .state:
@@ -134,6 +141,7 @@ final class AudienceViewController: UIViewController {
         }
         stage.isHidden = false
         idle.isHidden = true
+        installStack()
         stack.configure(page: content.page, assets: content.assets)
         stack.canvas.drawing = hub.drawing
         relayout()

@@ -208,6 +208,18 @@ final class NovaBoardUITests: XCTestCase {
         for _ in 0..<4 { tap(app, "zoom-in") }
         sleep(2)
         snap(app, "40-deep-zoom")
+        // Write with NOVA Board's own pens while zoomed in, then zoom out: the ink must be there at every zoom.
+        tap(app, "pen-neon")
+        draw(app, from: CGVector(dx: 0.30, dy: 0.80), to: CGVector(dx: 0.80, dy: 0.84))
+        tap(app, "pen-calligraphy")
+        draw(app, from: CGVector(dx: 0.30, dy: 0.88), to: CGVector(dx: 0.80, dy: 0.80))
+        sleep(1)
+        snap(app, "40b-drawn-while-zoomed")
+        tap(app, "zoom-fit")
+        sleep(2)
+        snap(app, "40c-zoomed-out-after-drawing")
+        for _ in 0..<4 { tap(app, "zoom-in") }
+        sleep(1)
         tap(app, "page-next")
         sleep(1)
         for _ in 0..<3 { tap(app, "zoom-in") }

@@ -79,7 +79,9 @@ enum LiveInkEvent {
 
 /// The teacher's page: PencilKit canvas with zoom, NOVA Board's own pens, Apple Pencil gestures.
 final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UIGestureRecognizerDelegate, UIPencilInteractionDelegate {
-    let stack = PageStackView()
+    /// Rebuilt for every page: a PencilKit canvas that is given another drawing and another zoom in the same
+    /// moment can keep showing tiles of the previous page, so each page gets a canvas of its own.
+    private(set) var stack = PageStackView()
     var canvas: PKCanvasView { stack.canvas }
 
     var onDrawingChanged: ((PKDrawing) -> Void)?
@@ -105,21 +107,13 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
         super.viewDidLoad()
         view.backgroundColor = Brand.workspace
         view.accessibilityIdentifier = "editor-canvas"
-        stack.frame = view.bounds
-        stack.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(stack)
-
-        canvas.delegate = self
-        canvas.alwaysBounceVertical = true
-        canvas.alwaysBounceHorizontal = true
-
         tap.delegate = self
         tap.cancelsTouchesInView = false
         tap.delaysTouchesBegan = false
         tap.delaysTouchesEnded = false
         tap.onPencil = { [weak self] in self?.onPencilDetected?() }
         tap.onStroke = { [weak self] phase, samples in self?.strokeEvent(phase, samples) }
-        canvas.addGestureRecognizer(tap)
+        attachStack()
 
         let pencil = UIPencilInteraction()
         pencil.delegate = self
@@ -130,8 +124,29 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
 
     // MARK: Page
 
+    private func attachStack() {
+        stack.frame = view.bounds
+        stack.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.insertSubview(stack, at: 0)
+        canvas.delegate = self
+        canvas.alwaysBounceVertical = true
+        canvas.alwaysBounceHorizontal = true
+        canvas.addGestureRecognizer(tap)
+    }
+
+    private func replaceStack() {
+        canvas.delegate = nil
+        canvas.removeGestureRecognizer(tap)
+        stack.removeFromSuperview()
+        stack = PageStackView(frame: view.bounds)
+        attachStack()
+        strokeStyle = nil
+        apply(tool)
+    }
+
     func load(page: BoardPage, drawing: PKDrawing, assets: URL?) {
         loadViewIfNeeded()
+        replaceStack()
         suppressChanges = true
         stack.configure(page: page, assets: assets)
         canvas.drawing = StrokeFX.withoutGhosts(drawing)

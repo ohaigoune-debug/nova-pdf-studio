@@ -207,7 +207,8 @@ struct PenSettingsView: View {
 
             StrokeSample(pen: tools.pen)
                 .frame(height: 54)
-                .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .background(tools.pen.uiColor.luminance > 0.6 ? Color(hex: "#14161A") : Color.white, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.3), lineWidth: 1))
 
             row(L("السماكة"), value: String(format: "%.0f", tools.pen.width)) {
                 Slider(value: $tools.pen.width, in: kind.widthRange)
