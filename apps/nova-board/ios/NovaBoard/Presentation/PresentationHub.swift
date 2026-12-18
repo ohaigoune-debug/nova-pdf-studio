@@ -57,6 +57,7 @@ final class PresentationHub: ObservableObject {
     enum Change {
         case content
         case drawing
+        case elements
         case layout
         case state
         case live(LiveInkEvent)
@@ -99,6 +100,12 @@ final class PresentationHub: ObservableObject {
     func updateDrawing(_ d: PKDrawing) {
         drawing = StrokeFX.withoutGhosts(d)
         changes.send(.drawing)
+    }
+
+    func updateElements(_ elements: [BoardElement]) {
+        guard content != nil else { return }
+        content?.page.elements = elements
+        changes.send(.elements)
     }
 
     func updateViewport(_ r: CGRect) {

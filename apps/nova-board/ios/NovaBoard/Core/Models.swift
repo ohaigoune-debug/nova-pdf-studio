@@ -114,6 +114,29 @@ enum UIColorLuminance {
     }
 }
 
+/// An image or a sticker placed on a page (under the ink, so the teacher can write over it).
+struct BoardElement: Codable, Identifiable, Equatable {
+    enum Kind: String, Codable { case image, sticker }
+
+    var id: UUID = UUID()
+    var kind: Kind
+    /// Unrotated frame, in page coordinates.
+    var x: Double
+    var y: Double
+    var width: Double
+    var height: Double
+    /// Radians, around the centre.
+    var rotation: Double = 0
+    /// Image file name inside the notebook's assets folder.
+    var asset: String? = nil
+    /// Sticker identifier (see StickerCatalog).
+    var sticker: String? = nil
+    var locked: Bool = false
+
+    var frame: CGRect { CGRect(x: x, y: y, width: width, height: height) }
+    var center: CGPoint { CGPoint(x: x + width / 2, y: y + height / 2) }
+}
+
 struct BoardPage: Codable, Identifiable, Equatable {
     var id: UUID = UUID()
     var width: Double
@@ -123,8 +146,24 @@ struct BoardPage: Codable, Identifiable, Equatable {
     var notes: String = ""
     var isHidden: Bool = false
     var deletedAt: Date? = nil
+    var elements: [BoardElement] = []
 
     var size: CGSize { CGSize(width: width, height: height) }
+
+    enum CodingKeys: String, CodingKey { case id, width, height, background, notes, isHidden, deletedAt, elements }
+
+    /// Tolerant decoding: notebooks saved by earlier builds have no `elements`.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        width = try c.decode(Double.self, forKey: .width)
+        height = try c.decode(Double.self, forKey: .height)
+        background = try c.decode(BackgroundSpec.self, forKey: .background)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        isHidden = try c.decodeIfPresent(Bool.self, forKey: .isHidden) ?? false
+        deletedAt = try c.decodeIfPresent(Date.self, forKey: .deletedAt)
+        elements = try c.decodeIfPresent([BoardElement].self, forKey: .elements) ?? []
+    }
 
     init(format: PageFormat, background: BackgroundSpec) {
         self.width = format.width

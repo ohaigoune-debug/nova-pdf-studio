@@ -172,6 +172,109 @@ enum StrokeFX {
         return PKStroke(ink: PKInk(.pen, color: color), path: PKStrokePath(controlPoints: cps, creationDate: Date()))
     }
 
+    // MARK: Line-style pens (highlighter, wavy, dashed, dotted, arrow)
+
+    /// How strong the highlighter is at full opacity: see-through on paper and on a blackboard alike.
+    static let highlighterAlpha: CGFloat = 0.42
+
+    /// A stroke drawn almost straight becomes exactly straight (neat underlines and highlights).
+    static func straightened(_ pts: [CGPoint]) -> [CGPoint] {
+        guard pts.count >= 2, let a = pts.first, let b = pts.last else { return pts }
+        let chord = a.distance(to: b)
+        let length = ShapeRecognizer.pathLength(pts)
+        guard chord > 24, chord > 0.9 * length else { return pts }
+        let dev = pts.map { ShapeRecognizer.distance($0, toSegment: a, b) }.max() ?? 0
+        guard dev < max(7, 0.05 * chord) else { return pts }
+        let (sa, sb) = ShapeRecognizer.snapLine(a, b)
+        return ShapeRecognizer.segment(sa, sb, step: 3)
+    }
+
+    /// Points every `step` along the path.
+    static func resampled(_ pts: [CGPoint], step: CGFloat) -> [CGPoint] {
+        guard pts.count >= 2, step > 0 else { return pts }
+        var out = [pts[0]]
+        var carry: CGFloat = 0
+        for i in 1..<pts.count {
+            let a = pts[i - 1], b = pts[i]
+            let d = a.distance(to: b)
+            guard d > 0.0001 else { continue }
+            var t = step - carry
+            while t <= d {
+                out.append(CGPoint(x: a.x + (b.x - a.x) * t / d, y: a.y + (b.y - a.y) * t / d))
+                t += step
+            }
+            carry = d - (t - step)
+        }
+        if let last = pts.last, let l = out.last, l.distance(to: last) > 0.5 { out.append(last) }
+        return out
+    }
+
+    /// The pieces to draw for a line-style pen. Shared by the live preview and the committed ink.
+    static func polylines(_ kind: PenKind, points raw: [CGPoint], width w: CGFloat) -> [[CGPoint]] {
+        guard !raw.isEmpty else { return [] }
+        let base = straightened(StrokeGeometry.smooth(raw, amount: 0.5))
+        switch kind {
+        case .highlighter:
+            return [base]
+
+        case .wavy:
+            let pts = resampled(base, step: 3)
+            guard pts.count >= 3 else { return [base] }
+            let amplitude = max(5, w * 1.5), wavelength = max(26, w * 7)
+            let total = CGFloat(pts.count - 1) * 3
+            var out: [CGPoint] = []
+            for i in pts.indices {
+                let a = pts[max(0, i - 1)], b = pts[min(pts.count - 1, i + 1)]
+                let d = max(a.distance(to: b), 0.0001)
+                let nx = -(b.y - a.y) / d, ny = (b.x - a.x) / d
+                let s = CGFloat(i) * 3
+                let envelope = min(1, s / (wavelength / 2), (total - s) / (wavelength / 2))
+                let off = amplitude * sin(2 * .pi * s / wavelength) * max(0, envelope)
+                out.append(CGPoint(x: pts[i].x + nx * off, y: pts[i].y + ny * off))
+            }
+            return [out]
+
+        case .dashed:
+            let pts = resampled(base, step: 2)
+            let dash = max(14, w * 4), period = dash + max(10, w * 2.6)
+            var out: [[CGPoint]] = []
+            var current: [CGPoint] = []
+            for i in pts.indices {
+                let s = CGFloat(i) * 2
+                if s.truncatingRemainder(dividingBy: period) < dash {
+                    current.append(pts[i])
+                } else if !current.isEmpty {
+                    if current.count >= 2 { out.append(current) }
+                    current = []
+                }
+            }
+            if current.count >= 2 { out.append(current) }
+            return out.isEmpty ? [base] : out
+
+        case .dotted:
+            let gap = max(10, w * 2.6)
+            return resampled(base, step: gap).map { [$0, CGPoint(x: $0.x + 0.4, y: $0.y)] }
+
+        case .arrow:
+            guard base.count >= 2, let tip = base.last else { return [base] }
+            let head = max(20, w * 4.5)
+            // Direction of the last stretch of the stroke.
+            var back = base[base.count - 2]
+            for p in base.reversed() where p.distance(to: tip) >= min(head, ShapeRecognizer.pathLength(base) * 0.5) {
+                back = p
+                break
+            }
+            let angle = atan2(tip.y - back.y, tip.x - back.x)
+            let spread: CGFloat = 0.48
+            let l = CGPoint(x: tip.x - cos(angle - spread) * head, y: tip.y - sin(angle - spread) * head)
+            let r = CGPoint(x: tip.x - cos(angle + spread) * head, y: tip.y - sin(angle + spread) * head)
+            return [base, ShapeRecognizer.segment(l, tip, step: 3), ShapeRecognizer.segment(r, tip, step: 3)]
+
+        default:
+            return [base]
+        }
+    }
+
     static func uniform(_ pts: [CGPoint], width: CGFloat, color: UIColor, opacity: CGFloat) -> PKStroke? {
         makeStroke(pts, widths: Array(repeating: width, count: pts.count), color: color, opacity: opacity)
     }
@@ -199,6 +302,12 @@ enum StrokeFX {
                 uniform(pts, width: w * 2.0, color: color, opacity: 0.22),
                 uniform(pts, width: w * 0.8, color: color.mixed(with: .white, 0.7), opacity: 1)
             ].compactMap { $0 }
+        case .highlighter:
+            return polylines(.highlighter, points: pts, width: CGFloat(pen.width))
+                .compactMap { uniform($0, width: CGFloat(pen.width), color: color, opacity: opacity * highlighterAlpha) }
+        case .wavy, .dashed, .dotted, .arrow:
+            return polylines(pen.kind, points: pts, width: CGFloat(pen.width))
+                .compactMap { uniform($0, width: CGFloat(pen.width), color: color, opacity: opacity) }
         case .geometric:
             let w = CGFloat(pen.width)
             if let shape = ShapeRecognizer.recognize(pts) {

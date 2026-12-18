@@ -68,11 +68,13 @@ struct ToolPalette: View {
     @State private var settingsKind: PenKind?
     @State private var showColors = false
     @State private var showEraser = false
+    @State private var showAllPens = false
 
     var body: some View {
         let stackLayout = vertical ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 3))
         let count = CGFloat(PenKind.allCases.count + tools.favorites.count)
         stackLayout {
+            allPensButton
             ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
                 stackLayout {
                     ForEach(tools.favorites) { fav in favoriteButton(fav) }
@@ -87,6 +89,52 @@ struct ToolPalette: View {
             toolButton(.eraserPartial, "eraser", L("ممحاة جزئية"))
             toolButton(.eraserStroke, "eraser.line.dashed", L("ممحاة الخط الكامل"))
             toolButton(.lasso, "lasso", L("تحديد وتحريك"))
+            toolButton(.select, "arrow.up.and.down.and.arrow.left.and.right", L("تحريك الصور والملصقات"))
+        }
+    }
+
+    /// Every pen with its name — the palette itself only shows icons.
+    private var allPensButton: some View {
+        Button {
+            showAllPens = true
+        } label: {
+            Image(systemName: "square.grid.2x2.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: 40, height: 34)
+                .foregroundStyle(Brand.blue)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("كل الأقلام"))
+        .accessibilityIdentifier("all-pens")
+        .popover(isPresented: $showAllPens) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L("كل الأقلام")).font(.headline)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                        ForEach(PenKind.allCases) { kind in
+                            let selected = tools.active == .pen && tools.pen.kind == kind
+                            Button {
+                                tools.select(kind)
+                                showAllPens = false
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: kind.symbol).frame(width: 24)
+                                    Text(kind.title).font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 10)
+                                .frame(height: 42)
+                                .foregroundStyle(selected ? Color.white : Color.primary)
+                                .background(selected ? Brand.blue : Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("allpens-\(kind.rawValue)")
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .frame(width: 400, height: 470)
         }
     }
 
@@ -292,7 +340,14 @@ struct StrokeSample: View {
                 ctx.stroke(line, with: .color(color.opacity(0.25)), style: StrokeStyle(lineWidth: w * 2, lineCap: .round))
                 ctx.stroke(line, with: .color(Color(pen.uiColor.mixed(with: .white, 0.7))), style: StrokeStyle(lineWidth: w * 0.8, lineCap: .round))
             case .highlighter:
-                ctx.stroke(Path(StrokeGeometry.centerLine(pts)), with: .color(color.opacity(pen.opacity * 0.45)), style: StrokeStyle(lineWidth: w, lineCap: .butt))
+                ctx.stroke(Path(StrokeGeometry.centerLine(pts)), with: .color(color.opacity(pen.opacity * 0.42)), style: StrokeStyle(lineWidth: w, lineCap: .round))
+            case .wavy, .dashed, .dotted, .arrow:
+                let flat = pts.map { CGPoint(x: $0.x, y: size.height / 2) }
+                for line in StrokeFX.polylines(pen.kind, points: flat, width: w) where !line.isEmpty {
+                    var path = Path()
+                    path.addLines(line)
+                    ctx.stroke(path, with: .color(color.opacity(pen.opacity)), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
+                }
             default:
                 ctx.stroke(Path(StrokeGeometry.centerLine(pts)), with: .color(color.opacity(pen.kind.supportsOpacity ? pen.opacity : 1)),
                            style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))

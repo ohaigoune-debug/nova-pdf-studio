@@ -30,6 +30,8 @@ targets:
         LSApplicationCategoryType: public.app-category.education
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
+        LSSupportsOpeningDocumentsInPlace: false
+        NSCameraUsageDescription: يستخدم NOVA Board الكاميرا لالتقاط صورة وإدراجها في صفحة الدرس.
         UILaunchScreen:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:

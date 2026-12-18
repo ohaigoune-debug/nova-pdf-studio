@@ -134,6 +134,128 @@ final class StrokeFXTests: XCTestCase {
     }
 }
 
+final class LinePenTests: XCTestCase {
+    private let line = linePoints(CGPoint(x: 100, y: 300), CGPoint(x: 700, y: 304), n: 120)
+
+    func testDashedLineIsCutIntoDashes() {
+        let dashes = StrokeFX.polylines(.dashed, points: line, width: 5)
+        XCTAssertGreaterThan(dashes.count, 8)
+        // An almost straight stroke is straightened: every dash lies on one horizontal line.
+        let ys = dashes.flatMap { $0 }.map(\.y)
+        XCTAssertEqual(ys.min()!, ys.max()!, accuracy: 0.01)
+        let ghost = ghostStroke(line)
+        XCTAssertEqual(StrokeFX.transform(ghost, pen: .standard(.dashed)).count, StrokeFX.polylines(.dashed, points: StrokeFX.samples(ghost).map(\.p), width: 5).count)
+    }
+
+    func testDottedLine() {
+        let dots = StrokeFX.polylines(.dotted, points: line, width: 6)
+        XCTAssertGreaterThan(dots.count, 20)
+        XCTAssertTrue(dots.allSatisfy { $0.count == 2 })
+    }
+
+    func testWavyLineSwingsAroundTheStroke() {
+        let wave = StrokeFX.polylines(.wavy, points: line, width: 5)
+        XCTAssertEqual(wave.count, 1)
+        let ys = wave[0].map(\.y)
+        let base = (ys.first! + ys.last!) / 2
+        XCTAssertGreaterThan(ys.max()! - base, 5)
+        XCTAssertGreaterThan(base - ys.min()!, 5)
+        XCTAssertEqual(ys.first!, base, accuracy: 1.5) // the wave starts and ends on the line
+    }
+
+    func testArrowHasBodyAndTwoHeadStrokesMeetingAtTheTip() {
+        let parts = StrokeFX.polylines(.arrow, points: line, width: 6)
+        XCTAssertEqual(parts.count, 3)
+        let tip = parts[0].last!
+        XCTAssertEqual(parts[1].last!.x, tip.x, accuracy: 0.01)
+        XCTAssertEqual(parts[2].last!.x, tip.x, accuracy: 0.01)
+        XCTAssertLessThan(parts[1].first!.x, tip.x) // the head points back along the stroke
+        XCTAssertEqual(StrokeFX.transform(ghostStroke(line), pen: .standard(.arrow)).count, 3)
+    }
+
+    func testHighlighterIsOneSeeThroughStroke() {
+        let out = StrokeFX.transform(ghostStroke(line), pen: .standard(.highlighter))
+        XCTAssertEqual(out.count, 1)
+        XCTAssertFalse(StrokeFX.isGhost(out[0]))
+        let opacity = out[0].path.first?.opacity ?? 1
+        XCTAssertLessThan(opacity, 0.6)
+        XCTAssertGreaterThan(opacity, 0.2)
+    }
+
+    func testCurvedStrokesAreNotStraightened() {
+        var curve: [CGPoint] = []
+        for i in 0...100 {
+            let t = CGFloat(i) / 100
+            curve.append(CGPoint(x: 100 + t * 500, y: 300 + sin(t * .pi) * 160))
+        }
+        let out = StrokeFX.straightened(curve)
+        XCTAssertGreaterThan(out.map(\.y).max()! - 300, 100)
+    }
+}
+
+final class ElementTests: XCTestCase {
+    func testPagesSavedByTheFirstBuildStillOpen() throws {
+        // Build 4 wrote pages without an "elements" key.
+        let json = """
+        {"id":"7F1C2E7A-0C61-4C0B-9E42-6E6D1B2C3D4E","width":1920,"height":1080,"notes":"n","isHidden":false,
+         "background":{"kind":"blank","paperHex":"#14161A","lineIntensity":0.5,"spacing":54,"rtl":true,"pdfPage":0}}
+        """
+        let page = try JSONDecoder().decode(BoardPage.self, from: Data(json.utf8))
+        XCTAssertEqual(page.notes, "n")
+        XCTAssertTrue(page.elements.isEmpty)
+        var copy = page
+        copy.elements = [BoardElement(kind: .sticker, x: 10, y: 20, width: 100, height: 100, sticker: StickerCatalog.emojiID("⭐️"))]
+        let back = try JSONDecoder().decode(BoardPage.self, from: JSONEncoder().encode(copy))
+        XCTAssertEqual(back, copy)
+    }
+
+    func testStickersRender() {
+        let star = StickerRenderer.image(StickerCatalog.emojiID("⭐️"))
+        XCTAssertEqual(star.size, CGSize(width: 256, height: 256))
+        let badge = StickerCatalog.badgeID(text: "مهم", hex: "#E0483A")
+        XCTAssertGreaterThan(StickerRenderer.aspect(badge), 1.3)
+        XCTAssertEqual(StickerRenderer.image(badge).size.height, 256)
+    }
+
+    func testImagesAreBoundedAndKeepTransparency() throws {
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        fmt.opaque = false
+        let big = UIGraphicsImageRenderer(size: CGSize(width: 4000, height: 2000), format: fmt).image { ctx in
+            UIColor.red.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 2000, height: 2000))
+        }
+        let prepared = try XCTUnwrap(ImageImport.prepare(try XCTUnwrap(big.pngData())))
+        XCTAssertEqual(prepared.size.width, 2560, accuracy: 1)
+        XCTAssertEqual(prepared.size.height, 1280, accuracy: 1)
+        XCTAssertEqual(prepared.ext, "png")
+        let opaque = try XCTUnwrap(ImageImport.prepare(try XCTUnwrap(big.jpegData(compressionQuality: 0.8))))
+        XCTAssertEqual(opaque.ext, "jpg")
+        XCTAssertNil(ImageImport.prepare(Data("not an image".utf8)))
+    }
+
+    func testPageWithElementsRendersAndExports() throws {
+        let store = tempStore()
+        var doc = try store.create(title: "E", format: .wide, background: .paper)
+        doc.pages[0].elements = [
+            BoardElement(kind: .sticker, x: 200, y: 200, width: 300, height: 300, rotation: 0.4, sticker: StickerCatalog.emojiID("✅")),
+            BoardElement(kind: .image, x: 600, y: 200, width: 300, height: 300, asset: "missing.png")
+        ]
+        try store.save(doc)
+        let img = PageRenderer.image(page: doc.pages[0], drawing: nil, assets: store.assetsURL(doc.id), maxDimension: 480)
+        XCTAssertEqual(img.size.width, 480)
+        // The sticker is really drawn: the page is no longer plain white there.
+        let cg = try XCTUnwrap(img.cgImage)
+        let data = try XCTUnwrap(cg.dataProvider?.data) as Data
+        let bpr = cg.bytesPerRow, x = 87, y = 87 // centre of the sticker at this scale
+        let pixel = [data[y * bpr + x * 4], data[y * bpr + x * 4 + 1], data[y * bpr + x * 4 + 2]]
+        XCTAssertFalse(pixel.allSatisfy { $0 > 245 }, "sticker missing at its position: \(pixel)")
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("el-\(UUID().uuidString).pdf")
+        try PageRenderer.exportPDF(doc: doc, store: store, includeInk: true, includeHidden: true, to: out)
+        XCTAssertEqual(CGPDFDocument(out as CFURL)?.numberOfPages, 1)
+    }
+}
+
 final class DocumentStoreTests: XCTestCase {
     func testCreateSaveReloadDrawing() throws {
         let store = tempStore()
@@ -358,6 +480,48 @@ final class EditorModelTests: XCTestCase {
         model.canvas.canvasViewDrawingDidChange(model.canvas.canvas)
         XCTAssertEqual(model.canvas.drawing.strokes.count, 1)
         model.close()
+    }
+
+    func testStickersAndImagesOnAPage() throws {
+        let (model, store, _) = try makeModel()
+        model.insertSticker(StickerCatalog.emojiID("⭐️"))
+        XCTAssertEqual(model.page.elements.count, 1)
+        XCTAssertEqual(model.tools.active, .select)
+        XCTAssertEqual(model.selectedElementID, model.page.elements[0].id)
+        let pageRect = CGRect(origin: .zero, size: model.page.size)
+        XCTAssertTrue(pageRect.contains(model.page.elements[0].frame))
+        XCTAssertEqual(model.hub.content?.page.elements.count, 1, "the audience must see the sticker")
+
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 800, height: 400), format: fmt).image { ctx in
+            UIColor.blue.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 800, height: 400))
+        }
+        model.insertImage(data: try XCTUnwrap(picture.jpegData(compressionQuality: 0.9)))
+        XCTAssertEqual(model.page.elements.count, 2)
+        let image = model.page.elements[1]
+        XCTAssertEqual(image.width / image.height, 2, accuracy: 0.01)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.assetsURL(model.notebookID).appendingPathComponent(try XCTUnwrap(image.asset)).path))
+
+        model.duplicateSelectedElement()
+        XCTAssertEqual(model.page.elements.count, 3)
+        model.moveSelectedElement(toFront: false)
+        XCTAssertEqual(model.page.elements[0].id, model.selectedElementID)
+        model.toggleLockSelectedElement()
+        XCTAssertTrue(model.page.elements[0].locked)
+        model.deleteSelectedElement()
+        XCTAssertEqual(model.page.elements.count, 2)
+
+        model.insertImage(data: Data("broken".utf8))
+        XCTAssertNotNil(model.lastError)
+        XCTAssertEqual(model.page.elements.count, 2)
+
+        // Elements belong to their page and survive closing.
+        model.go(to: 1)
+        XCTAssertTrue(model.page.elements.isEmpty)
+        model.close()
+        XCTAssertEqual(try store.load(model.notebookID).pages[0].elements.count, 2)
     }
 
     func testBoardPageAndBackgroundChange() throws {

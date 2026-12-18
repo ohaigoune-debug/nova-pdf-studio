@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -56,6 +57,11 @@ struct EditorView: View {
     @State private var shared: SharedFile?
     @State private var exporting = false
     @State private var importingPDF = false
+    @State private var importingImage = false
+    @State private var pickingPhoto = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showCamera = false
+    @State private var showStickers = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,6 +77,10 @@ struct EditorView: View {
                     CanvasHost(controller: model.canvas)
                     PaletteDock(tools: tools)
                     zoomControls
+                    if tools.active == .select { elementBar }
+                }
+                .fileImporter(isPresented: $importingImage, allowedContentTypes: [.image]) { result in
+                    if case .success(let url) = result { model.insertImage(from: url) }
                 }
                 if showPresenter {
                     Divider()
@@ -83,6 +93,31 @@ struct EditorView: View {
         .ignoresSafeArea(.keyboard)
         .sheet(isPresented: $showBackgrounds) { BackgroundPicker(model: model) }
         .sheet(item: $shared) { file in ActivityView(items: [file.url]) }
+        .sheet(isPresented: $showStickers) {
+            StickerPicker { id in
+                showStickers = false
+                model.insertSticker(id)
+            }
+        }
+        .photosPicker(isPresented: $pickingPhoto, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    model.insertImage(data: data)
+                } else {
+                    model.lastError = L("تعذّر إدراج الصورة.")
+                }
+                photoItem = nil
+            }
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker { image in
+                showCamera = false
+                if let data = image?.jpegData(compressionQuality: 0.92) { model.insertImage(data: data) }
+            }
+            .ignoresSafeArea()
+        }
         .fileImporter(isPresented: $importingPDF, allowedContentTypes: [.pdf]) { result in
             if case .success(let url) = result { model.importPDFPages(from: url) }
         }
@@ -150,6 +185,18 @@ struct EditorView: View {
 
             barButton("rectangle.fill.badge.plus", L("سبورة جديدة"), id: "board-new") { model.addBoardPage() }
                 .keyboardShortcut("b", modifiers: .command)
+
+            Menu {
+                Button { pickingPhoto = true } label: { Label(L("صورة من المعرض"), systemImage: "photo.on.rectangle") }
+                Button { importingImage = true } label: { Label(L("صورة من الملفات"), systemImage: "folder") }
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    Button { showCamera = true } label: { Label(L("التقاط صورة بالكاميرا"), systemImage: "camera") }
+                }
+                Button { showStickers = true } label: { Label(L("ملصقات"), systemImage: "face.smiling") }
+            } label: {
+                barIcon("photo.badge.plus", L("إدراج صورة أو ملصق"))
+            }
+            .accessibilityIdentifier("insert-menu")
 
             Divider().frame(height: 22)
 
@@ -221,6 +268,47 @@ struct EditorView: View {
         .help(title)
     }
 
+    // MARK: Images and stickers
+
+    /// Shown while the move tool is active: actions on the selected image or sticker.
+    private var elementBar: some View {
+        HStack(spacing: 4) {
+            if let e = model.selectedElement {
+                elementButton("plus.square.on.square", L("تكرار"), id: "element-duplicate") { model.duplicateSelectedElement() }
+                elementButton("square.3.layers.3d.top.filled", L("إلى الأمام"), id: "element-front") { model.moveSelectedElement(toFront: true) }
+                elementButton("square.3.layers.3d.bottom.filled", L("إلى الخلف"), id: "element-back") { model.moveSelectedElement(toFront: false) }
+                elementButton(e.locked ? "lock.fill" : "lock.open", e.locked ? L("فك القفل") : L("قفل الموضع"), id: "element-lock") { model.toggleLockSelectedElement() }
+                elementButton("trash", L("حذف"), id: "element-delete") { model.deleteSelectedElement() }
+                    .foregroundStyle(.red)
+            } else {
+                Text(L("اضغط صورة أو ملصقًا لتحديده، ثم اسحبه لتحريكه"))
+                    .font(.subheadline)
+                    .padding(.horizontal, 10)
+            }
+            Divider().frame(height: 22)
+            Button {
+                tools.active = .pen
+            } label: {
+                Text(L("تم — العودة إلى الكتابة")).font(.subheadline.weight(.semibold)).padding(.horizontal, 10).frame(height: 36)
+            }
+            .accessibilityIdentifier("element-done")
+        }
+        .padding(5)
+        .background(Color(Brand.panel), in: Capsule())
+        .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
+        .padding(.top, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func elementButton(_ symbol: String, _ title: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).frame(width: 40, height: 36)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(id)
+    }
+
     // MARK: Zoom
 
     private var zoomControls: some View {
@@ -240,5 +328,78 @@ struct EditorView: View {
         .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: tools.dock == .bottom ? .topTrailing : .bottomTrailing)
+    }
+}
+
+/// Sticker library: emoji and word badges.
+struct StickerPicker: View {
+    var onPick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(L("كلمات")).font(.headline)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                        ForEach(Array(StickerCatalog.badges.enumerated()), id: \.offset) { index, badge in
+                            let id = StickerCatalog.badgeID(text: badge.text, hex: badge.hex)
+                            Button { onPick(id) } label: {
+                                Image(uiImage: StickerRenderer.image(id)).resizable().scaledToFit().frame(height: 54)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(badge.text)
+                            .accessibilityIdentifier("sticker-badge-\(index)")
+                        }
+                    }
+                    Text(L("رموز")).font(.headline)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 10)], spacing: 10) {
+                        ForEach(Array(StickerCatalog.emojis.enumerated()), id: \.offset) { index, emoji in
+                            Button { onPick(StickerCatalog.emojiID(emoji)) } label: {
+                                Text(emoji).font(.system(size: 40)).frame(width: 64, height: 64)
+                                    .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("sticker-emoji-\(index)")
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .navigationTitle(L("ملصقات"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L("إغلاق")) { dismiss() } }
+            }
+        }
+    }
+}
+
+/// Takes one photo with the camera.
+struct CameraPicker: UIViewControllerRepresentable {
+    var onDone: (UIImage?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onDone: onDone) }
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ vc: UIImagePickerController, context: Context) {}
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let onDone: (UIImage?) -> Void
+        init(onDone: @escaping (UIImage?) -> Void) { self.onDone = onDone }
+
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            onDone(info[.originalImage] as? UIImage)
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            onDone(nil)
+        }
     }
 }

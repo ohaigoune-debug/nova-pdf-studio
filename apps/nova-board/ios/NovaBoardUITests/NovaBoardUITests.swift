@@ -107,6 +107,61 @@ final class NovaBoardUITests: XCTestCase {
         snap(app, "11-library-after")
     }
 
+    /// Line-style pens, the list of all pens, stickers and moving them.
+    @MainActor
+    func testLinePensAndStickers() throws {
+        let app = launch("ar", locale: "ar_DZ")
+        XCTAssertTrue(el(app, "notebook-card-0").waitForExistence(timeout: 15))
+        openDemo(app)
+        tap(app, "page-next") // white maths page
+
+        tap(app, "all-pens")
+        XCTAssertTrue(el(app, "allpens-wavy").waitForExistence(timeout: 5))
+        snap(app, "50-all-pens")
+        tap(app, "allpens-wavy")
+        draw(app, from: CGVector(dx: 0.20, dy: 0.40), to: CGVector(dx: 0.60, dy: 0.405))
+        for (kind, y) in [("dashed", 0.45), ("dotted", 0.50), ("arrow", 0.55), ("highlighter", 0.60)] {
+            tap(app, "all-pens")
+            tap(app, "allpens-\(kind)")
+            draw(app, from: CGVector(dx: 0.20, dy: y), to: CGVector(dx: 0.60, dy: y + 0.004))
+        }
+        // A slanted arrow.
+        tap(app, "all-pens")
+        tap(app, "allpens-arrow")
+        draw(app, from: CGVector(dx: 0.65, dy: 0.62), to: CGVector(dx: 0.85, dy: 0.42))
+        sleep(1)
+        snap(app, "51-line-pens")
+
+        // Stickers: a word badge, then an emoji; move one and write over it.
+        tap(app, "insert-menu")
+        let stickers = app.buttons["ملصقات"]
+        XCTAssertTrue(stickers.waitForExistence(timeout: 5))
+        stickers.tap()
+        XCTAssertTrue(el(app, "sticker-badge-0").waitForExistence(timeout: 5))
+        snap(app, "52-sticker-library")
+        tap(app, "sticker-badge-0")
+        XCTAssertTrue(el(app, "element-delete").waitForExistence(timeout: 5))
+        sleep(1)
+        snap(app, "53-sticker-selected")
+        // Drag it up and to the side.
+        draw(app, from: CGVector(dx: 0.50, dy: 0.528), to: CGVector(dx: 0.78, dy: 0.66))
+        tap(app, "element-duplicate")
+        tap(app, "insert-menu")
+        stickers.tap()
+        tap(app, "sticker-emoji-0")
+        sleep(1)
+        snap(app, "54-stickers-moved")
+        tap(app, "element-done")
+        tap(app, "pen-ballpoint")
+        draw(app, from: CGVector(dx: 0.40, dy: 0.50), to: CGVector(dx: 0.60, dy: 0.56))
+        tap(app, "toggle-presenter")
+        sleep(2)
+        snap(app, "55-stickers-on-audience")
+        tap(app, "toggle-pages")
+        sleep(2)
+        snap(app, "56-stickers-in-thumbnails")
+    }
+
     @MainActor
     func testPresenterModes() throws {
         let app = launch("ar", locale: "ar_DZ")

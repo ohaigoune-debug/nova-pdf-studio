@@ -136,6 +136,14 @@ final class DocumentStore {
         return name
     }
 
+    /// Writes data as a new asset of the notebook and returns its stored name.
+    func saveAsset(_ data: Data, notebook id: UUID, prefix: String, ext: String) throws -> String {
+        try ensureFolders(id)
+        let name = "\(prefix)-\(UUID().uuidString.prefix(8)).\(ext)"
+        try data.write(to: assetsURL(id).appendingPathComponent(name), options: .atomic)
+        return name
+    }
+
     /// Copies a PDF into the notebook and returns one page per PDF page, each using that page as a fixed background.
     func importPDF(from src: URL, notebook id: UUID) throws -> [BoardPage] {
         let name = try importAsset(from: src, notebook: id, prefix: "pdf")

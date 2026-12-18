@@ -192,9 +192,7 @@ final class InkOverlayView: UIView {
                 l.strokeColor = nil
                 liveLayers = [l]
             case .highlighter:
-                let l = strokeLayer(color.withAlphaComponent(style.opacity * 0.45), style.width)
-                l.lineCap = .butt
-                liveLayers = [l]
+                liveLayers = [strokeLayer(color.withAlphaComponent(style.opacity * StrokeFX.highlighterAlpha), style.width)]
             default:
                 liveLayers = [strokeLayer(color.withAlphaComponent(style.opacity), style.width)]
             }
@@ -212,6 +210,13 @@ final class InkOverlayView: UIView {
                 liveLayers[0].path = StrokeGeometry.outline(pts, widths: StrokeGeometry.calligraphyWidths(samples, pen: style.pen))
             case .brush:
                 liveLayers[0].path = StrokeGeometry.outline(pts, widths: StrokeGeometry.brushWidths(samples, pen: style.pen))
+            case .highlighter, .wavy, .dashed, .dotted, .arrow:
+                // Same geometry as the ink that will be committed.
+                let path = CGMutablePath()
+                for line in StrokeFX.polylines(style.kind, points: pts, width: style.width) where !line.isEmpty {
+                    path.addLines(between: line)
+                }
+                liveLayers[0].path = path
             default:
                 let path = StrokeGeometry.centerLine(pts)
                 for l in liveLayers { l.path = path }
@@ -330,7 +335,12 @@ final class InkOverlayView: UIView {
 final class PageStackView: UIView {
     let canvas = PKCanvasView()
     let background = PageBackgroundView()
+    let elements = ElementsView()
     let overlay = InkOverlayView()
+    /// True while the "move" tool is active: images and stickers come above the ink to be handled.
+    var elementsOnTop = false {
+        didSet { if oldValue != elementsOnTop { syncLayers() } }
+    }
     private(set) var pageSize = CGSize(width: 1920, height: 1080)
 
     override init(frame: CGRect) {
@@ -348,11 +358,12 @@ final class PageStackView: UIView {
         canvas.bouncesZoom = true
         addSubview(canvas)
 
-        for v in [background, overlay] as [UIView] {
+        for v in [background, elements, overlay] as [UIView] {
             v.layer.anchorPoint = .zero
             v.layer.position = .zero
         }
         canvas.insertSubview(background, at: 0)
+        canvas.addSubview(elements)
         canvas.addSubview(overlay)
         applyPageSize()
     }
@@ -363,6 +374,8 @@ final class PageStackView: UIView {
         pageSize = page.size
         applyPageSize()
         background.configure(spec: page.background, pageSize: page.size, assets: assets)
+        elements.assets = assets
+        elements.set(page.elements)
         overlay.liveClear()
         syncLayers()
     }
@@ -375,6 +388,7 @@ final class PageStackView: UIView {
     private func applyPageSize() {
         let b = CGRect(origin: .zero, size: pageSize)
         background.bounds = b
+        elements.bounds = b
         overlay.bounds = b
     }
 
@@ -383,16 +397,27 @@ final class PageStackView: UIView {
         let z = canvas.zoomScale
         let t = CGAffineTransform(scaleX: z, y: z)
         background.transform = t
+        elements.transform = t
         overlay.transform = t
         background.layer.position = .zero
+        elements.layer.position = .zero
         overlay.layer.position = .zero
+        elements.zoomScale = z
         let target = CGSize(width: pageSize.width * z, height: pageSize.height * z)
         if abs(canvas.contentSize.width - target.width) > 0.5 || abs(canvas.contentSize.height - target.height) > 0.5 {
             canvas.contentSize = target
         }
         // PencilKit keeps its own content view; make sure our overlay stays on top and the background below.
         if canvas.subviews.first !== background { canvas.sendSubviewToBack(background) }
-        if canvas.subviews.last !== overlay { canvas.bringSubviewToFront(overlay) }
+        if elementsOnTop {
+            if canvas.subviews.last !== elements {
+                canvas.bringSubviewToFront(overlay)
+                canvas.bringSubviewToFront(elements)
+            }
+        } else {
+            if canvas.subviews.firstIndex(of: elements) != 1 { canvas.insertSubview(elements, at: 1) }
+            if canvas.subviews.last !== overlay { canvas.bringSubviewToFront(overlay) }
+        }
         let screenScale = window?.screen.scale ?? traitCollection.displayScale
         background.viewportChanged(visiblePageRect, pixelsPerPoint: z * max(screenScale, 1))
     }

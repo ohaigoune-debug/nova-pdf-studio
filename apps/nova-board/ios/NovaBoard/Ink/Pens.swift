@@ -4,7 +4,7 @@ import PencilKit
 import UIKit
 
 enum PenKind: String, Codable, CaseIterable, Identifiable {
-    case ballpoint, fountain, pencil, calligraphy, bold, brush, highlighter, neon, geometric, fading, laser
+    case ballpoint, fountain, pencil, calligraphy, bold, brush, highlighter, wavy, dashed, dotted, arrow, neon, geometric, fading, laser
 
     var id: String { rawValue }
 
@@ -14,9 +14,13 @@ enum PenKind: String, Codable, CaseIterable, Identifiable {
         case .fountain: return L("حبر سائل")
         case .pencil: return L("قلم رصاص")
         case .calligraphy: return L("قلم الخط العربي")
-        case .bold: return L("خط عريض")
+        case .bold: return L("قلم توضيح (ماركر)")
         case .brush: return L("فرشاة")
-        case .highlighter: return L("قلم تحديد")
+        case .highlighter: return L("قلم تحديد شفاف")
+        case .wavy: return L("خط متعرج")
+        case .dashed: return L("خط متقطع")
+        case .dotted: return L("خط منقط")
+        case .arrow: return L("سهم")
         case .neon: return L("نيون")
         case .geometric: return L("رسم هندسي")
         case .fading: return L("كتابة متلاشية")
@@ -33,6 +37,10 @@ enum PenKind: String, Codable, CaseIterable, Identifiable {
         case .bold: return "bold"
         case .brush: return "paintbrush.pointed"
         case .highlighter: return "highlighter"
+        case .wavy: return "scribble.variable"
+        case .dashed: return "square.dashed"
+        case .dotted: return "ellipsis"
+        case .arrow: return "arrow.up.right"
         case .neon: return "sparkles"
         case .geometric: return "triangle"
         case .fading: return "hourglass"
@@ -43,7 +51,7 @@ enum PenKind: String, Codable, CaseIterable, Identifiable {
     /// Drawn by NOVA Board's own stroke pipeline (PencilKit only tracks the touch with invisible ink).
     var isCustom: Bool {
         switch self {
-        case .calligraphy, .brush, .neon, .geometric, .fading, .laser: return true
+        case .calligraphy, .brush, .highlighter, .wavy, .dashed, .dotted, .arrow, .neon, .geometric, .fading, .laser: return true
         default: return false
         }
     }
@@ -53,7 +61,7 @@ enum PenKind: String, Codable, CaseIterable, Identifiable {
 
     var widthRange: ClosedRange<Double> {
         switch self {
-        case .ballpoint, .pencil, .geometric: return 1...24
+        case .ballpoint, .pencil, .geometric, .wavy, .dashed, .dotted, .arrow: return 1...24
         case .fountain: return 2...30
         case .calligraphy, .brush: return 6...70
         case .bold: return 6...60
@@ -94,6 +102,10 @@ struct PenPreset: Codable, Identifiable, Equatable {
         case .bold: return PenPreset(kind: kind, colorHex: "#1C50F9", width: 18)
         case .brush: return PenPreset(kind: kind, colorHex: "#111111", width: 22)
         case .highlighter: return PenPreset(kind: kind, colorHex: "#FFD84D", width: 40, opacity: 0.9)
+        case .wavy: return PenPreset(kind: kind, colorHex: "#E0483A", width: 5)
+        case .dashed: return PenPreset(kind: kind, colorHex: "#1C50F9", width: 5)
+        case .dotted: return PenPreset(kind: kind, colorHex: "#1C50F9", width: 6)
+        case .arrow: return PenPreset(kind: kind, colorHex: "#E0483A", width: 6)
         case .neon: return PenPreset(kind: kind, colorHex: "#00E5FF", width: 10)
         case .geometric: return PenPreset(kind: kind, colorHex: "#1C50F9", width: 5)
         case .fading: return PenPreset(kind: kind, colorHex: "#FF7A00", width: 9)
@@ -106,6 +118,8 @@ struct PenPreset: Codable, Identifiable, Equatable {
 
 enum ActiveTool: String, Codable, Equatable {
     case pen, eraserPartial, eraserStroke, lasso, spotlight
+    /// Move, resize and rotate images and stickers.
+    case select
 }
 
 /// Physical side of the screen the tool palette is docked to.
@@ -163,7 +177,7 @@ final class ToolState: ObservableObject {
         loading = true
         if let data = defaults.data(forKey: key), let s = try? JSONDecoder().decode(Saved.self, from: data) {
             perKind = s.perKind
-            active = s.active == .spotlight ? .pen : s.active
+            active = (s.active == .spotlight || s.active == .select) ? .pen : s.active
             pen = s.pen
             favorites = s.favorites
             eraserWidth = s.eraserWidth
@@ -275,8 +289,7 @@ enum InkFactory {
         case .fountain: return PKInkingTool(.fountainPen, color: color, width: clampedWidth(pen.width, .fountainPen))
         case .pencil: return PKInkingTool(.pencil, color: color, width: clampedWidth(pen.width, .pencil))
         case .bold: return PKInkingTool(.monoline, color: color, width: clampedWidth(pen.width, .monoline))
-        case .highlighter: return PKInkingTool(.marker, color: color, width: clampedWidth(pen.width, .marker))
-        case .calligraphy, .brush, .neon, .geometric, .fading, .laser: return ghostTool()
+        case .calligraphy, .brush, .highlighter, .wavy, .dashed, .dotted, .arrow, .neon, .geometric, .fading, .laser: return ghostTool()
         }
     }
 

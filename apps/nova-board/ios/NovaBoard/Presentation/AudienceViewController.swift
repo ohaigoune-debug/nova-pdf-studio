@@ -112,6 +112,8 @@ final class AudienceViewController: UIViewController {
                 stack.canvas.drawing = hub.drawing
                 stack.overlay.liveEnd(after: 0.12)
             }
+        case .elements:
+            if !hub.frozen { stack.elements.set(hub.content?.page.elements ?? []) }
         case .layout:
             if !hub.frozen { relayout() }
         case .live(let event):

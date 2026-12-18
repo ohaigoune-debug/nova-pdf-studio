@@ -17,6 +17,8 @@ final class EditorModel: ObservableObject {
     /// Bumped whenever a page thumbnail is rewritten, so views reload it.
     @Published private(set) var thumbVersion: [UUID: Int] = [:]
     @Published var lastError: String?
+    /// Image or sticker currently selected with the move tool.
+    @Published private(set) var selectedElementID: UUID?
 
     private let store: DocumentStore
     private weak var record: NotebookRecord?
@@ -55,6 +57,8 @@ final class EditorModel: ObservableObject {
         canvas.onPencilDetected = { [weak self] in self?.tools.pencilDetected() }
         canvas.onPencilDoubleTap = { [weak self] in self?.tools.toggleEraser() }
         canvas.onPencilSqueeze = { [weak self] in self?.tools.cycleFavorite() }
+        canvas.onElementsChanged = { [weak self] elements, commit in self?.elementsChanged(elements, commit: commit) }
+        canvas.onElementSelected = { [weak self] id in self?.selectedElementID = id }
 
         tools.objectWillChange
             .receive(on: RunLoop.main)
@@ -175,6 +179,7 @@ final class EditorModel: ObservableObject {
 
     private func showPage(_ index: Int) {
         pageIndex = index.clamped(0, doc.pages.count - 1)
+        selectedElementID = nil
         let p = page
         currentDrawing = store.loadDrawing(notebookID, page: p.id)
         canvas.load(page: p, drawing: currentDrawing, assets: assetsURL)
@@ -294,6 +299,95 @@ final class EditorModel: ObservableObject {
         let work = DispatchWorkItem { [weak self] in self?.saveManifest() }
         manifestWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+
+    // MARK: Images and stickers
+
+    private func elementsChanged(_ elements: [BoardElement], commit: Bool) {
+        doc.pages[pageIndex].elements = elements
+        hub.updateElements(elements)
+        guard commit else { return }
+        saveManifest()
+        dirty = true // refresh the thumbnail
+        flush()
+    }
+
+    private func setElements(_ elements: [BoardElement]) {
+        canvas.setElements(elements)
+        elementsChanged(elements, commit: true)
+    }
+
+    /// Adds an element in the middle of what the teacher is looking at and selects it with the move tool.
+    private func addElement(kind: BoardElement.Kind, aspect: CGFloat, asset: String?, sticker: String?, share: CGFloat) {
+        let visible = canvas.stack.visiblePageRect.isEmpty ? CGRect(origin: .zero, size: page.size) : canvas.stack.visiblePageRect
+        var w = visible.width * share
+        var h = w / max(aspect, 0.01)
+        if h > visible.height * share {
+            h = visible.height * share
+            w = h * aspect
+        }
+        let offset = CGFloat(page.elements.count % 5) * 24 // new elements do not hide each other completely
+        let e = BoardElement(kind: kind, x: Double(visible.midX - w / 2 + offset), y: Double(visible.midY - h / 2 + offset),
+                             width: Double(w), height: Double(h), asset: asset, sticker: sticker)
+        setElements(page.elements + [e])
+        tools.active = .select
+        canvas.apply(tools.snapshot)
+        canvas.selectElement(e.id)
+    }
+
+    func insertImage(data: Data) {
+        guard let prepared = ImageImport.prepare(data),
+              let name = try? store.saveAsset(prepared.data, notebook: notebookID, prefix: "img", ext: prepared.ext) else {
+            lastError = L("تعذّر إدراج الصورة.")
+            return
+        }
+        addElement(kind: .image, aspect: prepared.size.width / max(prepared.size.height, 1), asset: name, sticker: nil, share: 0.5)
+    }
+
+    func insertImage(from url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else {
+            lastError = L("تعذّر إدراج الصورة.")
+            return
+        }
+        insertImage(data: data)
+    }
+
+    func insertSticker(_ id: String) {
+        let aspect = StickerRenderer.aspect(id)
+        addElement(kind: .sticker, aspect: aspect, asset: nil, sticker: id, share: aspect > 1.2 ? 0.22 : 0.12)
+    }
+
+    var selectedElement: BoardElement? { page.elements.first { $0.id == selectedElementID } }
+
+    func deleteSelectedElement() {
+        guard let id = selectedElementID else { return }
+        setElements(page.elements.filter { $0.id != id })
+    }
+
+    func duplicateSelectedElement() {
+        guard var copy = selectedElement else { return }
+        copy.id = UUID()
+        copy.x += 36
+        copy.y += 36
+        copy.locked = false
+        setElements(page.elements + [copy])
+        canvas.selectElement(copy.id)
+    }
+
+    func moveSelectedElement(toFront: Bool) {
+        guard let e = selectedElement else { return }
+        var rest = page.elements.filter { $0.id != e.id }
+        if toFront { rest.append(e) } else { rest.insert(e, at: 0) }
+        setElements(rest)
+    }
+
+    func toggleLockSelectedElement() {
+        guard let id = selectedElementID, let i = page.elements.firstIndex(where: { $0.id == id }) else { return }
+        var all = page.elements
+        all[i].locked.toggle()
+        setElements(all)
     }
 
     // MARK: Backgrounds

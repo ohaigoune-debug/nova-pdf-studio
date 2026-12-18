@@ -31,7 +31,7 @@ final class AssetCache {
             kCGImageSourceThumbnailMaxPixelSize: 3840
         ]
         guard let img = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
-        if images.count >= 4 { images.removeAll() }
+        if images.count >= 16 { images.removeAll() }
         images[url.path] = img
         return img
     }
@@ -324,6 +324,7 @@ enum PageRenderer {
             ctx.saveGState()
             ctx.scaleBy(x: scale, y: scale)
             BackgroundPainter.draw(page.background, size: page.size, assets: assets, in: ctx)
+            ElementPainter.draw(page.elements, assets: assets, in: ctx)
             ctx.restoreGState()
             if let d = drawing.map(StrokeFX.withoutGhosts), !d.strokes.isEmpty {
                 inkImage(d, rect: CGRect(origin: .zero, size: page.size), scale: scale).draw(in: CGRect(origin: .zero, size: out))
@@ -343,6 +344,7 @@ enum PageRenderer {
                     let bounds = CGRect(origin: .zero, size: page.size)
                     rc.beginPage(withBounds: bounds, pageInfo: [:])
                     BackgroundPainter.draw(page.background, size: page.size, assets: assets, in: rc.cgContext)
+                    ElementPainter.draw(page.elements, assets: assets, in: rc.cgContext)
                     if includeInk {
                         let d = StrokeFX.withoutGhosts(store.loadDrawing(doc.id, page: page.id))
                         if !d.strokes.isEmpty { inkImage(d, rect: bounds, scale: 2).draw(in: bounds) }

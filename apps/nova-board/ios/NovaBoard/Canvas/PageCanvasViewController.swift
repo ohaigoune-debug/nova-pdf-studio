@@ -90,6 +90,8 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
     var onPencilDetected: (() -> Void)?
     var onPencilDoubleTap: (() -> Void)?
     var onPencilSqueeze: (() -> Void)?
+    var onElementsChanged: (([BoardElement], Bool) -> Void)?
+    var onElementSelected: ((UUID?) -> Void)?
 
     private let tap = StrokeTapRecognizer()
     private var externalDisplayRegistration: AnyObject?
@@ -134,6 +136,8 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
         canvas.alwaysBounceVertical = true
         canvas.alwaysBounceHorizontal = true
         canvas.addGestureRecognizer(tap)
+        stack.elements.onChange = { [weak self] elements, commit in self?.onElementsChanged?(elements, commit) }
+        stack.elements.onSelect = { [weak self] id in self?.onElementSelected?(id) }
     }
 
     private func replaceStack() {
@@ -231,7 +235,21 @@ final class PageCanvasViewController: UIViewController, PKCanvasViewDelegate, UI
         case .eraserStroke: canvas.tool = InkFactory.eraser(partial: false, width: t.eraserWidth)
         case .lasso: canvas.tool = PKLassoTool()
         case .spotlight: canvas.tool = InkFactory.ghostTool()
+        case .select: break
         }
+        // Moving images and stickers: no ink is drawn, and the elements come above the ink.
+        let selecting = t.active == .select
+        canvas.drawingGestureRecognizer.isEnabled = !selecting
+        stack.elementsOnTop = selecting
+        stack.elements.isEditing = selecting
+    }
+
+    func setElements(_ elements: [BoardElement]) {
+        stack.elements.set(elements)
+    }
+
+    func selectElement(_ id: UUID?) {
+        stack.elements.select(id)
     }
 
     private func liveStyle() -> LiveStyle? {
