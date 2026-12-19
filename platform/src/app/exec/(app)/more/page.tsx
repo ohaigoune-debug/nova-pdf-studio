@@ -1,4 +1,4 @@
-import { ChevronLeft, CreditCard, GraduationCap, KeyRound, PhoneIncoming, Shuffle } from 'lucide-react'
+import { ChevronLeft, CreditCard, Flame, GraduationCap, KeyRound, MessageSquareDot, PhoneIncoming, Shuffle } from 'lucide-react'
 import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
@@ -8,7 +8,9 @@ const LINKS = [
   { href: '/exec/courses', label: 'الدورات والتفعيل اليدوي', hint: 'فعّل دورة لتلميذ، وانظر مشتركيها', icon: GraduationCap },
   { href: '/exec/courses/codes', label: 'أكواد التفعيل', hint: 'ولّد دفعة، أو ابحث عن كود «مستعمل»', icon: KeyRound },
   { href: '/exec/scope', label: 'طلبات تغيير الشعبة', hint: 'أكّد أو ارفض بسبب', icon: Shuffle },
-  { href: '/exec/calls?tab=center', label: 'مركز الاتصال الآلي', hint: 'الواردة، الرسائل الصوتية، ما ينتظر موظفًا', icon: PhoneIncoming }
+  { href: '/exec/calls?tab=center', label: 'مركز الاتصال الآلي', hint: 'الواردة، الرسائل الصوتية، ما ينتظر موظفًا', icon: PhoneIncoming },
+  { href: '/exec/otp', label: 'رمز التحقق: من لم ينجح', hint: 'طلب الرمز ولم يتحقق: اتصل به وساعده', icon: MessageSquareDot },
+  { href: '/exec/watch-risk', label: 'نشاط مشبوه', hint: 'من يشاهد الدروس بسرعة غير عادية', icon: Flame }
 ]
 
 export default function ExecMorePage() {

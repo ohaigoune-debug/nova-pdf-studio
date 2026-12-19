@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { headers } from 'next/headers'
-import { Cloud, Flame, KeyRound, LogIn, ScanSearch, Shield, UserX } from 'lucide-react'
+import { Cloud, Flame, KeyRound, LogIn, MessageSquareDot, ScanSearch, Shield, UserX } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageHeader, PhaseNote, StatCard } from '@/components/ui/misc'
 import { t } from '@/i18n'
@@ -45,6 +45,9 @@ export default async function AdminSecurityPage() {
       <Link href="/admin/security/watch-risk" className="mb-3 flex items-center gap-3 rounded-xl border bg-card p-4 font-bold hover:border-primary/50">
         <Flame className={`size-5 ${risk?.high ? 'text-destructive' : 'text-primary'}`} /> نشاط مشبوه: من يشاهد الدروس بسرعة غير عادية
         {riskTotal > 0 ? <span className={`ms-auto rounded-full px-2.5 py-0.5 text-xs text-white ${risk!.high ? 'bg-destructive' : 'bg-warning'}`} data-testid="watch-risk-count">{riskTotal}</span> : null}
+      </Link>
+      <Link href="/admin/security/otp-health" className="mb-3 flex items-center gap-3 rounded-xl border bg-card p-4 font-bold hover:border-primary/50">
+        <MessageSquareDot className="size-5 text-primary" /> صحة رمز التحقق: كم رمزًا نجح، ومن لم يصله
       </Link>
       <Link href="/admin/security/leaks" className="mb-6 flex items-center gap-3 rounded-xl border bg-card p-4 font-bold hover:border-primary/50">
         <ScanSearch className="size-5 text-primary" /> كشف التسريب: من رمز العلامة المائية إلى الحساب

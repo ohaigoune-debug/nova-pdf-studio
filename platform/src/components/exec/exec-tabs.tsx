@@ -13,7 +13,7 @@ const TABS = [
   { href: '/exec/more', label: 'المزيد', icon: LayoutGrid }
 ]
 /** «المزيد» يضمّ صفحاته الفرعية */
-const MORE = ['/exec/more', '/exec/payments', '/exec/courses', '/exec/scope']
+const MORE = ['/exec/more', '/exec/payments', '/exec/courses', '/exec/scope', '/exec/otp', '/exec/watch-risk']
 
 /** شريط سفلي بخمسة أبواب في متناول الإبهام (تطبيق المدير التنفيذي) */
 export function ExecTabs() {
