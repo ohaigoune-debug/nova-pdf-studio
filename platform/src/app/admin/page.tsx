@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, CalendarCheck, Cpu, GraduationCap, HardDrive, ScrollText, UserPlus, Users, UsersRound } from 'lucide-react'
+import { Activity, AlertTriangle, CalendarCheck, Cpu, Flame, GraduationCap, HardDrive, ScrollText, UserPlus, Users, UsersRound } from 'lucide-react'
 import Link from 'next/link'
 import { AlgeriaMap } from '@/components/domain/algeria-map'
 import { RoleTiles, type RoleTile } from '@/components/domain/role-tiles'
@@ -14,6 +14,7 @@ import { listAuditLogs, platformStats } from '@/server/services/admin.service'
 import { storageStats } from '@/server/queries/admin-extras.queries'
 import { studentsPerWilaya } from '@/server/queries/map.queries'
 import { listConfirmationQueue } from '@/server/services/store.service'
+import { watchRiskCounts } from '@/server/services/watch-risk.service'
 
 /** أوامر المشرف الأساسية في مربعات (قرار المالك 2026-10-28): الأكثر استعمالًا أولًا */
 const MAIN_TILES: Omit<RoleTile, 'badge'>[] = [
@@ -31,7 +32,16 @@ const MAIN_TILES: Omit<RoleTile, 'badge'>[] = [
 export default async function AdminHomePage() {
   const actor = await requirePageActor('SUPER_ADMIN')
   const db = await getDb()
-  const [s, storage, logs, map, queue] = await Promise.all([platformStats(db, actor), storageStats(db, actor), listAuditLogs(db, actor, 10), studentsPerWilaya(db), listConfirmationQueue(db, actor)])
+  // تنبيه «المشاهدة السريعة» لا يُسقط الرئيسية إن تعذّر حسابه: يظهر «—» بدل العدد
+  const [s, storage, logs, map, queue, risk] = await Promise.all([
+    platformStats(db, actor),
+    storageStats(db, actor),
+    listAuditLogs(db, actor, 10),
+    studentsPerWilaya(db),
+    listConfirmationQueue(db, actor),
+    watchRiskCounts(db, actor).catch(() => null)
+  ])
+  const riskTotal = risk ? risk.high + risk.medium : 0
   const awaiting = queue.filter((o) => o.status === 'PENDING').length
   const dateLine = new Intl.DateTimeFormat('ar-DZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Algiers' }).format(new Date())
   const tiles: RoleTile[] = MAIN_TILES.map((tile) => (tile.href === '/admin/store/confirm' ? { ...tile, badge: awaiting } : tile))
@@ -88,6 +98,20 @@ export default async function AdminHomePage() {
           })}
         </dl>
       </header>
+      {/* تنبيه المشاهدة السريعة (19 ديسمبر 2026): يظهر فقط عند وجود حسابات تجاوزت الحدّ في آخر 24 ساعة */}
+      {riskTotal > 0 ? (
+        <Link
+          href="/admin/security/watch-risk"
+          data-testid="watch-risk-alert"
+          className={`flex items-center gap-3 rounded-xl border p-4 text-sm font-bold ${risk!.high ? 'border-destructive/40 bg-destructive/5 text-destructive' : 'border-warning/40 bg-warning/10 text-warning'}`}
+        >
+          <Flame className="size-5 shrink-0" />
+          <span>
+            نشاط مشبوه: {riskTotal} {riskTotal === 1 ? 'تلميذ يشاهد' : riskTotal === 2 ? 'تلميذان يشاهدان' : riskTotal <= 10 ? 'تلاميذ يشاهدون' : 'تلميذًا يشاهدون'} الدروس بسرعة غير عادية في آخر 24 ساعة
+            {risk!.high ? ` (${risk!.high} خطر عالٍ)` : ''}. اضغط للعرض.
+          </span>
+        </Link>
+      ) : null}
       <RoleTiles tiles={tiles} more={more} />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label={t('dashboard.usersCount')} value={s.users} icon={Users} />
@@ -100,7 +124,9 @@ export default async function AdminHomePage() {
         <StatCard label={t('dashboard.aiOpsToday')} value={s.aiJobsToday} icon={Cpu} />
         <StatCard label={t('dashboard.storageUsage')} value={`${(storage.bytes / 1024 / 1024).toFixed(1)} MB`} hint={`${storage.files} ملف · ${storage.content} محتوى`} icon={HardDrive} />
         <StatCard label={t('dashboard.errors')} value={s.failedJobs} icon={AlertTriangle} tone={s.failedJobs > 0 ? 'destructive' : 'default'} />
-        <StatCard label={t('dashboard.securityAlerts')} value="—" hint="غير متاح حالياً" icon={AlertTriangle} />
+        <Link href="/admin/security/watch-risk" className="block">
+          <StatCard label={t('dashboard.securityAlerts')} value={risk ? riskTotal : '—'} hint="مشاهدة سريعة (آخر 24 س)" icon={AlertTriangle} tone={risk?.high ? 'destructive' : riskTotal ? 'warning' : 'default'} className="h-full" />
+        </Link>
         <StatCard label={t('admin.logsTitle')} value={s.auditToday} hint={t('common.today')} icon={ScrollText} />
       </div>
 

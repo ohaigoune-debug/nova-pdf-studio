@@ -180,7 +180,8 @@ export function navFor(role: UserRole, opts: { assistantScope?: AssistantScope }
               children: [
                 { href: '/admin/students', label: 'قائمة التلاميذ', iconKey: 'Users' },
                 { href: '/admin/support', label: 'الشكاوى', iconKey: 'LifeBuoy' },
-                { href: '/admin/security/leaks', label: 'كشف التسريب', iconKey: 'ScanSearch' }
+                { href: '/admin/security/leaks', label: 'كشف التسريب', iconKey: 'ScanSearch' },
+                { href: '/admin/security/watch-risk', label: 'نشاط مشبوه', iconKey: 'Flame' }
               ]
             },
             {

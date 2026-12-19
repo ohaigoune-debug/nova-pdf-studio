@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { headers } from 'next/headers'
-import { Cloud, KeyRound, LogIn, ScanSearch, Shield, UserX } from 'lucide-react'
+import { Cloud, Flame, KeyRound, LogIn, ScanSearch, Shield, UserX } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageHeader, PhaseNote, StatCard } from '@/components/ui/misc'
 import { t } from '@/i18n'
@@ -9,10 +9,13 @@ import { requirePageActor } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
 import { clientIp, cloudflareHop } from '@/server/lib/client-ip'
 import { securityStats } from '@/server/queries/admin-extras.queries'
+import { watchRiskCounts } from '@/server/services/watch-risk.service'
 
 export default async function AdminSecurityPage() {
   const actor = await requirePageActor('SUPER_ADMIN')
-  const s = await securityStats(await getDb(), actor)
+  const db = await getDb()
+  const [s, risk] = await Promise.all([securityStats(db, actor), watchRiskCounts(db, actor).catch(() => null)])
+  const riskTotal = risk ? risk.high + risk.medium : 0
   const h = await headers()
   const ip = clientIp(h)
   const cf = cloudflareHop(h)
@@ -39,6 +42,10 @@ export default async function AdminSecurityPage() {
           <p className="mt-2 text-success">طابِقه بعنوان شبكتك (مثلًا من ifconfig.me على هاتفك): إن تطابقا فالإعداد سليم.</p>
         ) : null}
       </div>
+      <Link href="/admin/security/watch-risk" className="mb-3 flex items-center gap-3 rounded-xl border bg-card p-4 font-bold hover:border-primary/50">
+        <Flame className={`size-5 ${risk?.high ? 'text-destructive' : 'text-primary'}`} /> نشاط مشبوه: من يشاهد الدروس بسرعة غير عادية
+        {riskTotal > 0 ? <span className={`ms-auto rounded-full px-2.5 py-0.5 text-xs text-white ${risk!.high ? 'bg-destructive' : 'bg-warning'}`} data-testid="watch-risk-count">{riskTotal}</span> : null}
+      </Link>
       <Link href="/admin/security/leaks" className="mb-6 flex items-center gap-3 rounded-xl border bg-card p-4 font-bold hover:border-primary/50">
         <ScanSearch className="size-5 text-primary" /> كشف التسريب: من رمز العلامة المائية إلى الحساب
       </Link>
