@@ -108,7 +108,7 @@ export default async function AdminHomePage() {
           <Flame className="size-5 shrink-0" />
           <span>
             نشاط مشبوه: {riskTotal} {riskTotal === 1 ? 'تلميذ يشاهد' : riskTotal === 2 ? 'تلميذان يشاهدان' : riskTotal <= 10 ? 'تلاميذ يشاهدون' : 'تلميذًا يشاهدون'} الدروس بسرعة غير عادية في آخر 24 ساعة
-            {risk!.high ? ` (${risk!.high} خطر عالٍ)` : ''}. اضغط للعرض.
+            {risk!.byKind.RECORDING ? ` (${risk!.byKind.RECORDING} تصوير محتمل)` : risk!.high ? ` (${risk!.high} خطر عالٍ)` : ''}. اضغط للعرض.
           </span>
         </Link>
       ) : null}

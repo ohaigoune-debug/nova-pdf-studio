@@ -85,10 +85,11 @@ describe('سياسة المتجر: الحدّ بالطلب، الشعبة، ال
 
   it('store.requireOtp معطَّل افتراضياً: الطلب يمرّ بلا رمز؛ المشرف وحده يغيّره', async () => {
     // إعفاء هاتف الحساب المؤكَّد من رمز طلب الدورة مفعَّل افتراضيًا منذ 18 نوفمبر 2026 (رسالة واحدة عند التسجيل)
-    expect(await storePolicy(h.db)).toEqual({ requireOtp: false, skipOtpForVerifiedPhone: true })
+    // «اتصال بعد الرمز» (التأكيد المزدوج، 7 ديسمبر 2026) معطَّل افتراضيًا: الرمز وحده يؤكد الطلب
+    expect(await storePolicy(h.db)).toEqual({ requireOtp: false, skipOtpForVerifiedPhone: true, callAfterOtp: false })
     await expect(setStorePolicy(h.db, teacher, { requireOtp: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await setStorePolicy(h.db, admin, { requireOtp: true })).toEqual({ requireOtp: true, skipOtpForVerifiedPhone: true })
-    expect(await storePolicy(h.db)).toEqual({ requireOtp: true, skipOtpForVerifiedPhone: true })
+    expect(await setStorePolicy(h.db, admin, { requireOtp: true })).toEqual({ requireOtp: true, skipOtpForVerifiedPhone: true, callAfterOtp: false })
+    expect(await storePolicy(h.db)).toEqual({ requireOtp: true, skipOtpForVerifiedPhone: true, callAfterOtp: false })
   })
 
   it('requireOtp مفعَّل: يُرفض بلا رمز أو برمز خاطئ، ويُقبل بالصحيح مع otpVerifiedAt', async () => {
