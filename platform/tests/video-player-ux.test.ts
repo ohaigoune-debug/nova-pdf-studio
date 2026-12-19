@@ -33,9 +33,11 @@ describe('student video player', () => {
     expect(source).not.toMatch(/onClick=\{\(\) => setBlocked\(null\)\}/)
     // كل رفع للحجب مشروط بقبول الخادم
     const lifts = [...source.matchAll(/^.*setBlocked\(null\).*$/gm)].map((m) => m[0].trim())
-    expect(lifts.length).toBe(2)
+    // مشغّلان × (أعد المحاولة + «أغلق الجلسات الأخرى» منذ 8 ديسمبر 2026) = أربعة مواضع، كلها بعد موافقة الخادم
+    expect(lifts.length).toBe(4)
     for (const line of lifts) expect(line).toBe("if (result === 'ok') setBlocked(null)")
     expect(source.match(/onClick=\{\(\) => void retry\(\)\}/g)?.length).toBe(2)
+    expect(source.match(/onClick=\{\(\) => void takeOver\(\)\}/g)?.length).toBe(2)
     expect(t('media.retry')).toBe('أعد المحاولة')
   })
 
