@@ -8,7 +8,7 @@ import { EmptyState, PageHeader, StatCard } from '@/components/ui/misc'
 import { formatDateTime } from '@/lib/utils'
 import { requirePageActor } from '@/server/auth/current-user'
 import { getDb } from '@/server/db/client'
-import { WATCH_RISK_LESSON_LIMITS, WATCH_RISK_WINDOWS, listWatchRisk } from '@/server/services/watch-risk.service'
+import { WATCH_RISK_KINDS, WATCH_RISK_KIND_AR, WATCH_RISK_KIND_HINT, WATCH_RISK_LESSON_LIMITS, WATCH_RISK_WINDOWS, listWatchRisk, type WatchRiskKind } from '@/server/services/watch-risk.service'
 
 export const metadata = { title: 'نشاط مشبوه' }
 export const dynamic = 'force-dynamic'
@@ -24,6 +24,7 @@ function duration(seconds: number): string {
 }
 
 const selectClass = 'h-11 w-full rounded-lg border bg-background px-3 text-sm'
+const KIND_BADGE: Record<WatchRiskKind, 'destructive' | 'warning' | 'default' | 'muted'> = { RECORDING: 'destructive', SHARING: 'warning', RUSH: 'default', SKIM: 'muted' }
 
 export default async function WatchRiskPage({ searchParams }: { searchParams: Promise<{ hours?: string; lessons?: string }> }) {
   const actor = await requirePageActor('SUPER_ADMIN')
@@ -33,7 +34,7 @@ export default async function WatchRiskPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader
         title="نشاط مشبوه: المشاهدة السريعة"
-        description="التلاميذ الذين فتحوا عددًا كبيرًا من دروس الفيديو لأول مرة في مدة قصيرة. الأخطر أولًا. هذه قرائن تحتاج نظرك قبل أي إجراء: من يراجع ليلة الامتحان قد يظهر هنا أيضًا."
+        description="التلاميذ الذين فتحوا عددًا كبيرًا من دروس الفيديو لأول مرة في مدة قصيرة، مصنّفين بالنوع: الأخطر على التسريب أولًا. هذه قرائن تحتاج نظرك قبل أي إجراء: من يراجع ليلة الامتحان قد يظهر هنا أيضًا."
       />
       <Card className="mb-6">
         <CardContent className="pt-6">
@@ -63,14 +64,16 @@ export default async function WatchRiskPage({ searchParams }: { searchParams: Pr
             </Button>
           </form>
           <p className="mt-3 text-xs text-muted-foreground">
-            «درس جديد» = فيديو لم يفتحه التلميذ قبل هذه المدة. مدة المشاهدة في فيديو Bunny هي مدة بقاء صفحة الدرس مفتوحة، لا موضع التشغيل. تنبيه الرئيسية يعمل بالإعداد الافتراضي: 24 ساعة و6 دروس.
+            «درس جديد» = فيديو لم يفتحه التلميذ قبل هذه المدة. «شوهد طويلًا» = 10 دقائق أو أكثر. مدة المشاهدة في فيديو Bunny هي مدة بقاء صفحة الدرس مفتوحة، لا موضع التشغيل. تنبيه الرئيسية يعمل بالإعداد الافتراضي: 24 ساعة و6 دروس.
           </p>
         </CardContent>
       </Card>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4">
-        <StatCard label="خطر عالٍ" value={r.high} icon={Flame} tone={r.high ? 'destructive' : 'default'} />
-        <StatCard label="خطر متوسط" value={r.medium} icon={Flame} tone={r.medium ? 'warning' : 'default'} />
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard label={WATCH_RISK_KIND_AR.RECORDING} value={r.byKind.RECORDING} icon={Flame} tone={r.byKind.RECORDING ? 'destructive' : 'default'} />
+        <StatCard label={WATCH_RISK_KIND_AR.SHARING} value={r.byKind.SHARING} icon={Flame} tone={r.byKind.SHARING ? 'warning' : 'default'} />
+        <StatCard label={WATCH_RISK_KIND_AR.RUSH} value={r.byKind.RUSH} icon={Flame} />
+        <StatCard label={WATCH_RISK_KIND_AR.SKIM} value={r.byKind.SKIM} icon={Flame} />
       </div>
 
       {r.rows.length === 0 ? (
@@ -78,7 +81,16 @@ export default async function WatchRiskPage({ searchParams }: { searchParams: Pr
       ) : (
         <div className="space-y-4">
           {r.truncated ? <p className="text-sm text-muted-foreground">تظهر أخطر {r.rows.length} حسابًا فقط. ارفع الحدّ لتضييق القائمة.</p> : null}
-          {r.rows.map((m) => (
+          {WATCH_RISK_KINDS.filter((k) => r.rows.some((m) => m.kind === k)).map((k) => (
+            <section key={k} className="space-y-3" data-testid={`watch-risk-kind-${k}`}>
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-bold">
+                  <Badge variant={KIND_BADGE[k]}>{WATCH_RISK_KIND_AR[k]}</Badge>
+                  <span className="text-sm font-normal text-muted-foreground">({r.rows.filter((m) => m.kind === k).length})</span>
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">{WATCH_RISK_KIND_HINT[k]}</p>
+              </div>
+          {r.rows.filter((m) => m.kind === k).map((m) => (
             <Card key={m.userId} data-testid="watch-risk-row" className={m.level === 'HIGH' ? 'border-destructive/40' : undefined}>
               <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
@@ -118,7 +130,8 @@ export default async function WatchRiskPage({ searchParams }: { searchParams: Pr
                   ))}
                 </ul>
                 <p className="text-muted-foreground">
-                  {m.newLessons} درس جديد · {duration(m.seconds)} مشاهدة · {m.skimmed} فُتح أقل من دقيقة · {m.distinctIps} شبكة · {m.devices} جهاز
+                  {m.newLessons} درس جديد · {duration(m.seconds)} مشاهدة · {m.longLessons} شوهد طويلًا · {m.skimmed} فُتح أقل من دقيقة · {m.distinctIps} شبكة · {m.devices} جهاز
+                  {m.takeovers ? ` · ${m.takeovers} إغلاق لجلسات أخرى` : ''}
                 </p>
                 <details>
                   <summary className="flex cursor-pointer items-center gap-1.5 font-bold">
@@ -137,6 +150,8 @@ export default async function WatchRiskPage({ searchParams }: { searchParams: Pr
                 </details>
               </CardContent>
             </Card>
+          ))}
+            </section>
           ))}
         </div>
       )}

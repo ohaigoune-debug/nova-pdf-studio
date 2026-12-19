@@ -6,6 +6,7 @@ import { content, contentTargets, files, mediaViews, profiles, users, userEmailT
 import { reachableGroupIds } from '@/server/lib/course-access'
 import type { Actor } from '@/server/lib/actor'
 import { AppError, assertUuid } from '@/server/lib/errors'
+import { writeAudit } from '@/server/lib/audit'
 import { getBunnyCredentials, isBunnyVideoId, signedEmbedUrl } from '@/server/lib/bunny'
 import { BUNNY_EMBED_TTL_SECONDS } from '@/lib/media-embed'
 import { LEAK_REF_TAG, PUBLIC_FOOTNOTE_OWNER, formatLeakRef, leakFootnotesOf, leakMarkOf, type LeakMark } from '@/server/lib/leak-ref'
@@ -52,6 +53,8 @@ export const ANON_VIEWER = 'anon'
 export const MAX_CONCURRENT_DEVICES = 1
 /** جهاز توقّف عن النبض أكثر من دقيقتين يُعدّ مغلقًا (النبضة كل 15 ثانية أثناء المشاهدة) */
 export const DEVICE_WINDOW_MS = 2 * 60_000
+/** اسم حدث «أغلق الجلسات الأخرى» في سجل التدقيق (يُقرأ في «نشاط مشبوه») */
+export const MEDIA_TAKEOVER_ACTION = 'media.takeover'
 /** تقرير الأستاذ: أكثر من عنوانين مختلفين خلال 24 ساعة ⇒ اشتباه مشاركة (تغيّر شبكة الهاتف وحده طبيعي) */
 export const SHARING_FLAG_IPS = 2
 
@@ -282,10 +285,13 @@ export async function recordMediaHeartbeat(db: Db, actor: Actor, input: Heartbea
 
   // «أغلق الجلسات الأخرى»: تُعدّ نبضات الأجهزة الأخرى منتهية فيمرّ هذا الجهاز، والجهاز الآخر يُحجب عند نبضته التالية
   if (input.takeOver) {
-    await db
+    const closed = await db
       .update(mediaViews)
       .set({ lastSeenAt: new Date(now.getTime() - DEVICE_WINDOW_MS - 1000) })
       .where(and(eq(mediaViews.userId, actor.userId), ne(mediaViews.viewerKey, viewerKey), gt(mediaViews.lastSeenAt, new Date(now.getTime() - DEVICE_WINDOW_MS))))
+      .returning({ id: mediaViews.id })
+    // طرد جهاز آخر فعلًا يُسجَّل (19 ديسمبر 2026): تكراره قرينة حساب مشترك في «نشاط مشبوه»
+    if (closed.length) await writeAudit(db, { actorUserId: actor.userId, action: 'media.takeover', entityType: 'content', entityId: access.content.id, newValue: { closed: closed.length }, ip })
   }
 
   const recent = await db

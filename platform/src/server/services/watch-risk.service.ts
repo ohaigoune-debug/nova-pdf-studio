@@ -7,12 +7,17 @@
  * تنبيه: في فيديو Bunny (الإطار المضمَّن) الثواني هي مدة بقاء صفحة الدرس مفتوحة وظاهرة، لا موضع التشغيل الحقيقي.
  *
  * النتيجة قرينة للمراجعة البشرية لا دليل: تلميذ يراجع ليلة الامتحان قد يشبه المسرِّب. لا إجراء آلي هنا.
- * للمشرف العام وحده.
+ * للمشرف العام والمدير التنفيذي.
+ *
+ * الجولة الثانية (19 ديسمبر 2026): كل حالة تُصنَّف في نوع واحد حتى لا يختلط «تصوير محتمل» بـ«فتح دون مشاهدة»
+ * (الذي يكون غالبًا تصفحًا أو فيديو لا يشتغل)، مع قرائن: المشاهدة الليلية، الدروس المتتابعة بلا فواصل،
+ * وعدد مرات «أغلق الجلسات الأخرى» (من سجل التدقيق media.takeover).
  */
 import { and, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import type { Db } from '@/server/db/connect'
-import { content, mediaViews, profiles, users, userEmailText } from '@/server/db/schema'
+import { auditLogs, content, mediaViews, profiles, users, userEmailText } from '@/server/db/schema'
 import { assertRole, type Actor } from '@/server/lib/actor'
+import { MEDIA_TAKEOVER_ACTION } from './media.service'
 
 /** المدد المتاحة في الصفحة (بالساعات) */
 export const WATCH_RISK_WINDOWS = [24, 48, 168] as const
@@ -22,6 +27,13 @@ export const WATCH_RISK_DEFAULT_WINDOW = 24
 export const WATCH_RISK_DEFAULT_LESSONS = 6
 /** درس فُتح أقل من هذه الثواني = «فُتح دون مشاهدة» */
 export const SKIM_SECONDS = 60
+/** درس شوهد هذه الثواني أو أكثر = «درس طويل» (يكفي لتصويره) */
+export const LONG_LESSON_SECONDS = 10 * 60
+/** فاصل أقصى بين نهاية درس وبداية التالي ليُعدّا متتابعين */
+const CHAIN_GAP_MS = 5 * 60_000
+/** ساعات الليل بتوقيت الجزائر (UTC+1 ثابت): من منتصف الليل إلى ما قبل السادسة */
+const NIGHT_FROM = 0
+const NIGHT_TO = 6
 const MEDIUM_SCORE = 40
 const HIGH_SCORE = 70
 const MAX_ROWS = 100
@@ -30,6 +42,22 @@ const MAX_LESSONS_SHOWN = 40
 const MAX_CANDIDATES = 500
 
 export type WatchRiskLevel = 'HIGH' | 'MEDIUM'
+/** نوع الحالة، من الأخطر على التسريب إلى الأقل */
+export type WatchRiskKind = 'RECORDING' | 'SHARING' | 'RUSH' | 'SKIM'
+export const WATCH_RISK_KINDS: readonly WatchRiskKind[] = ['RECORDING', 'SHARING', 'RUSH', 'SKIM']
+export const WATCH_RISK_KIND_AR: Record<WatchRiskKind, string> = {
+  RECORDING: 'تصوير محتمل',
+  SHARING: 'حساب مشترك محتمل',
+  RUSH: 'مشاهدة سريعة',
+  SKIM: 'فتح دون مشاهدة'
+}
+/** ما يُنصح به لكل نوع (يُعرض تحت عنوانه) */
+export const WATCH_RISK_KIND_HINT: Record<WatchRiskKind, string> = {
+  RECORDING: 'دروس كثيرة شوهدت طويلًا في مدة قصيرة: النمط الأقرب لمن يصوّر الدورة. راجع ملفه في كشف التسريب.',
+  SHARING: 'أجهزة أو شبكات متعددة تتناوب على الحساب. اتصل بصاحبه قبل أي إجراء.',
+  RUSH: 'دروس جديدة كثيرة دون وقت مشاهدة طويل. يُتابَع ولا يُعطَّل.',
+  SKIM: 'دروس فُتحت ثوانيَ فقط: غالبًا تصفح أو فيديو لا يشتغل عنده. اتصل به واسأله إن كان الفيديو يعمل.'
+}
 
 export interface WatchRiskOptions {
   windowHours?: number
@@ -50,11 +78,20 @@ export interface WatchRiskMetrics {
   devices: number
   /** عمر الحساب بالساعات عند آخر نشاط */
   accountAgeHours: number
+  /** دروس جديدة شوهد كلٌّ منها 10 دقائق أو أكثر */
+  longLessons: number
+  /** دروس جديدة فُتحت ليلًا (منتصف الليل إلى السادسة بتوقيت الجزائر) */
+  nightLessons: number
+  /** أطول سلسلة دروس طويلة متتابعة بلا فاصل يُذكر */
+  chain: number
+  /** مرات «أغلق الجلسات الأخرى» التي طردت جهازًا آخر فعلًا */
+  takeovers: number
 }
 
 export interface WatchRiskScore {
   score: number
   level: WatchRiskLevel | null
+  kind: WatchRiskKind
   reasons: string[]
 }
 
@@ -76,13 +113,28 @@ export function normalizeWatchRiskOptions(o: WatchRiskOptions = {}): { windowHou
 }
 
 /**
- * درجة الخطر (0–100) وأسبابها. دالة خالصة ليسهل اختبارها وتعديل أوزانها.
+ * نوع الحالة. الترتيب مقصود: ما يدلّ على التصوير أولًا، ثم تقاسم الحساب، ثم الفتح دون مشاهدة، والباقي «مشاهدة سريعة».
+ */
+export function watchRiskKind(m: WatchRiskMetrics, lessonLimit: number): WatchRiskKind {
+  const half = Math.max(3, Math.ceil(lessonLimit / 2))
+  if (m.longLessons >= lessonLimit) return 'RECORDING'
+  // تغيّر عنوان IP وحده طبيعي على شبكة الهاتف، فلا يكفي: المعتبر تعدّد الأجهزة وطرد بعضها بعضًا
+  if (m.takeovers >= 3 || m.devices >= 3 || (m.devices >= 2 && m.takeovers >= 1)) return 'SHARING'
+  if (m.skimmed >= half && m.skimmed * 2 >= m.newLessons) return 'SKIM'
+  return 'RUSH'
+}
+
+/**
+ * درجة الخطر (0–100) وأسبابها ونوعها. دالة خالصة ليسهل اختبارها وتعديل أوزانها.
  * - بلوغ حدّ الدروس الجديدة وحده = «متوسط»؛ ضعف الحدّ وحده = «عالٍ».
- * - الباقي قرائن مساندة: ساعات كثيرة، دروس فُتحت دون مشاهدة، كلها في ساعات قليلة، حساب جديد، شبكات/أجهزة متعددة.
+ * - الباقي قرائن مساندة: ساعات كثيرة، دروس فُتحت دون مشاهدة، كلها في ساعات قليلة، حساب جديد، شبكات/أجهزة متعددة،
+ *   مشاهدة ليلية، دروس متتابعة بلا فواصل، تكرار «أغلق الجلسات الأخرى».
+ * - «فتح دون مشاهدة» لا يتجاوز «متوسط»: لم يُشاهَد شيء يمكن تصويره.
  */
 export function scoreWatchRisk(m: WatchRiskMetrics, windowHours: number, lessonLimit: number): WatchRiskScore {
   let score = 0
   const reasons: string[] = []
+  const half = Math.max(3, Math.ceil(lessonLimit / 2))
   const hitLimit = m.newLessons >= lessonLimit
   if (m.newLessons >= lessonLimit * 2) {
     score += 70
@@ -101,7 +153,15 @@ export function scoreWatchRisk(m: WatchRiskMetrics, windowHours: number, lessonL
     score += 20
     reasons.push(`${hoursLabel(hours)} مشاهدة في المدة`)
   }
-  if (m.skimmed >= Math.max(3, Math.ceil(lessonLimit / 2))) {
+  if (m.chain >= 4) {
+    score += 15
+    reasons.push(`${m.chain} دروس متتابعة بلا فواصل`)
+  }
+  if (m.nightLessons >= half) {
+    score += 10
+    reasons.push(`${m.nightLessons} دروس بين منتصف الليل والسادسة صباحًا`)
+  }
+  if (m.skimmed >= half) {
     score += 30
     reasons.push(`${m.skimmed} دروس فُتحت أقل من دقيقة (فتح دون مشاهدة)`)
   }
@@ -121,8 +181,45 @@ export function scoreWatchRisk(m: WatchRiskMetrics, windowHours: number, lessonL
     score += 10
     reasons.push(`${m.devices} أجهزة`)
   }
+  if (m.takeovers >= 3) {
+    score += 10
+    reasons.push(`ضغط «أغلق الجلسات الأخرى» ${m.takeovers} مرات`)
+  }
   score = Math.min(100, score)
-  return { score, level: score >= HIGH_SCORE ? 'HIGH' : score >= MEDIUM_SCORE ? 'MEDIUM' : null, reasons }
+  const kind = watchRiskKind(m, lessonLimit)
+  let level: WatchRiskLevel | null = score >= HIGH_SCORE ? 'HIGH' : score >= MEDIUM_SCORE ? 'MEDIUM' : null
+  if (kind === 'SKIM' && level === 'HIGH') level = 'MEDIUM'
+  return { score, level, kind, reasons }
+}
+
+/** ساعة اليوم بتوقيت الجزائر (UTC+1 ثابت، بلا توقيت صيفي) */
+function algiersHour(d: Date): number {
+  return (d.getUTCHours() + 1) % 24
+}
+
+/** قرائن التتابع والليل من قائمة الدروس مرتبةً بوقت الفتح */
+export function lessonPatterns(lessons: { firstAt: Date; lastAt: Date; seconds: number }[]): { longLessons: number; nightLessons: number; chain: number } {
+  let chain = 0
+  let run = 0
+  let prev: { lastAt: Date } | null = null
+  for (const l of lessons) {
+    if (l.seconds >= LONG_LESSON_SECONDS) {
+      run = prev && l.firstAt.getTime() - prev.lastAt.getTime() <= CHAIN_GAP_MS ? run + 1 : 1
+      prev = l
+    } else {
+      run = 0
+      prev = null
+    }
+    if (run > chain) chain = run
+  }
+  return {
+    longLessons: lessons.filter((l) => l.seconds >= LONG_LESSON_SECONDS).length,
+    nightLessons: lessons.filter((l) => {
+      const h = algiersHour(l.firstAt)
+      return h >= NIGHT_FROM && h < NIGHT_TO
+    }).length,
+    chain
+  }
 }
 
 export interface WatchRiskRow extends WatchRiskMetrics, WatchRiskScore {
@@ -147,16 +244,19 @@ export interface WatchRiskResult {
   rows: WatchRiskRow[]
   high: number
   medium: number
+  /** عدد الحالات في كل نوع */
+  byKind: Record<WatchRiskKind, number>
   truncated: boolean
 }
 
-/** التلاميذ الذين تجاوزت مشاهدتهم الحدّ في المدة، مرتّبين من الأخطر */
+/** التلاميذ الذين تجاوزت مشاهدتهم الحدّ في المدة، مرتّبين بالنوع (الأخطر على التسريب أولًا) ثم بالدرجة */
 export async function listWatchRisk(db: Db, actor: Actor, options: WatchRiskOptions = {}): Promise<WatchRiskResult> {
-  assertRole(actor, 'SUPER_ADMIN')
+  assertRole(actor, 'SUPER_ADMIN', 'EXECUTIVE')
   const { windowHours, lessonLimit } = normalizeWatchRiskOptions(options)
   const now = options.now ?? new Date()
   const since = new Date(now.getTime() - windowHours * 3_600_000)
-  const empty: WatchRiskResult = { windowHours, lessonLimit, since, rows: [], high: 0, medium: 0, truncated: false }
+  const zeroKinds = (): Record<WatchRiskKind, number> => ({ RECORDING: 0, SHARING: 0, RUSH: 0, SKIM: 0 })
+  const empty: WatchRiskResult = { windowHours, lessonLimit, since, rows: [], high: 0, medium: 0, byKind: zeroKinds(), truncated: false }
 
   // 1) دروس الفيديو التي فتحها كل تلميذ على جهاز ما داخل المدة (مجمّعة لكل تلميذ ودرس)
   const firstAtSql = sql<Date>`min(${mediaViews.startedAt})`
@@ -205,8 +305,8 @@ export async function listWatchRisk(db: Db, actor: Actor, options: WatchRiskOpti
   candidateIds = [...fresh.keys()]
   if (candidateIds.length === 0) return empty
 
-  // 3) الحساب والشبكات والأجهزة
-  const [accounts, nets] = await Promise.all([
+  // 3) الحساب والشبكات والأجهزة ومرات «أغلق الجلسات الأخرى»
+  const [accounts, nets, kicks] = await Promise.all([
     db
       .select({ id: users.id, email: userEmailText, status: users.status, createdAt: users.createdAt, fullName: profiles.fullName, phone: profiles.phone })
       .from(users)
@@ -216,9 +316,15 @@ export async function listWatchRisk(db: Db, actor: Actor, options: WatchRiskOpti
       .select({ userId: mediaViews.userId, ips: sql<number>`count(distinct ${mediaViews.ip})::int`, devices: sql<number>`count(distinct ${mediaViews.viewerKey})::int` })
       .from(mediaViews)
       .where(and(inArray(mediaViews.userId, candidateIds), gte(mediaViews.lastSeenAt, since)))
-      .groupBy(mediaViews.userId)
+      .groupBy(mediaViews.userId),
+    db
+      .select({ userId: auditLogs.actorUserId, n: sql<number>`count(*)::int` })
+      .from(auditLogs)
+      .where(and(inArray(auditLogs.actorUserId, candidateIds), eq(auditLogs.action, MEDIA_TAKEOVER_ACTION), gte(auditLogs.createdAt, since)))
+      .groupBy(auditLogs.actorUserId)
   ])
   const netOf = new Map(nets.map((n) => [n.userId, n]))
+  const kicksOf = new Map(kicks.map((k) => [k.userId, k.n]))
 
   const rows: WatchRiskRow[] = []
   for (const a of accounts) {
@@ -234,7 +340,9 @@ export async function listWatchRisk(db: Db, actor: Actor, options: WatchRiskOpti
       spanHours: (lastAt.getTime() - firstAt.getTime()) / 3_600_000,
       distinctIps: netOf.get(a.id)?.ips ?? 0,
       devices: netOf.get(a.id)?.devices ?? 0,
-      accountAgeHours: (lastAt.getTime() - new Date(a.createdAt).getTime()) / 3_600_000
+      accountAgeHours: (lastAt.getTime() - new Date(a.createdAt).getTime()) / 3_600_000,
+      ...lessonPatterns(lessons),
+      takeovers: kicksOf.get(a.id) ?? 0
     }
     const scored = scoreWatchRisk(metrics, windowHours, lessonLimit)
     if (!scored.level) continue
@@ -254,7 +362,10 @@ export async function listWatchRisk(db: Db, actor: Actor, options: WatchRiskOpti
       lessons: lessons.slice(0, MAX_LESSONS_SHOWN).map((l) => ({ title: l.title, firstAt: l.firstAt, seconds: l.seconds }))
     })
   }
-  rows.sort((x, y) => y.score - x.score || y.newLessons - x.newLessons || y.lastAt.getTime() - x.lastAt.getTime())
+  const order = (k: WatchRiskKind) => WATCH_RISK_KINDS.indexOf(k)
+  rows.sort((x, y) => order(x.kind) - order(y.kind) || y.score - x.score || y.newLessons - x.newLessons || y.lastAt.getTime() - x.lastAt.getTime())
+  const byKind = zeroKinds()
+  for (const r of rows) byKind[r.kind]++
   return {
     windowHours,
     lessonLimit,
@@ -262,12 +373,13 @@ export async function listWatchRisk(db: Db, actor: Actor, options: WatchRiskOpti
     rows: rows.slice(0, MAX_ROWS),
     high: rows.filter((r) => r.level === 'HIGH').length,
     medium: rows.filter((r) => r.level === 'MEDIUM').length,
+    byKind,
     truncated: rows.length > MAX_ROWS
   }
 }
 
 /** عدّاد التنبيه في الرئيسية وصفحة الأمان (بالإعدادات الافتراضية: 24 ساعة، 6 دروس) */
-export async function watchRiskCounts(db: Db, actor: Actor, now?: Date): Promise<{ high: number; medium: number }> {
+export async function watchRiskCounts(db: Db, actor: Actor, now?: Date): Promise<{ high: number; medium: number; byKind: Record<WatchRiskKind, number> }> {
   const r = await listWatchRisk(db, actor, { now })
-  return { high: r.high, medium: r.medium }
+  return { high: r.high, medium: r.medium, byKind: r.byKind }
 }
